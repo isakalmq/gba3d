@@ -426,14 +426,42 @@ TEST_SUITE("data") {
         for (int y : {83, 86, 87, 88, 89}) CHECK(shipped().surface_at("ROUTE119", 24, y) == SurfaceRole::Face);
     }
 
+    TEST_CASE("Route 111's cliffs have their faces in Mauville's copies too, and its hall stands in a hollow") {
+        const Heights& h = shipped();
+        // data/layouts/Route111/map.bin: the cliff round the gate (0x3b7, 0x3ad,
+        // 0x3c7), whose rock looks south like the General tileset's next to it (0x07c)
+        for (int x : {30, 31, 32}) CHECK(h.surface_at("ROUTE111", x, 112) == SurfaceRole::Face);
+        // the edge behind the hall's roof (0x3b9) and the rocks before its foot (0x3f9): lips like 0x0bf and
+        // 0x0be beside them, with the hall's own row (0x3fb to 0x3fc) lower than both, and level
+        for (int x = 29; x <= 33; x++) {
+            CHECK(h.surface_at("ROUTE111", x, 106) == SurfaceRole::Lip);
+            CHECK(h.surface_at("ROUTE111", x, 111) == SurfaceRole::Lip);
+            CHECK(h.at("ROUTE111", x, 110).value() < h.at("ROUTE111", x, 111).value());
+            CHECK(h.at("ROUTE111", x, 110) == h.at("ROUTE111", 29, 110));
+        }
+        // the gate's foot is level with the lawn before it (0x1d1)
+        CHECK(h.at("ROUTE111", 31, 113) == h.at("ROUTE111", 31, 114));
+        // the sand by the boulder (0x122 at (16, 102)) runs up to the foot of the cliff west of it (0x225)
+        const MapHeights* route = h.map("ROUTE111");
+        REQUIRE(route);
+        for (int y : {100, 101}) CHECK(h.ground_classes[route->ground_class(31, 2 * y)].name == "sand");
+        // the sand's upper edge (0x119, a pixel of grass) lies along the foot of the cliff and the steps in
+        // it (0x091 and 0x0e8 in row 37): the sand runs on to the rock, with no grass between
+        for (int x = 14; x <= 18; x++)
+            for (int qx : {2 * x, 2 * x + 1})
+                CHECK(h.ground_classes[route->ground_class(qx, 2 * 37 + 1)].name == "sand");
+        // while the grass beside the round patch of sand (0x11a at (12, 36)) shows by the cliff's west side (0x070)
+        CHECK(h.ground_classes[route->ground_class(2 * 13, 2 * 36 + 1)].name == "grass");
+    }
+
     TEST_CASE("Route 120's cliffs turn at their corners, and its lawns stay green up to their edges") {
         const Heights& h = shipped();
         // data/layouts/Route120/map.bin: the small rock with 0x230, 0x232 over 0x240, 0x242
         for (auto [x, y] : {std::pair{3, 50}, {4, 50}, {3, 51}, {4, 51}})
             CHECK(h.surface_at("ROUTE120", x, y) == SurfaceRole::Corner);
-        for (int y : {79, 80, 81}) CHECK(h.surface_at("ROUTE120", 29, y) == SurfaceRole::Face);  // 0x238
-        CHECK(h.surface_at("ROUTE120", 24, 22) == SurfaceRole::Lip);                             // 0x20e
-        for (int x = 32; x <= 38; x++) {   // the wall's lower row, behind the crowns of trees (0x0ce)
+        for (int y : {79, 80, 81}) CHECK(h.surface_at("ROUTE120", 29, y) == SurfaceRole::Face); // 0x238
+        CHECK(h.surface_at("ROUTE120", 24, 22) == SurfaceRole::Lip); // 0x20e
+        for (int x = 32; x <= 38; x++) { // the wall's lower row, behind the crowns of trees (0x0ce)
             CHECK(h.surface_at("ROUTE120", x, 85) == SurfaceRole::Face);
             CHECK(h.at("ROUTE120", x, 85) == h.at("ROUTE120", x, 86));
         }

@@ -537,6 +537,7 @@ private:
         constexpr float width = 0.38f;
         float nearest = width * width;
         s.wall = 1;
+        const auto& own = in_.at(x, y);
         // The ground on top reaches out over a far corner, to its rim.
         const auto& far = far_.at(x, y);
         const float beyond = far.side ? std::max(0.f, far.out(p.x - x, p.z - y) - 1) : 0;
@@ -552,10 +553,15 @@ private:
                 float dist = (top ? beyond * beyond : d.x * d.x + d.z * d.z) + 4 * d.y * d.y;
                 if (dist >= nearest) continue;
                 nearest = dist;
-                // Sample inside the floor. The face may have inherited a
+                // At the wall's own level its tile knows the ground at its foot, as the artwork
+                // shows it there: the grass between a path and the rock. Elsewhere, and where that
+                // is only the wall's stone, sample inside the floor: the face may have inherited a
                 // completely different ground class at its lower elevation.
-                q.x = std::clamp(q.x, i + 0.25f, i + 0.75f);
-                q.z = std::clamp(q.z, j + 0.25f, j + 0.75f);
+                if (own.height == floor.height && !own.stone_ground) q.x = p.x, q.z = p.z;
+                else {
+                    q.x = std::clamp(q.x, i + 0.25f, i + 0.75f);
+                    q.z = std::clamp(q.z, j + 0.25f, j + 0.75f);
+                }
                 s.floor_colour = ground_colour(q, floor.top);
                 s.wall = floor.stone_ground ? 1.f : 0.f;
                 s.crisp = !floor.stone_ground && crisp_ground(q.x, q.z);

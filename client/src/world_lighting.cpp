@@ -37,6 +37,7 @@ const std::map<std::string, const char*> SharedFinishes = {
     {"set_wood", "res://assets/lighting/paint_wood.gdshader"},
     {"set_metal", "res://assets/lighting/paint_metal.gdshader"},
     {"set_painted_metal", "res://assets/lighting/paint_painted_metal.gdshader"},
+    {"set_stone", "res://assets/lighting/paint_stone.gdshader"},
 };
 
 /// The material's name without its number: a model with two colours of one finish has a

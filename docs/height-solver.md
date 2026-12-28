@@ -371,6 +371,14 @@ The artwork also says what lies past the tile's side: a sign beside the edge of 
 the lawn the path ends in, so the export fills its ground with lawn (`edges.outer_sides`,
 `grounds.beside_edges`). The map viewer has no tile graphics to tell it, and fills such a tile from the quarters alone.
 
+A cliff's face is drawn down to its tile's south side, so the pixel or two of lawn the artwork keeps at
+the edge of a path hardly shows there. In 3D it would be a strip of grass along the rock, or a whole
+tile of it under a flight of steps. So under a cliff's foot the path's ground runs on to the rock
+(`edges.run_on`), under a corner of the rock only in the half it stands along. Beside a cliff's west or
+east side the strip is drawn wider, and the wall's own tile keeps it as the ground at its foot.
+Quarters the table leaves out, because a path's edge runs through them, take what the outline
+says they mostly are (`Outlines.drawn`).
+
 To give another pair of grounds the game's shape:
 
 1. Add the pair to `edges` in `grounds_bpee.json`, and an example of the outer ground if it has
@@ -488,6 +496,8 @@ The mesh is then shaped like this:
   The `sand_edges` table in `grounds_bpee.json` lists the sides that show a strip of
   sand in the artwork. Only the matching quarters of the cliff carry sand. The
   shoreline spreads those quarters into the water and leaves the other sides exposed.
+  A coast's cliff that looks out over sand on land at its own level, with no water by it,
+  isn't part of the coast: that sand carries on to its foot.
   The beach plane extends under the bent wall to cover the exposed strip.
   Where a sandy quarter or a raised lip touches water at the bank level,
   its outer corner meets that plane. An adjoining wet bank follows the

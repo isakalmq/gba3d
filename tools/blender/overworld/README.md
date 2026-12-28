@@ -119,6 +119,10 @@ low_flowers.py  Ever Grande's low flowers, two plants to a tile (all, or --varia
 waterfall.py  the waterfalls of the General tileset, a tile at a time -> godot/assets/overworld/waterfall.glb
 weather_institute.py  Route 119's Weather Institute: a hall between two round towers of glass with domes on top
                                                              -> godot/assets/overworld/weather_institute.glb
+trainer_hill.py  Route 111's Trainer Hill: the hall behind the rocks and the gate in the cliff
+                                                             -> godot/assets/overworld/trainer_hill.glb, trainer_hill_gate.glb
+mirage_tower.py  Mirage Tower in the desert                  -> godot/assets/overworld/mirage_tower.glb
+rock_stairs.py  a tile of the worn steps in brown rock (0x0E8) -> godot/assets/overworld/rock_stairs.glb
 secret_base.py  the big pointed tree and the long shrub that Secret Power opens into a secret base
               (all, or --variant NAME)                       -> godot/assets/overworld/secret_tree.glb, secret_shrub.glb
 acro_rail.py  the white rail for the Acro Bike, a tile of it each way -> godot/assets/overworld/acro_rail.glb
@@ -189,16 +193,19 @@ on the silhouette, entrances and roof edges first.
 
 ### Shared finishes
 
-`kit.glass("#6fb6ee")` is a material of its own. The other three mark a colour of a
+`kit.glass("#6fb6ee")` is a material of its own, and `kit.stone(name, top, side)` is what `kit.rock` makes
+loose rocks of, in the colours of the sprite's lit top and dark sides. The other three mark a colour of a
 `kit.Palette`, which keeps them in one material per finish:
 
     COLOURS = {"wall": "#cad8ee", "log": kit.wood("#f4e19a"), "rail": kit.painted_metal("#4e5878")}
     p = kit.Parts(kit.Palette(NAME, COLOURS), glass=kit.glass("#6db4f0"))
 
-The glb holds only the colours, in materials named `set_glass`, `set_wood`, `set_metal` and
-`set_painted_metal`. The client draws those with their own shaders
+The glb holds only the colours, in materials named `set_glass`, `set_wood`, `set_metal`,
+`set_painted_metal` and `set_stone`. The client draws those with their own shaders
 (`godot/assets/lighting/paint_<finish>.gdshader`, the looks in `finishes.gdshaderinc`): grain in
-wood, a sheen on what is round in metal. Glass is its plain colour with a reflection of a bright sky
+wood, a sheen on what is round in metal, and on stone a rough, matte grain in the cliffs' colours: a pale
+top that breaks off raggedly into dark sides, pits and grit, from the world position, so no two rocks look
+the same. Glass is its plain colour with a reflection of a bright sky
 on it (`glass.gdshaderinc`), soft slanting patches that slide over the pane as the camera moves.
 Glass and screens in rooms use it too. To change how glass looks, change its shader, and every
 window follows with nothing exported again. Blender's own previews show the plain colours. Each
@@ -323,6 +330,10 @@ buildings. Room files can stage an outdoor preview.
 | `low_flowers_pink`, `low_flowers_yellow` | one per flower tile (0x288-0x28f and 0x298-0x29f, 0x290-0x297 and 0x2a0-0x2a7) | the tile's centre |
 | `waterfall` | `brink` where the water goes over (0x0b3), `brink_w` and `brink_e` at its ends (0x0bb, 0x0bc), `sheet` per tile of the fall (0x0b9), `foam` at its foot (0x0c1); also on Routes 114 and 119 | the tile's centre |
 | `weather_institute` | its 9x6 block (0x2e1-0x2d5), the door (0x2ca) in the middle of the bottom row. The bottom right tile (0x2d5) can be walked on, so it is optional in the match | the middle of the width, one and a half tiles north of the block's south edge |
+| `trainer_hill` | its 5x5 block (0x39d-0x3fc) in a hollow behind the rocks; the tip of the roof on the tile north of it (0x39f) is left to the cliff | the middle of the bottom row |
+| `trainer_hill_gate` | the door (0x397) in the cliff below, which the terrain cuts a way into (`"ground": "recess"`); the tiles round it (0x3ad-0x3cf) stay rock | the door tile's centre |
+| `mirage_tower` | its 3x6 block (0x3d8-0x3f2), the door (0x3e4) in the middle of the bottom row. The game changes the metatiles when the tower comes and goes, and the model with them | the door tile's centre |
+| `rock_stairs` | one per 0x0E8, on Routes 111, 115 and 119, in Granite Cave and the Safari Zone, set back into its cliff like `stairs` | the tile's centre, at the foot of the cliff it climbs |
 | `secret_tree` | the 2x2 block of the General tileset's 0x01e, 0x01f over 0x026, 0x027 (0x036, 0x037 with a base in it), on seven routes | the middle of the width, over the trunk |
 | `secret_shrub` | `three` or `four` tiles in a row (0x270-0x272; 0x278 with a base in it), on Routes 119 and 120 | the centre of its first tile |
 | `acro_rail` | `east` or `north` per tile of rail over the water, by which way the metatile's rail runs | the tile's centre |
@@ -386,14 +397,14 @@ another, so only the chimney carries the UVs its cement texture needs.
 | fallarbor_house_telescope | 7,780 | 8 | a palette of plain colours |
 | fallarbor_tree | 1,330 | 1 | a palette of plain colours |
 | sprout | 864 across three meshes | 1 | a palette of plain colours |
-| olive_stone | 136 across two meshes | 1 | none, one plain colour |
+| olive_stone | 2,383 across two meshes | 1 | a palette of its two colours |
 | crater | 751 | 1 | a palette of plain colours |
 | mossdeep_house | 6,780 | 6 | a palette of plain colours |
 | mossdeep_house_wide | 7,024 | 6 | a palette of plain colours |
 | space_center | 14,286 | 4 | two palettes of plain colours |
 | mossdeep_tree | 1,469 | 1 | a palette of plain colours |
 | mossdeep_tree_big | 2,310 | 1 | a palette of plain colours |
-| white_rock | 44 | 1 | none, one plain colour |
+| white_rock | 920 | 1 | a palette of its two colours |
 | slateport_house, _wide | 2,694–3,654 | 3 | a palette of plain colours |
 | seashore_house | 3,028 | 2 | a palette of plain colours |
 | slateport_harbor, _museum, _shipyard, _fan_club, _lighthouse | 1,796–4,994 | 2–3 | a palette of plain colours |
@@ -406,7 +417,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | round_bush | 2,117 | 1 | a palette of plain colours |
 | dewford_house, _hall | 6,012–6,956 | 3 | a palette of plain colours |
 | dewford_tree | 685 | 1 | a palette of plain colours |
-| brown_rock | 48 | 1 | none, one plain colour |
+| brown_rock | 920 | 1 | a palette of its two colours |
 | lilycove_house, _wide | 3,456–4,124 | 3 | a palette of plain colours |
 | lilycove_museum | 7,590 | 3 | a palette of plain colours |
 | lilycove_museum_steps | 824 across two meshes | 1 | a palette of plain colours |
@@ -438,6 +449,9 @@ another, so only the chimney carries the UVs its cement texture needs.
 | low_flowers | 768 per tile | 1 | a palette of plain colours |
 | waterfall | 48–128 per tile | 1 | none (`waterfall.gdshader`, `foam.gdshader`) |
 | weather_institute | 13,860 | 4 | a palette of plain colours |
+| trainer_hill, trainer_hill_gate | 1,416, 318 | 3, 2 | a palette of plain colours |
+| mirage_tower | 9,792 | 2 | a palette of plain colours |
+| rock_stairs | 412 | 1 | a palette of plain colours |
 | secret_tree | 2,112 | 1 | a palette of plain colours |
 | secret_shrub | 6,620 across two meshes | 1 | a palette of plain colours |
 | acro_rail | 224 across two meshes | 1 | a palette of plain colours |
@@ -564,7 +578,10 @@ the whole way up to a rim round a hole.
 The trees are domes of plump round lobes in tiers (`tier` in `mossdeep_nature.py`), four on the small one
 and six on the big one. The leaves are one colour, and each lobe has a dark lower lip, which draws the
 scallops as the sprite's outlines do. The small tree stands in woods like Fallarbor's, so its mesh is small. Those in shallow water are their own object type, with
-shallow water as their ground. The white rock is cut like Fallarbor's (`kit.rock`), into one boulder.
+shallow water as their ground. The white rock is made like Fallarbor's (`kit.rock`).
+
+Loose rocks are round boulders worn flatter along a few planes that ease into each other. Flat faces with
+sharp edges in one colour look like a low-poly game's, beside cliffs that are smooth and painted.
 
 ## Slateport City
 

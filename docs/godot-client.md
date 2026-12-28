@@ -384,6 +384,7 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | its houses, lounges, Exchange Service Corner, Ranking Hall and reception gate | `overworld/frontier_house`, `_house_wide`, `_lounge`, `overworld/exchange_corner`, `overworld/ranking_hall`, `overworld/reception_gate` |
 | its arches, flags, troughs of flowers, and planters beside a white block | `overworld/frontier_arch`, `overworld/frontier_flag` (a mesh per edge of the wall), `overworld/flower_trough` (a mesh for each of a trough's nine tiles), `overworld/planter_block` (`n`, `s`) |
 | the Pokémon League, the gates before it, Ever Grande's stone walls and low flowers | `overworld/pokemon_league`, `overworld/league_gate` (`wide`, `narrow`), `overworld/cobble_wall` (a piece per way it joins), `overworld/low_flowers_pink`, `_yellow` |
+| Trainer Hill and its gate, Mirage Tower | `overworld/trainer_hill`, `overworld/trainer_hill_gate`, `overworld/mirage_tower` |
 | waterfalls | `overworld/waterfall`: `brink` (`brink_w` and `brink_e` at its ends), `sheet` and `foam`, a tile each ([Water in models](#water-in-models)) |
 | Sootopolis's houses and tower houses | `overworld/sootopolis_house`, `overworld/sootopolis_tower`, each also `_shutters` and `_diamond` for those without a door |
 | Sootopolis's low walls and steps, the Cave of Origin's gate and its posts | `overworld/sootopolis_wall` (a mesh per tile of wall), `overworld/sootopolis_steps`, `overworld/sootopolis_gate`, `overworld/sootopolis_post` |
@@ -395,7 +396,7 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | plain grass | occasional `kenney_nature/grass` tufts |
 | planter, hedge, fence | `overworld/planter`, `overworld/flower_box` in Verdanturf, `overworld/hedge`, `overworld/fence`, `overworld/iron_fence` in Rustboro, `overworld/blue_fence` around Lilycove, `overworld/log_fence` around Mauville (hedges and fences join their neighbours) |
 | lamp post, Gym sign | `overworld/lamppost`, `overworld/gym_sign` |
-| stairs | `overworld/stairs` |
+| stairs, worn steps in brown rock | `overworld/stairs`, `overworld/rock_stairs` |
 | sea rock (grey) | `overworld/sea_rock`, at a random size, height and turn, also for the one-tile rocks in shallow water |
 | wooden bridge, dock | `overworld/bridge`: a tile of planks across the bridge's run, with side boards, nails and posts where it stops, and ripples where the posts meet the water |
 | log bridge | `overworld/log_bridge`: a tile of logs across the bridge's run, at the deck's height; people on the bridge stand on it, others pass under |

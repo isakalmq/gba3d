@@ -358,8 +358,9 @@ def export(
             if max(r.heights, default=0) >= len(DIGITS):
                 raise SystemExit(f"{names[g]}: a height of {max(r.heights)} half-steps doesn't fit one digit")
             m = statics[names[g]]
-            tile_outlines, sides = outlines.of_map(m, r.grid.roles)
-            _, classes, coast = GR.layered_grounds(ground_table, maps, m, r, table.rock_tops, sides)
+            tile_outlines, sides = outlines.of_map(m, r.grid.roles, r.heights)
+            drawn = outlines.drawn(m, tile_outlines)
+            _, classes, coast = GR.layered_grounds(ground_table, maps, m, r, table.rock_tops, sides, drawn)
             for x, y in coast:  # rock and beach with a ground of their own
                 tile_outlines[y * m.width + x] = None
             qw = 2 * r.grid.w

@@ -9,7 +9,7 @@ writes all three to godot/assets/overworld, or only --variant's:
                      edge and shallow water, also on Route 127): a dome of plump round lobes in four
                      tiers, each hanging over the next, on a short trunk with its roots spread
   mossdeep_tree_big  three by three (0x302-0x304 over 0x30a-0x30c over 0x312-0x314): the same in six
-  white_rock         one boulder (0x300) in a few large faces
+  white_rock         one boulder (0x300), worn flatter in a few places
 
 In a wood the small trees stand two tiles apart in rows a tile apart, so that mesh is kept small.
 The leaves are one colour with a dark lower lip, which draws the scallops; the paler tops in the
@@ -34,7 +34,7 @@ COLOURS = {
     "bark": "#6f6258",
     "root": "#a5665c",
 }
-STONE = "#e4e2d4"
+STONE = ("#e4e2d4", "#9b9b8a")  # its sunlit top and its sides
 # the tiers from the bottom up: radius, height of the edge, how tall, lobes and their turn, and how
 # far in the tier above covers it. Together they round off into a dome.
 TIERS = (
@@ -182,7 +182,7 @@ def tree(plant):
 def white_rock():
     kit.reset()
     lumps = (((0.0, 0.0), (0.50, 0.47, 0.60), WHITE_ROCK, 0.0),)
-    model = kit.rock(lumps, kit.material("white_stone", base=STONE, rough=0.8))
+    model = kit.rock(lumps, kit.stone("white_rock", *STONE))
     model.name = model.data.name = "white_rock"
     return model
 

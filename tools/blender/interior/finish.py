@@ -1,4 +1,4 @@
-"""The materials the models share: glass, wood, bare metal and painted metal.
+"""The materials the models share: glass, wood, bare metal, painted metal and stone.
 
 A model only chooses the colour. How each finish looks (the grain in wood, the sheen on metal,
 the sky mirrored in glass) is its shader's, godot/assets/lighting/paint_<finish>.gdshader,
@@ -14,7 +14,7 @@ This module holds what needs no materials; the kit makes those. See overworld/RE
 import bmesh
 from mathutils import Vector
 
-ROUGHNESS = {"glass": 0.2, "wood": 0.8, "metal": 0.3, "painted_metal": 0.4}
+ROUGHNESS = {"glass": 0.2, "wood": 0.8, "metal": 0.3, "painted_metal": 0.4, "stone": 1.0}
 
 
 class Finish(str):
@@ -40,6 +40,11 @@ def metal(colour):
 def painted_metal(colour):
     """Metal under a coat of paint: a lamp post, a railing, a ship's hull."""
     return Finish(colour, "painted_metal")
+
+
+def stone(colour):
+    """Loose rocks (kit.stone, which has two: a rock's top and its sides)."""
+    return Finish(colour, "stone")
 
 
 def material_name(finish):
