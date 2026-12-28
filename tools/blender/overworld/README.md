@@ -462,7 +462,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | weather_institute | 13,860 | 4 | a palette of plain colours |
 | trainer_hill, trainer_hill_gate | 1,416, 318 | 3, 2 | a palette of plain colours |
 | mirage_tower | 9,792 | 2 | a palette of plain colours |
-| cut_tree | 2,979 | 1 | two colour ramps, 256x256 |
+| cut_tree | 2,853 | 1 | two colour ramps, 256x256 |
 | breakable_rock, item_ball | 3,754, 1,376 | 1 each | a palette or a colour ramp |
 | safari_entrance | 2,550 | 3 | a palette of plain colours |
 | cable_car_station | 1,786 | 4 | a palette of plain colours |

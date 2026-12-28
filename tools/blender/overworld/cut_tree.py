@@ -8,7 +8,6 @@ A tile across, and all of it smooth round balls:
   - the cap, one big pale puff of balls that melt into each other
   - a large dark green ball under it at each side, the right one larger
   - the underside, a ring of darker balls round a short red trunk
-  - a few small pointed leaves on the ground at the trunk's foot
 
 A clump of balls that melt into each other is one surface (`Clump`), and where two clumps meet there is a crease.
 The colour of every spot is a place on a ramp: paler the higher in its clump it is and the more it faces up, and
@@ -31,9 +30,6 @@ import kit  # noqa: E402
 NAME = "cut_tree"
 GREENS = ("#0b2c1c", "#0f4320", "#1c6416", "#2f7f13", "#58990f", "#85b80d", "#aad20e", "#bde012")
 REDS = ("#4a1a22", "#6b252c", "#86353a", "#9c4444")
-# the leaves at the foot: which way they point (0 is east, -90 the front), length, and green on the ramp
-LEAVES = ((-128, 0.200, 0.50), (-152, 0.165, 0.64), (-58, 0.185, 0.62), (-28, 0.210, 0.48))
-LEAVES += ((-5, 0.150, 0.64), (176, 0.180, 0.52), (100, 0.170, 0.54))
 RAMP = 256  # the texture's width and height
 
 
@@ -150,27 +146,6 @@ class Mesh:
                 if not all(hidden[spot] for spot in spots):
                     self.faces.append(tuple(vertex(*spot) for spot in spots))
 
-    def leaf(self, angle, length, green, row):
-        """Pointed, folded along its middle, and arching out over the ground from the trunk's foot."""
-        way = math.radians(angle)
-        out, across = np.array([math.cos(way), math.sin(way), 0]), np.array([-math.sin(way), math.cos(way), 0])
-        up = np.array([0, 0, 1])
-        ribs = []
-        for t, wide in ((0.0, 0.35), (0.2, 0.80), (0.45, 1.0), (0.7, 0.78), (0.88, 0.40), (1.0, 0.0)):
-            middle = out * (0.150 + length * t) + up * (0.02 + length * (0.85 * t - 0.75 * t * t))
-            half = 0.27 * length * wide
-            rib = []
-            for side in (-1, 0, 1) if wide else (0,):
-                normal = up + out * (0.9 * t - 0.3) + across * (0.45 * side)
-                rib.append(len(self.verts))
-                self.verts.append(tuple(middle + across * (half * side) + up * (0.3 * half * abs(side))))
-                self.normals.append(tuple(normal / np.linalg.norm(normal)))
-                self.places.append((green + 0.12 * t - 0.12 * (side == 0), row))
-            ribs.append(rib)
-        for a, b in zip(ribs, ribs[1:]):
-            for k in (0, 1):
-                self.faces.append((a[k], b[k], b[k + 1], a[k + 1]) if len(b) > 1 else (a[k], b[0], a[k + 1]))
-
     def object(self, material):
         ob = kit.from_pydata(NAME, self.verts, self.faces, material)
         layer = ob.data.uv_layers.new()
@@ -207,9 +182,7 @@ def build():
     for clump in balls:
         mesh.add(clump, [*balls, stem], 0.75)
     mesh.add(stem, [*balls, stem], 0.25)
-    for spec in LEAVES:
-        mesh.leaf(*spec, 0.75)
-    return mesh.object(kit.material(NAME, tex=ramps(), rough=0.95, double_sided=True))
+    return mesh.object(kit.material(NAME, tex=ramps(), rough=0.95))
 
 
 if __name__ == "__main__":
