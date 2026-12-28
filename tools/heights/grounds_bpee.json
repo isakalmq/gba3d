@@ -57,7 +57,8 @@
   "paving.herringbone": "#eeeed5",
   "path.silver": "#dee6ee",
   "paving.quay": "#d6d6e4",
-  "sand.path": "#decd83"
+  "sand.path": "#decd83",
+  "grass.turf": "#55ba90"
  },
  "maps": {
   "RUSTBORO_CITY": {
@@ -2039,8 +2040,8 @@
     null,
     null
    ],
-   "0x204": "grass.short",
-   "0x205": "grass.short",
+   "0x204": "grass.turf",
+   "0x205": "grass.turf",
    "0x206": "grass.short",
    "0x208": null,
    "0x20a": null,
@@ -2119,12 +2120,7 @@
     null,
     null
    ],
-   "0x2c1": [
-    null,
-    "grass",
-    null,
-    "grass"
-   ],
+   "0x2c1": null,
    "0x2c5": "wood.bridge",
    "0x2c6": "wood.bridge",
    "0x2ce": "wood.bridge",
@@ -2243,24 +2239,9 @@
     null
    ],
    "0x384": "grass",
-   "0x388": [
-    "grass",
-    null,
-    null,
-    "grass"
-   ],
-   "0x389": [
-    "grass",
-    null,
-    null,
-    "grass"
-   ],
-   "0x38a": [
-    "grass",
-    null,
-    null,
-    "grass"
-   ],
+   "0x388": null,
+   "0x389": null,
+   "0x38a": null,
    "0x38d": "water",
    "0x397": null,
    "0x3aa": [

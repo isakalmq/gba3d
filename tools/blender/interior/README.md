@@ -12,6 +12,8 @@ see its README.
 ```
 kit.py        shared helpers: materials (with generated textures), boxes, cylinders, lathes,
               extrusions, tubes, bevels, UVs, joining and the GLB export
+clump.py      round balls that melt into each other (tree crowns)
+plants.py     thick leaves in whorls, balls, stems and flowers, for the berry trees
 preview.py    renders one GLB for review: the game's camera, a three-quarter view and
               elevations, on a tile grid with the player for scale, next to a reference crop
 texgen.py     generates a texture with an image model (Muse Image 2), optionally following reference

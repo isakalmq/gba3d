@@ -359,11 +359,16 @@ water's reflections.
 | `BREAKABLE_ROCK` | the rock Rock Smash breaks | `overworld/breakable_rock` |
 | `ITEM_BALL` | an item to pick up | `overworld/item_ball` |
 
+A berry tree is a still thing too, but its sprite's name doesn't say what grows there. Its model comes from what the
+bridge reads (`ObjectInfo::plant`): the looks file's `plants` table has a model for each stage, with `{kind}` where
+the plant's kind goes (`"overworld/berry_{kind}#berries"`), so when a tree grows, its model is exchanged. The models
+are from `tools/blender/overworld/berry_trees.py`.
+
 A look can name a `mount`, a model that this person always rides: the triathletes on Route 110 and
 the rival sit on the player's bike. What the player rides comes from the game.
 
-Every person in the game has a look. Other sprites (Pokémon such as the movers' Vigoroth, berry
-trees, dolls and the truck) are still capsules: purple for NPCs, orange for trainers. To give
+Every person in the game has a look. Other sprites (Pokémon such as the movers' Vigoroth, dolls
+and the truck) are still capsules: purple for NPCs, orange for trainers. To give
 another sprite a look, add an entry to the table of looks above; the GLBs are binary conversions
 of the pack's glTF files, and any other model from the pack can be dropped in the same way.
 
@@ -521,6 +526,10 @@ light. Games without a height table default to daylight outside modelled rooms.
   litter ends. Seen from too far away for single leaves they become a tint.
 - `stones` in the look (Fallarbor's soil and dug fields) strews small flat stones and clods over it
   in the soil's own colour (`small_stones`), for the dashes the games draw there.
+- The `turf` pattern (`grass.turf`, the thick grass of Verdanturf and Route 117) draws short blades
+  around the class's colour (`turf`). They are the alpha of the meadow atlas, `meadow.png`, which
+  `tools/turf_texture.py` makes from a generated picture. The water's shader draws the ground too and
+  a browser may have only 16 texture units, so the blades don't get a texture of their own.
 - The sun has one shadow map, fitted to the ground in view (`WorldView3D::shadow_reach`): it
   reaches a little past the top of the view and no further, since everything in its reach is drawn
   a second time for it. In a browser it is 2048 px, else 4096.

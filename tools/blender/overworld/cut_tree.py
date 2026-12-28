@@ -9,7 +9,7 @@ A tile across, and all of it smooth round balls:
   - a large dark green ball under it at each side, the right one larger
   - the underside, a ring of darker balls round a short red trunk
 
-A clump of balls that melt into each other is one surface (`Clump`), and where two clumps meet there is a crease.
+A clump of balls that melt into each other is one surface (`clump.Clump`), and where two clumps meet there is a crease.
 The colour of every spot is a place on a ramp: paler the higher in its clump it is and the more it faces up, and
 darker in the creases (`hollow`), so that the clumps read as separate from above, where the sun lights them all alike.
 
@@ -26,50 +26,12 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "interior"))
 import kit  # noqa: E402
+from clump import Clump  # noqa: E402
 
 NAME = "cut_tree"
 GREENS = ("#0b2c1c", "#0f4320", "#1c6416", "#2f7f13", "#58990f", "#85b80d", "#aad20e", "#bde012")
 REDS = ("#4a1a22", "#6b252c", "#86353a", "#9c4444")
 RAMP = 256  # the texture's width and height
-
-
-class Clump:
-    """Balls that melt into each other: each (middle, size), sizes across, deep and up.
-
-    `melt` is how far from each other they start to, `green` the ramp from the clump's underside to its top.
-    """
-
-    def __init__(self, balls, melt, green, turns, rows):
-        self.middles = np.array([middle for middle, _ in balls], float)
-        self.sizes = np.array([size for _, size in balls], float)
-        self.melt, self.green, self.turns, self.rows = melt, green, turns, rows
-
-    def outside(self, points):
-        """How far each point is outside the clump, below 0 inside it."""
-        apart = points[..., None, :] - self.middles
-        scaled = np.linalg.norm(apart / self.sizes, axis=-1)
-        slope = np.maximum(np.linalg.norm(apart / self.sizes**2, axis=-1), 1e-9)
-        far = scaled * (scaled - 1) / slope
-        near = far.min(-1, keepdims=True)
-        return near[..., 0] - self.melt * np.log(np.exp((near - far) / self.melt).sum(-1))
-
-    def normals(self, points):
-        step = 1e-3 * np.eye(3)
-        slope = np.stack([self.outside(points + s) - self.outside(points - s) for s in step], -1)
-        return slope / np.linalg.norm(slope, axis=-1, keepdims=True)
-
-    def surface(self):
-        """Points on it, a row from its top down for each turn: where rays from its middle leave it."""
-        polar = np.linspace(0, math.pi, self.rows + 1)[:, None]
-        turn = np.arange(self.turns)[None] * math.tau / self.turns
-        ways = np.stack([np.sin(polar) * np.cos(turn), np.sin(polar) * np.sin(turn), np.cos(polar) + 0 * turn], axis=-1)
-        middle = self.middles.mean(0)
-        near, far = np.zeros(ways.shape[:2]), np.ones(ways.shape[:2])
-        for _ in range(30):
-            half = (near + far) / 2
-            inside = self.outside(middle + ways * half[..., None]) < 0
-            near, far = np.where(inside, half, near), np.where(inside, far, half)
-        return middle + ways * near[..., None]
 
 
 def ball(middle, size, green, turns=20, rows=12):

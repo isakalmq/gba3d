@@ -282,6 +282,7 @@ std::vector<GroundLook> parse_ground_looks(std::string_view text, const std::vec
             else if (*v == "quay") l.pattern = Pattern::Quay;
             else if (*v == "fine_gravel") l.pattern = Pattern::FineGravel;
             else if (*v == "diamond_setts") l.pattern = Pattern::DiamondSetts;
+            else if (*v == "turf") l.pattern = Pattern::Turf;
             else throw std::runtime_error("ground looks: unknown pattern for " + classes[i].name);
         }
         l.stone = it->value("stone", false);

@@ -78,6 +78,20 @@ std::string decode(Memory& mem, const Data& d, uint32_t addr, size_t n, size_t s
     return decode_text(raw.data(), raw.size(), d.charset, stop);
 }
 
+/// What a berry tree shows (SetBerryTreeGraphics): its sprite has a picture table per kind of tree and
+/// an animation per stage. The sprite changes when the tree on screen does, partway through the sparkle
+/// of growing, a second after the save's own record of it.
+std::optional<PlantInfo> read_plant(Memory& mem, const Data& d, uint32_t object) {
+    const Constants& c = d.consts;
+    int id = mem.u8(object + static_cast<uint32_t>(c.OBJECT_EVENT_SPRITE_ID));
+    if (id >= c.MAX_SPRITES) return std::nullopt;
+    uint32_t sprite = d.symbols.gSprites + static_cast<uint32_t>(id * c.SPRITE_SIZE);
+    auto kind = d.plants.kinds.find(mem.u32(sprite + static_cast<uint32_t>(c.SPRITE_IMAGES)));
+    auto stage = static_cast<size_t>(mem.u8(sprite + static_cast<uint32_t>(c.SPRITE_ANIM)));
+    if (kind == d.plants.kinds.end() || stage >= d.plants.stages.size()) return std::nullopt;
+    return PlantInfo{kind->second, d.plants.stages[stage]};
+}
+
 /// An object event. Jumping: its movement action is a two-tile jump (down a ledge) still
 /// under way. The game moves such an object's coordinates one tile when the jump starts and
 /// the second tile halfway through (InitJump, UpdateJumpAnim), so a view can't tell a jump
@@ -121,6 +135,7 @@ std::optional<ObjectInfo> read_object(Memory& mem, const Data& d, int slot) {
     o.mounting = held_active && !held_finished && d.mount_jumps.contains(action);
     if (auto f = d.step_frames.find(action); held_active && !held_finished && f != d.step_frames.end())
         o.step_frames = f->second;
+    if (o.movement_type == d.plants.movement_type) o.plant = read_plant(mem, d, b);
     return o;
 }
 

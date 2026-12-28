@@ -1,6 +1,7 @@
 #include "characters.hpp"
 
 #include <cctype>
+#include <string_view>
 
 #include <nlohmann/json.hpp>
 
@@ -63,6 +64,11 @@ std::optional<CharacterLooks> CharacterLooks::parse(const std::string& text, std
                 return error = "player: not a look", std::nullopt;
             out.player_.push_back(v.get<std::string>());
         }
+    if (auto p = f.find("plants"); p != f.end() && p->is_object())
+        for (const auto& [stage, model] : p->items()) {
+            if (!model.is_string()) return error = "plants: " + stage + " isn't a model", std::nullopt;
+            out.plants_[stage] = model.get<std::string>();
+        }
     return out;
 }
 
@@ -86,6 +92,17 @@ CharacterLooks CharacterLooks::load(const std::string& game_code) {
 const CharacterLook* CharacterLooks::for_gfx(const std::string& gfx) const {
     auto it = by_gfx_.find(gfx);
     return it != by_gfx_.end() ? &it->second : nullptr;
+}
+
+std::optional<CharacterLook> CharacterLooks::for_plant(const std::string& kind, const std::string& stage) const {
+    auto it = plants_.find(stage);
+    if (it == plants_.end()) return std::nullopt;
+    CharacterLook look;
+    look.model = it->second;
+    look.still = true;
+    constexpr std::string_view Kind = "{kind}";
+    if (auto at = look.model.find(Kind); at != std::string::npos) look.model.replace(at, Kind.size(), kind);
+    return look;
 }
 
 std::string CharacterLooks::player_gfx(int gender) const {

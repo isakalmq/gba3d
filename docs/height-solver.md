@@ -303,7 +303,7 @@ deck's height, the tile whose metatile lies under it and, on a ramp, its slope. 
 ground below. `Heights::deck_at` looks one up.
 
 **Ground classes.** What the ground is, per quarter tile (8x8 pixels): `grass`,
-`grass.tall`, `grass.path` (the pale grass paths of routes and Oldale), `path` (the
+`grass.tall`, `grass.turf` (Verdanturf's thick grass), `grass.path` (the pale grass paths of routes and Oldale), `path` (the
 pale paved paths of cities), `path.dirt`, `earth`, `sand`, `rock`, `ash`, the pavings
 (`paving.cobble`, `paving.slab`, `paving.brick`, `paving.tile`, Slateport's pale
 `paving.cobble.pale` and `paving.slab.pale`, and Lilycove's `paving.tile.beige`), wood

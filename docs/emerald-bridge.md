@@ -117,7 +117,8 @@ intent and the ones queued behind it (`aborted: user_input`).
 
 Besides the map, the player and the objects (each with its facing, `step_frames` while it
 steps, `jumping` over a ledge, `mounting` as the player jumps onto the Pokémon they surf on or off it, `invisible` when the game hides it, and its `level`: the
-elevation it came from, which tells who is on a bridge from who is under it), the mode and the screen
+elevation it came from, which tells who is on a bridge from who is under it, and for a berry tree its `plant`: what
+grows there and how far it has grown), the mode and the screen
 `fade`, the snapshot has a field for each thing on screen that a view draws itself:
 
 - `text`: the message box (or a PokéNav call), `full` and `shown` so far, `waiting` at a

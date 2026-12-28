@@ -70,6 +70,9 @@ public:
     /// The ground height of each tile of the map show_map was given (its own tiles, row by
     /// row), as the 3D view stands it.
     std::vector<float> map_ground() const;
+    /// How far below the horizon the game's camera looks at the map shown, in degrees: more
+    /// steeply in a room.
+    float camera_pitch() const;
     godot::Camera3D* camera() const { return camera_; }
     godot::DirectionalLight3D* sun() const { return sun_; }
     godot::Environment* environment() const { return env_.ptr(); }
