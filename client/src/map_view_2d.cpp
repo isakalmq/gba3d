@@ -28,6 +28,7 @@ const Color Door(0.6f, 0.36f, 0.16f);
 const Color Ledge(0.9f, 0.63f, 0.24f);
 const Color Tree(0.1f, 0.3f, 0.16f);
 const Color FlowerBed(0.55f, 0.3f, 0.45f);
+const Color Surfed(0.13f, 0.18f, 0.35f);
 }  // namespace
 
 void MapView2D::_ready() {
@@ -112,6 +113,12 @@ void MapView2D::_draw() {
                     else draw_rect(Rect2(at + Vector2(q & 1, q >> 1) * tile_ / 2, Vector2(tile_, tile_) / 2), c);
                 }
             }
+
+    // the Pokémon the player surfs on, under them
+    if (const auto& mount = session->snapshot().surf_mount) {
+        const TileVec at = mount->ridden ? player : TileVec(mount->x, mount->y);
+        draw_circle(to_screen(Vector2(at.x + 0.5f, at.y + 0.5f)), tile_ * 0.62f, Surfed);
+    }
 
     // objects at their interpolated positions
     for (const auto& [_, t] : pres.tracks()) {

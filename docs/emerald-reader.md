@@ -1,6 +1,7 @@
 # Reading Emerald
 
-How `emerald::EmeraldReader` (`native/src/emerald_reader.cpp`) turns Pokémon Emerald's memory
+How `emerald::EmeraldReader` (`native/src/emerald_reader.cpp`, and `field_sprites.cpp` for what the
+field draws as sprites) turns Pokémon Emerald's memory
 into the snapshot that [emerald-bridge.md](emerald-bridge.md) describes: which symbols,
 tasks and structs each field comes from, with the decomp's names. A second game gets a reader
 of its own; the contract stays the same.
@@ -62,6 +63,22 @@ each comes round again every 512 by 256 pixels, 32 by 16 tiles. The weather fade
 the blend register (`Weather_SetTargetBlendCoeffs`), which gives their opacity: 12 of 16 at most.
 The template and the step are generated from the decomp (`bpee.json`'s `clouds`). A real-ROM
 test flies to Lilycove and walks to Route 120.
+
+## The Pokémon the player surfs on
+
+`Snapshot::surf_mount` is the "surf blob" of `src/field_effect_helpers.c`, the one sprite made from
+`gFieldEffectObjectTemplate_SurfBlob`, placed on the map like the marks above. `FldEff_SurfBlob` makes it as
+the player starts to jump onto it (`SurfFieldEffect_JumpOnSurfBlob`), and `Task_WaitStopSurfing`
+removes it once they have landed ashore, so it says more than `PLAYER_AVATAR_FLAG_SURFING`, which is set before
+the jump and cleared before the player has left. Its bob state (the low 4 bits of `data[0]`) says whether
+the player sits on it (`ridden`: `BOB_PLAYER_AND_MON`) or it is alone. It bobs by its `y2`
+(`UpdateBobbingEffect`): a pixel every 4 frames, or every 8 beside land, turning round every 16. The reader fills in
+the way between two pixels (`rise`, `rise_speed`). The template, the `data[]` it uses and the frame
+masks are generated from the decomp (`bpee.json`'s `surf_mount`).
+
+The jump is `MOVEMENT_ACTION_JUMP_SPECIAL_*`: 32 frames and as high as a ledge jump, but one tile, with
+the coordinates moved once, as it starts. The player reports `mounting` during it. A real-ROM
+test jumps onto it in Petalburg's pond, swims out and back, and jumps off.
 
 ## Doors
 

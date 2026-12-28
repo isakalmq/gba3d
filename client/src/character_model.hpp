@@ -19,7 +19,8 @@
 // A look with a mount (the player's bike) puts that model under the character, turning with
 // it: the character sits on it in the last pose of the pack's SitDown clip, hips on the mount's
 // "saddle" mark, and the mount's "wheel_front" and "wheel_back" turn as far as the character
-// moves. If the mount has pedals, the character pedals it (bike_rider.hpp). A mount with
+// moves. If the mount has pedals, the character pedals it, and if it has marks for the hands and
+// feet (the Pokémon the player surfs on), they rest there (mount_rider.hpp). A mount with
 // "wing_left" and "wing_right" (the bird the player flies on) flaps them.
 #pragma once
 
@@ -30,8 +31,8 @@
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/skeleton3d.hpp>
 
-#include "bike_rider.hpp"
 #include "characters.hpp"
+#include "mount_rider.hpp"
 #include "presentation.hpp"
 
 namespace gba3d {
@@ -80,7 +81,7 @@ private:
     godot::Node3D* mount_ = nullptr;
     godot::Node3D* wheels_[2] = {nullptr, nullptr};
     float wheel_radius_ = 0.175f, wheel_turn_ = 0;
-    BikeRider rider_;
+    MountRider rider_;
     float crank_turn_ = 0;
     double flap_time_ = 0;
     godot::Vector2 last_at_;
