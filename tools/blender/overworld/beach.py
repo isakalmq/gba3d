@@ -12,7 +12,7 @@ writes all three to godot/assets/overworld, or only --variant's:
 Read off the Slateport tileset. A parasol is a round dome of coloured and white panels, eight on the blue
 one and ten on the others. The darker band round it is a hanging flap to each panel, in the shade, with dark
 cuts between them that go up to the dome; the brown round on the sand is its shadow, which the game view
-casts by itself. The lounger is a white plastic one with slots along it, arm rests and wheels, and the air mat
+casts by itself. The lounger is a white plastic one with slots along it and wheels, and the air mat
 a blue one of four tubes with a pillow across its end, both after photos of real ones.
 
 Units are tiles. A parasol's origin is the foot of its pole, the others' the middle of the second tile.
@@ -223,11 +223,6 @@ def lounger(p):
         moulded(p, outline, [inner[::-1]], 0.10, (0, seat - 0.02), 0)
 
     for s in (-1, 1):
-        x0, x1 = sorted((s * half, s * (half + 0.065)))
-        # the arm rest, whose end folds down into the middle leg
-        bar(p, [(0.46, 0.475), (0.10, 0.485), (0.03, 0.455), (-0.07, 0.27), (-0.09, 0.0)], 0.062, x0, x1)
-        for y, z in ((0.035, 0.452), (-0.068, 0.27)):
-            hub(p, s, half + 0.062, (y, z), 0.022, 0.012)
         # the side runs back and down to the wheel
         i0, i1 = sorted((s * (half - 0.055), s * (half - 0.005)))
         p.side(
@@ -237,12 +232,13 @@ def lounger(p):
             i1,
             0.01,
         )
-        bar(p, [(0.44, 0.17), (0.66, 0.50)], 0.04, i0, i1)
+        bar(p, [(0.44, 0.17), (0.66, 0.50)], 0.04, i0 + 0.008, i1 - 0.008)
         hub(p, s, half - 0.005, (0.55, 0.105), 0.105, 0.06, "wheel")
         hub(p, s, half + 0.055, (0.55, 0.105), 0.03, 0.012)
         legs = sorted((s * (half - 0.075), s * (half - 0.01)))
-        bar(p, [(-0.66, 0.24), (-0.69, 0.0)], 0.07, *legs)
-    p.box("plastic", (-half, -0.10, 0.09), (half, -0.06, 0.13), 0.008)
+        for foot in ([(-0.66, 0.24), (-0.69, 0.0)], [(-0.05, 0.24), (-0.08, 0.0)]):
+            bar(p, foot, 0.07, *legs)
+    p.box("plastic", (-half + 0.03, -0.09, 0.09), (half - 0.03, -0.055, 0.13), 0.008)
     p.box("plastic", (-half + 0.03, -0.70, 0.08), (half - 0.03, -0.665, 0.12), 0.008)
     p.box("plastic", (-half + 0.03, 0.53, 0.085), (half - 0.03, 0.57, 0.125), 0.008)
 
