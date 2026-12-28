@@ -1,4 +1,11 @@
 #include "main.hpp"
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+static float z0_ = 1, z1_ = 1;
+static int zn_ = 0, zi_ = 0;
+static float c0_[3] = {0, 0, 1}, c1_[3] = {0, 0, 1};
+static int cn_ = 0, ci_ = 0, clin_ = 0;
 
 #include <algorithm>
 #include <cmath>
@@ -637,6 +644,31 @@ void Gba3dMain::_process(double) {
 }
 
 void Gba3dMain::_physics_process(double) {
+    {
+        static int tick = 0;
+        static const int from = std::getenv("RENDER_FROM") ? std::atoi(std::getenv("RENDER_FROM")) : 0;
+        if (from > 0) {
+            if (tick == 0) RenderingServer::get_singleton()->set_render_loop_enabled(false);
+            if (tick == from) RenderingServer::get_singleton()->set_render_loop_enabled(true);
+        }
+        static int s0 = 0, s1 = 0;
+        if (tick == 0 && std::getenv("RENDER_SKIP")) std::sscanf(std::getenv("RENDER_SKIP"), "%d-%d", &s0, &s1);
+        if (s1 && tick == s0) RenderingServer::get_singleton()->set_render_loop_enabled(false);
+        if (s1 && tick == s1) RenderingServer::get_singleton()->set_render_loop_enabled(true);
+        tick++;
+    }
+    if (ci_ < cn_ && world_) {
+        float t = float(++ci_) / float(cn_);
+        if (!clin_) t = t * t * (3 - 2 * t);
+        session_->debug.camera_turn = c0_[0] + (c1_[0] - c0_[0]) * t;
+        session_->debug.camera_tilt = c0_[1] + (c1_[1] - c0_[1]) * t;
+        world_->zoom = c0_[2] * std::pow(c1_[2] / c0_[2], t);
+    }
+    if (zi_ < zn_ && world_) {
+        float t = float(++zi_) / float(zn_);
+        t = t * t * (3 - 2 * t);
+        world_->zoom = z0_ * std::pow(z1_ / z0_, t);
+    }
     if (auto err = run_script(); !err.empty()) {
         UtilityFunctions::printerr(String::utf8(err.c_str()));
         get_tree()->quit(1);
@@ -651,6 +683,22 @@ void Gba3dMain::_physics_process(double) {
 }
 
 std::string Gba3dMain::run_script() {
+    static int gx = -1, gy = -1, gl = 0;
+    static uint32_t gb = 0;
+    if (gl > 0) {
+        const auto& pl = session_->snapshot().player;
+        int dx = pl ? gx - pl->x : 0, dy = pl ? gy - pl->y : 0;
+        if ((dx || dy) && --gl > 0) {
+            session_->input.script = buttons::from_name(dx > 0   ? "right"
+                                                        : dx < 0 ? "left"
+                                                        : dy > 0 ? "down"
+                                                                 : "up") |
+                                     gb;
+            return "";
+        }
+        gl = 0;
+        session_->input.script = 0;
+    }
     if (script_hold_ > 0 && --script_hold_ == 0) session_->input.script = 0;
     if (script_wait_ > 0) {
         script_wait_--;
@@ -706,6 +754,29 @@ std::string Gba3dMain::run_script() {
         debug_panel_->open(true);
         debug_panel_->open_states();
         return "";
+    }
+    if (name == "go" || name == "walk") {
+        auto hp = split(rest, ',');
+        gx = int(parse_int(hp[0]).value_or(0)), gy = int(parse_int(hp[1]).value_or(0));
+        gb = name == "go" ? buttons::from_name("b") : 0;
+        gl = 600;
+        return run_script();
+    }
+    if (name == "cam" || name == "camlin") {   // cam:TURN,TILT,ZOOM%,FRAMES
+        auto hp = split(rest, ',');
+        c0_[0] = session_->debug.camera_turn, c0_[1] = session_->debug.camera_tilt,
+        c0_[2] = world_ ? world_->zoom : 1.f;
+        for (int i = 0; i < 3; i++) c1_[i] = float(parse_int(hp[size_t(i)]).value_or(0)) / (i == 2 ? 100.f : 1.f);
+        cn_ = int(parse_int(hp[3]).value_or(1)), ci_ = 0, clin_ = name == "camlin";
+        return run_script();
+    }
+    if (name == "zoom") {
+        auto hp = split(rest, ',');
+        z0_ = world_ ? world_->zoom : 1.f;
+        z1_ = float(parse_int(hp[0]).value_or(100)) / 100.f;
+        zn_ = int(parse_int(hp[1]).value_or(1));
+        zi_ = 0;
+        return run_script();
     }
     if (name == "face") {
         // face:up|down|left|right  turn without walking

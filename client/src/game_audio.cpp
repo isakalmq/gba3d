@@ -1,6 +1,9 @@
 #include "game_audio.hpp"
 
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
 
 #include <godot_cpp/classes/audio_server.hpp>
 #include <godot_cpp/classes/audio_stream_generator.hpp>
@@ -48,6 +51,13 @@ void GameAudio::start(Node* parent, ::gh* h) {
 void GameAudio::pump(bool play) {
     if (!gh_) return;
     size_t n = gh_read_audio(gh_, samples_.data(), samples_.size() / 2);
+    if (const char* d = std::getenv("GBA_DUMP")) {
+        static FILE* f = std::fopen((std::string(d) + ".pcm").c_str(), "wb");
+        std::fwrite(samples_.data(), 4, n, f);
+        std::fflush(f);
+        gh_set_audio_rate(gh_, base_rate_);
+        return;
+    }
     if (!playback_.is_valid() || capacity_ <= 0) return;
     if (play) {
         int space = playback_->get_frames_available();

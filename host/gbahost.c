@@ -167,3 +167,5 @@ size_t gh_state_size(struct gh* h) { return h->core->stateSize(h->core); }
 int gh_save_state(struct gh* h, void* buffer) { return h->core->saveState(h->core, buffer); }
 
 int gh_load_state(struct gh* h, const void* buffer) { return h->core->loadState(h->core, buffer); }
+
+void gh_poke8(struct gh* h, uint32_t a, uint8_t v) { h->core->rawWrite8(h->core, a, -1, v); }

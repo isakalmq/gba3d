@@ -1,6 +1,8 @@
 #include "game_session.hpp"
 
 #include <filesystem>
+#include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <iterator>
 #include <optional>
@@ -55,6 +57,47 @@ bool write_file(const std::string& path, const std::vector<uint8_t>& bytes) {
 }
 
 }  // namespace
+
+static FILE* scratch_open(const char* suffix) {
+    const char* p = std::getenv("GBA_DUMP");
+    return p ? std::fopen((std::string(p) + suffix).c_str(), "wb") : nullptr;
+}
+static void scratch_dump(::gh* g, GameSession& s) {
+    static FILE* v = scratch_open(".rgb");
+    static FILE* t = scratch_open(".txt");
+    if (!v) return;
+    unsigned w = 0, h = 0;
+    auto* src = static_cast<const uint8_t*>(gh_video(g, &w, &h));
+    std::vector<uint8_t> o(size_t(w) * h * 3);
+    for (size_t i = 0; i < size_t(w) * h; i++)
+        for (int c = 0; c < 3; c++) o[i * 3 + c] = src[i * 4 + c];
+    std::fwrite(o.data(), 1, o.size(), v);
+    const auto& n = s.snapshot();
+    static int fr = 0;
+    fr++;
+    if (const char* at = std::getenv("STATE_AT"); at && std::atoi(at) == fr) {
+        std::vector<uint8_t> b(gh_state_size(g));
+        gh_save_state(g, b.data());
+        if (FILE* f = scratch_open(".out.ss1")) std::fwrite(b.data(), 1, b.size(), f), std::fclose(f);
+    }
+    std::fprintf(t, "%s %d %d mode%d fade%.2f\n", n.map_name.c_str(), n.player ? n.player->x : -1,
+                 n.player ? n.player->y : -1, int(n.mode), double(n.fade.amount));
+    std::fflush(t);
+}
+template <class C, class H>
+static void scratch_mute(C& c, H* host, ::gh* g) {
+    static const bool on = std::getenv("MUTE_BGM") != nullptr;
+    if (!on) return;
+    (void)host;
+    const uint32_t bgm = 0x03007420;
+    uint32_t tracks = c.u32(bgm + 0x2c), n = c.u8(bgm + 8);
+    if (tracks < 0x02000000 || n > 16) return;
+    for (uint32_t i = 0; i < n; i++) {
+        uint32_t a = tracks + i * 0x50;
+        gh_poke8(g, a + 0x13, 0);
+        gh_poke8(g, a, uint8_t(c.u8(a) | 3));
+    }
+}
 
 GameSession::GameSession() = default;
 
@@ -146,7 +189,9 @@ void GameSession::_physics_process(double) {
     // The bridge doesn't throw: a read it can't make ends the frame with an error, and the
     // game can't go on from there, so stop stepping and let the client say why.
     for (int i = 0; i < speed; i++) {
+        scratch_mute(*core_, host_.get(), gh_);
         auto r = host_->step(raw);
+        scratch_dump(gh_, *this);
         if (!r.error.empty()) {
             fail(r.error);
             return;
