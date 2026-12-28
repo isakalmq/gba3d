@@ -507,6 +507,10 @@ light. Games without a height table default to daylight outside modelled rooms.
   litter ends. Seen from too far away for single leaves they become a tint.
 - `stones` in the look (Fallarbor's soil and dug fields) strews small flat stones and clods over it
   in the soil's own colour (`small_stones`), for the dashes the games draw there.
+- The `turf` pattern (`grass.turf`, the thick grass of Verdanturf and Route 117) draws short blades
+  around the class's colour (`turf`). They are the alpha of the meadow atlas, `meadow.png`, which
+  `tools/turf_texture.py` makes from a generated picture. The water's shader draws the ground too and
+  a browser may have only 16 texture units, so the blades don't get a texture of their own.
 - The sun has one shadow map, fitted to the ground in view (`WorldView3D::shadow_reach`): it
   reaches a little past the top of the view and no further, since everything in its reach is drawn
   a second time for it. In a browser it is 2048 px, else 4096.

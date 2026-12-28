@@ -36,7 +36,7 @@ vec3 contact(vec3 p) {
 	return vec3(1.0) - texture(contact_shade, ground_uv(p)).r * vec3(0.46, 0.40, 0.30);
 }
 
-// The atlas holds grass and sand side by side. Keep a gutter for mip filtering.
+// The atlas holds grass and sand side by side, and turf in its alpha. Keep a gutter for mip filtering.
 vec2 meadow_uv(vec2 point) {
 	vec2 uv = abs(fract((point + vec2(1.7, 3.2)) / 12.0) * 2.0 - 1.0);
 	return (uv * 0.94 + 0.03) * vec2(0.5, 1.0);
@@ -56,8 +56,10 @@ vec4 pattern_weights(float index) {
 	return vec4(float(pattern == 1), float(pattern == 2), float(pattern == 3), float(pattern == 4));
 }
 
-float diamond_weight(float index) {
-	return float(int(index * 255.0 + 0.5) == 5);
+// the patterns past the fourth: diamond setts and turf
+vec2 more_weights(float index) {
+	int pattern = int(index * 255.0 + 0.5);
+	return vec2(float(pattern == 5), float(pattern == 6));
 }
 
 // Some grounds end in a crisp, slightly ragged line with a darker rim, as in the games (sand, a
@@ -65,7 +67,7 @@ float diamond_weight(float index) {
 // has the line's shape: which two classes meet at a texel, the first one's share, and which line.
 // `base` holds the ground's blend already. Where it doesn't, the terrain has coloured the spot
 // itself (a cliff, a bank), and the line would be drawn over that: leave it.
-vec3 ground_edge(vec3 base, vec3 p, inout vec4 weights, inout vec4 patterns, inout float diamonds) {
+vec3 ground_edge(vec3 base, vec3 p, inout vec4 weights, inout vec4 patterns, inout vec2 more) {
 	ivec2 size = textureSize(ground_edges, 0);
 	vec2 at = ground_uv(p) * vec2(size) - 0.5;
 	float aa = max(0.12 * length(fwidth(at)), 0.02);   // before any return: derivatives need every pixel
@@ -99,7 +101,7 @@ vec3 ground_edge(vec3 base, vec3 p, inout vec4 weights, inout vec4 patterns, ino
 	vec4 front = texelFetch(ground_palette, ivec2(over, 0), 0);
 	vec4 back = texelFetch(ground_palette, ivec2(other, 0), 0);
 	patterns = mix(mix(pattern_weights(back.a), pattern_weights(front.a), inside), patterns, own);
-	diamonds = mix(mix(diamond_weight(back.a), diamond_weight(front.a), inside), diamonds, own);
+	more = mix(mix(more_weights(back.a), more_weights(front.a), inside), more, own);
 	vec3 colour = front.rgb;
 	if (over != other && number < 255) {
 		// the rim, and a softer band behind it
@@ -246,18 +248,29 @@ vec3 diamond_setts(vec3 base, vec2 point, float pixel, float diamonds, inout flo
 	return base + diamonds * (stone * (sett_tint + stone_detail) - 0.026 * visible * contact_shadow);
 }
 
+// Thick short grass, blade by blade, as light and dark around the class's colour. The blades are the meadow
+// atlas's alpha (tools/turf_texture.py), 10 by 5 tiles that repeat, inside a gutter for mip filtering.
+// A blade's tip pales towards mint and the gaps turn a deeper green, so red changes most.
+vec3 turf(vec2 point) {
+	const vec2 size = vec2(10.0, 5.0);
+	vec2 at = point / size;
+	float blade = textureGrad(meadow, fract(at) * 0.94 + 0.03, dFdx(at) * 0.94, dFdy(at) * 0.94).a - 0.5;
+	return blade * vec3(0.40, 0.17, 0.27);
+}
+
 vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
 	vec4 weights = texture(coverage, ground_uv(p));
 	ivec2 size = textureSize(ground_colours, 0);
 	ivec2 cell = clamp(ivec2(ground_uv(p) * vec2(size)), ivec2(0), size - 1);
 	vec4 material = texelFetch(ground_colours, cell, 0);
 	vec4 patterns = pattern_weights(material.a);
-	float diamonds = diamond_weight(material.a);
-	base = ground_edge(base, p, weights, patterns, diamonds);
+	vec2 more = more_weights(material.a);
+	base = ground_edge(base, p, weights, patterns, more);
 	// Coverage belongs to this map. Keep the pattern fixed across map transitions.
 	p += world_offset;
 	float pixel = length(fwidth(p.xz));
-	if (diamonds > 0.0) base = diamond_setts(base, p.xz, pixel, diamonds, weights.r);
+	if (more.x > 0.0) base = diamond_setts(base, p.xz, pixel, more.x, weights.r);
+	base += more.y * turf(p.xz);
 	if (patterns.x > 0.0) base += vec3(patterns.x * herringbone(p.xz, pixel));
 	if (patterns.y > 0.0) base += vec3(patterns.y * cobbles(p.xz, pixel));
 	if (patterns.z > 0.0) base += vec3(patterns.z * quay(p.xz, pixel));

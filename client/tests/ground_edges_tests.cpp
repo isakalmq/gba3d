@@ -153,3 +153,24 @@ TEST_CASE("Mauville's silver gravel is shared by the same outdoor paths") {
     REQUIRE(octagon);
     CHECK(heights.ground_classes.at(static_cast<size_t>(*octagon)).name == "paving.slab.pale");
 }
+
+TEST_CASE("Verdanturf's thick grass ends in a line at its paler path") {
+    const auto& game = *emerald::Game::find("BPEE");
+    const auto& heights = game.heights;
+    // Metatiles 0x204 and 0x205 are the thick grass, 0x001 the ground everywhere else in Hoenn.
+    const auto turf = heights.ground_class_at("VERDANTURF_TOWN", 0, 18); // 0x204
+    const auto path = heights.ground_class_at("VERDANTURF_TOWN", 10, 18); // 0x001
+    REQUIRE(turf);
+    REQUIRE(path);
+    CHECK(heights.ground_classes.at(static_cast<size_t>(*turf)).name == "grass.turf");
+    CHECK(heights.ground_classes.at(static_cast<size_t>(*path)).name == "grass");
+    CHECK(heights.ground_class_at("VERDANTURF_TOWN", 34, 18) == turf); // 0x205
+    CHECK(heights.ground_class_at("VERDANTURF_TOWN", 16, 36) == turf); // under the bushes, 0x0c7
+    // Route 117's chequered lawn by the town
+    CHECK(heights.ground_class_at("ROUTE117", 6, 16) == turf);
+    CHECK(heights.ground_class_at("ROUTE117", 8, 16) == path);
+    CHECK(heights.ground_class_at("ROUTE117", 8, 18) == turf);
+    const auto& look = game.ground_looks.at(static_cast<size_t>(*turf));
+    CHECK(look.pattern == GroundLook::Pattern::Turf);
+    CHECK(look.edges.contains(*path));
+}
