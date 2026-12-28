@@ -1,7 +1,7 @@
 {
  "_doc": [
   "Which 3D character stands in for which of Emerald's sprites (docs/game-data.md). Hand-written.",
-  "looks: object graphics name (bpee.json object_gfx, OBJ_EVENT_GFX_ without the prefix) -> model (a path under assets without .glb, e.g. characters/generated/twin; a bare name is a file in assets/quaternius_characters), colours by material name (Quaternius models; generated ones carry their own) (hex, or a name from palette), height in tiles (default 1.5: the player, whose sprite is two tiles tall), width (a sideways stretch for heavier builds, default 1). note is for people. Sprites without a look stay capsules.",
+  "looks: object graphics name (bpee.json object_gfx, OBJ_EVENT_GFX_ without the prefix) -> model (a path under assets without .glb, e.g. characters/generated/twin; a bare name is a file in assets/quaternius_characters), colours by material name (Quaternius models; generated ones carry their own) (hex, or a name from palette), height in tiles (default 1.5: the player, whose sprite is two tiles tall), width (a sideways stretch for heavier builds, default 1), still (true for a thing rather than a person: a model under assets drawn as it is, never turned or animated, without height or width). note is for people. Sprites without a look stay capsules.",
   "player: the player's look by gPlayerAvatar.gender (0, 1), as a name from looks.",
   "The pack's own Skin material is near-black in these exports, so every look sets it."
  ],
@@ -81,6 +81,9 @@
   "LINK_RECEPTIONIST": {"note": "an attendant in the link rooms and Battle Pike: green hair, headdress and apron", "model": "characters/generated/link_receptionist", "height": 1.65},
   "REPORTER_F": {"note": "Gabby and other reporters: short navy hair, a microphone in one hand", "model": "characters/generated/reporter_f", "height": 1.65},
   "CAMERAMAN": {"note": "Ty, the cameraman: cap on backwards, camera on his shoulder", "model": "characters/generated/cameraman", "height": 1.7},
-  "COOK": {"note": "a cook: chef's hat, white jacket and apron", "model": "characters/generated/cook", "height": 1.65}
+  "COOK": {"note": "a cook: chef's hat, white jacket and apron", "model": "characters/generated/cook", "height": 1.65},
+  "CUTTABLE_TREE": {"note": "the small tree Cut fells", "model": "overworld/cut_tree", "still": true},
+  "BREAKABLE_ROCK": {"note": "the rock Rock Smash breaks", "model": "overworld/breakable_rock", "still": true},
+  "ITEM_BALL": {"note": "an item lying about, on routes and in caves", "model": "overworld/item_ball", "still": true}
  }
 }

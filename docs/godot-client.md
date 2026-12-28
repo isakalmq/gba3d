@@ -349,7 +349,17 @@ and Professor Birch's lab, and a few people in Oldale:
 | `BOY_2` | the boy in town | generated |
 | `GIRL_3`, `MART_EMPLOYEE`, `MANIAC` | Oldale's girl, Mart guide and footprint man | generated |
 
-Other sprites (Pokémon such as the movers' Vigoroth, item balls, dolls, the truck, and
+The game draws some things as objects too, because they can go. They have looks marked `still`: a model
+from `field_things.py` or `cut_tree.py` in `tools/blender/overworld/`, never turned or animated, and left out of the
+water's reflections.
+
+| Sprite | What | Model |
+|---|---|---|
+| `CUTTABLE_TREE` | the small tree Cut fells | `overworld/cut_tree` |
+| `BREAKABLE_ROCK` | the rock Rock Smash breaks | `overworld/breakable_rock` |
+| `ITEM_BALL` | an item to pick up | `overworld/item_ball` |
+
+Other sprites (Pokémon such as the movers' Vigoroth, berry trees, dolls, the truck, and
 most people from later towns) are still capsules: purple for NPCs, orange for trainers. To give
 another sprite a look, add an entry to the table of looks above; the GLBs are binary conversions
 of the pack's glTF files, and any other model from the pack can be dropped in the same way.
@@ -407,7 +417,8 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | brown rock on beaches and in the desert | `overworld/brown_rock` |
 | sprouts, rocks and crater of Fallarbor and its routes | `overworld/sprout` (a mesh per quarter tile it grows in), `overworld/olive_stone`, `overworld/crater` |
 | sign, wooden notice board | `overworld/sign`, `overworld/wood_sign`, facing south |
-| puddle, bed of soft soil | `overworld/puddle`, `overworld/soil_bed`, a mesh for each of a patch's nine tiles, and for a bed's north and south rows where it lies lower in them |
+| Safari Zone's entrance | `overworld/safari_entrance` |
+| puddle, bed of soft soil | `overworld/puddle`, `overworld/soil_bed`, a mesh for each of a patch's nine tiles, and for a bed's north and south rows where it lies lower in them and its corners where they fill their tiles |
 | tall grass, long grass, ash-covered grass | `overworld/tall_grass` (meshes `long`, and `tuft_0` and `ash_0` to `_3`, picked and turned per tile), one per tile |
 | plain grass | occasional `kenney_nature/grass` tufts |
 | planter, hedge, fence | `overworld/planter`, `overworld/flower_box` in Verdanturf, `overworld/hedge`, `overworld/fence`, `overworld/iron_fence` in Rustboro, `overworld/blue_fence` around Lilycove, `overworld/log_fence` around Mauville (hedges and fences join their neighbours) |

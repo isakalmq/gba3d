@@ -146,7 +146,7 @@ void WorldPeople::update_person(Person& p, const GameSession& session, const Pre
     }
     p.root->set_position(Vector3(at.x + 0.5f, h + hop, at.y + 0.5f));
     // Stay just above the floor (including rugs), even during a jump.
-    p.shadow->set_visible(p.mount != FlyBirdModel && p.mount != SurfModel);
+    p.shadow->set_visible(!p.thing && p.mount != FlyBirdModel && p.mount != SurfModel);
     p.shadow->set_position(Vector3(0, 0.025f - hop, 0));
     float size = (p.mount == BikeModel ? 1.3f : 1.f) - 0.5f * hop;
     p.shadow->set_scale(Vector3(size, 1, size));
@@ -167,6 +167,7 @@ void WorldPeople::update_person(Person& p, const GameSession& session, const Pre
         if (t.is_player && !p.mount.empty() && p.mount == FlyBirdModel) p.model->face(bird_yaw_);
         return;
     }
+    if (p.thing) return;
     p.root->set_rotation(Vector3(0, WorldView3D::yaw(t.facing), 0));
     Color color = t.is_player           ? Color(1, 1, 1)
                   : t.trainer_type != 0 ? Color(0.9f, 0.47f, 0.35f)
@@ -183,14 +184,20 @@ WorldPeople::Person WorldPeople::make_person(const std::optional<CharacterLook>&
     p.root->add_child(p.shadow);
     p.look = look;
     p.mount = mount;
-    if (look) {
+    if (look && look->still) {
+        p.thing = models_.instance(look->model);
+        if (p.thing) {
+            lighting_.shade(p.thing);
+            p.root->add_child(p.thing);
+        }
+    } else if (look) {
         auto* m = memnew(CharacterModel);
         if (m->load(*look, lighting_, mount)) {
             p.model = m;
             p.root->add_child(m);
         } else memdelete(m);
     }
-    if (!p.model) {
+    if (!p.model && !p.thing) {
         Ref<CapsuleMesh> capsule;
         capsule.instantiate();
         capsule->set_radius(0.3f);
@@ -206,8 +213,8 @@ WorldPeople::Person WorldPeople::make_person(const std::optional<CharacterLook>&
         p.root->add_child(nose);
     }
     float top = p.model ? look->height : 1.0f;
-    // the reflection's camera sees the person (not their shadow or label)
-    p.paints = reflect(p.root, p.shadow);
+    // the reflection's camera sees the person (not their shadow or label), but no things
+    if (!p.thing) p.paints = reflect(p.root, p.shadow);
     p.label = memnew(Label3D);
     p.label->set_position(Vector3(0, top + 0.3f, 0));
     p.label->set_billboard_mode(BaseMaterial3D::BILLBOARD_ENABLED);

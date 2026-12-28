@@ -607,6 +607,9 @@
   "trainer_hill": {
    "label": "Trainer Hill", "ground": "free", "model": {"scene": "overworld/trainer_hill", "at": [2.5, 4.5]}
   },
+  "safari_entrance": {
+   "label": "The Safari Zone's entrance", "model": {"scene": "overworld/safari_entrance", "at": [2.5, 5.5]}
+  },
   "trainer_hill.gate": {
    "label": "Trainer Hill's gate in the cliff", "ground": "recess", "model": {"scene": "overworld/trainer_hill_gate"}
   },

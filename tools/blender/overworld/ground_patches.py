@@ -7,7 +7,8 @@
   soil_bed   (0x14b-0x14d, 0x10b-0x10d, 0x113-0x115) where berries grow: a low bed that starts
              a little over half a tile in at the sides and ends in the south row's upper half.
              The game also has it half a tile lower (0x103-0x105 and Fortree's 0x293-0x29c):
-             `nw_low` ... start in the lower half of their tiles, `sw_low` ... end there
+             `nw_low` ... start in the lower half of their tiles, `sw_low` ... end there.
+             Lilycove's corners (0x273, 0x275, 0x27b, 0x27d) fill their tiles: `nw_wide` ...
 
 Neither has a straight edge in the game: the puddle's bank steps in for a stretch of every tile,
 and the bed's fringe is ragged. Each tile's edge starts and ends on its line, so tiles still join.
@@ -193,12 +194,16 @@ def soil_bed():
     profile = [(-0.03, -0.01, 1.0), (0.02, 0.035, 1.0), (0.10, 0.06, 0.2), (0.16, 0.06, 0.0)]
     shades = [colours["fringe"], colours["soil"], colours["soil"], colours["soil"]]
     pieces = []
-    # (row, its names, how far in from the north and the south the bed's edge is, where its crumbs are)
-    rows = [(row, NAMES[row], 0.12, 0.60, crumbs) for row, crumbs in enumerate((-0.18, 0.0, 0.2))]
-    rows += [(row, [name + "_low" for name in NAMES[row]], 0.62, 0.12, y) for row, y in ((0, -0.33), (2, 0.05))]
-    for row, tiles, north, south, middle in rows:
-        for column, name in enumerate(tiles):
-            patch = Patch(row, column, (0.64, north, 0.62, south), 0.34, ragged_fringe(row, column))
+    # (row, the columns, what their names end in, how far in from each side the bed's edge is, where its
+    # crumbs are)
+    inset = {"": (0.64, 0.12, 0.62, 0.60), "_low": (0.64, 0.62, 0.62, 0.12), "_wide": (0.14, 0.12, 0.12, 0.60)}
+    rows = [(row, (0, 1, 2), "", y) for row, y in enumerate((-0.18, 0.0, 0.2))]
+    rows += [(row, (0, 1, 2), "_low", y) for row, y in ((0, -0.33), (2, 0.05))]
+    rows += [(row, (0, 2), "_wide", y) for row, y in ((0, -0.18), (2, 0.2))]
+    for row, columns, kind, middle in rows:
+        for column in columns:
+            name = NAMES[row][column] + kind
+            patch = Patch(row, column, inset[kind], 0.34, ragged_fringe(row, column))
             parts = build(patch, profile, lambda k: shades[k])
             x0 = patch.x[1] + 0.12 if column == 0 else -0.5
             x1 = patch.x[1] - 0.12 if column == 2 else 0.5
