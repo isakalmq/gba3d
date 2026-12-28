@@ -216,13 +216,13 @@ def face_parts(recipe, build, centre):
             low = max(0.0, -math.cos(a))
             # The moustache dips in the middle, and a tuft grows up under the lip.
             dip = math.exp(-((u / 0.25) ** 2))
-            outer = (0.41 * u * (1 - 0.12 * low), -0.56 + (0.43 * v if v < 0 else 0.26 * v - 0.05 * dip))
-            inner = (0.235 * u, -0.53 + (0.12 * v + 0.065 * dip if v < 0 else 0.09 * v - 0.025 * dip))
+            outer = (0.40 * u * (1 - 0.12 * low), -0.48 + (0.30 * v if v < 0 else 0.29 * v - 0.05 * dip))
+            inner = (0.25 * u, -0.41 + (0.15 * v + 0.07 * dip if v < 0 else 0.11 * v - 0.025 * dip))
             row = []
             for t, out in ((0, -0.13), (0, 0.035), (0.14, 0.07), (0.5, 0.09), (0.86, 0.07), (1, 0.035), (1, -0.13)):
                 x, z = (o + (n - o) * t for o, n in zip(outer, inner))
                 z *= height / 0.8
-                y = face_y(x, max(z, -0.84 * height)) - out * (0.75 + 0.9 * low)
+                y = face_y(x, max(z, -0.84 * height)) - out * (0.75 + 0.35 * low)
                 row.append(point(x, y, z))
             rows.append(row)
         part("Hair").surface(rows, cyclic=True)
