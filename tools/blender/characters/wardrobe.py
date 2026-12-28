@@ -42,12 +42,12 @@ def clothing_parts(recipe, build):
     stout, child = body == "stout", body == "child"
     shorts = bottom.get("style") == "shorts"
     sleeve = top.get("sleeves", {"tank": "none", "tunic": "none", "longsleeve": "long"}.get(style, "short"))
-    width = {"adult": 0.44, "elder": 0.43, "woman": 0.386, "stout": 0.84, "plump": 0.56}.get(body, 0.37)
-    depth = {"stout": 0.57, "plump": 0.40}.get(body, 0.29)
+    width = {"adult": 0.44, "broad": 0.525, "elder": 0.43, "woman": 0.386, "stout": 0.84, "plump": 0.56}.get(body, 0.37)
+    depth = {"stout": 0.57, "plump": 0.40, "broad": 0.345}.get(body, 0.29)
     if shorts:
         width = max(width, 0.402)
     waist = 0.963 if stout else (1.285 if skirt else 0.97)
-    neck = 0.24 if stout or child else 0.210
+    neck = 0.24 if stout or child or body == "broad" else 0.210
     skin = Part(["Torso", "Neck"], "Skin")
     skin.loft(
         [
@@ -270,7 +270,7 @@ def arm_parts(s, side, sleeve, coat, body, top, gloves):
     """The rig's X axis points down the arm. Turn the thumb in toward the hip."""
     arm = Part(["UpperArm." + side, "LowerArm." + side], "Skin", "arm")
     stout = body == "stout"
-    size = 1.42 if stout else (1.14 if coat or body == "plump" else 1.0)
+    size = 1.42 if stout else (1.14 if coat or body in ("plump", "broad") else 1.0)
     end = 1.30 if not stout else 1.326
     if body == "child":
         end = 1.16
@@ -438,7 +438,7 @@ def leg_parts(s, side, stance, body, skirt, bottom, trainers, barefoot=False):
             mats=["Skin"] * 2 + ["Pants"] * 4,
         )
     else:
-        r = {"stout": 0.301, "plump": 0.245}.get(body, 0.211)
+        r = {"stout": 0.301, "plump": 0.245, "broad": 0.236}.get(body, 0.211)
         # Wide trousers gather over the shoe.
         wide = 0.16 if shorts == "wide" else 0.0
         leg.loft(

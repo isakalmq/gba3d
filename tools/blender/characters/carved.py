@@ -12,13 +12,14 @@ from mathutils import Vector
 from shapes import signed_pow, step
 
 
-def carved_hair(part, lobes, height, flare, sweep, lift, bulge):
+def carved_hair(part, lobes, height, flare, sweep, lift, bulge, tied=False):
     """Each lobe is (from, to, start, tip, end, peak), in order round the head.
 
     from and to are longitudes in degrees (0 is the front), start and end are the heights of
     the hairline at the grooves on either side, tip is its lowest point and peak is how far
     across the lobe that sits. flare(longitude) is how far the ends kick out, and
-    sweep(longitude) how far round the head a lock leans on its way down.
+    sweep(longitude) how far round the head a lock leans on its way down. Hair that is tied up
+    lies flat against the head along the hairline, with no ends that hang over it.
     """
     crown = height + lift + 0.03
     columns = []
@@ -38,6 +39,9 @@ def carved_hair(part, lobes, height, flare, sweep, lift, bulge):
 
     def out(a, hill, z, t):
         kick = flare(a) * step(0.25, -0.95, z) ** 1.2 * (0.8 + 0.2 * hill)
+        if tied:
+            grown = 1 - t**3
+            return (lift + bulge * hill * step(0, 0.3, t)) * grown - 0.045 * (1 - grown)
         return lift + bulge * hill * step(0, 0.55, t) + kick
 
     def point(a, z, puff):
@@ -62,7 +66,7 @@ def carved_hair(part, lobes, height, flare, sweep, lift, bulge):
                 for a, hem, hill in columns
             ]
         )
-    return part.surface(rows)
+    part.surface(rows)
 
 
 # Haircuts by style name. Lobes are listed from the middle of the forehead round to the back:
@@ -71,6 +75,7 @@ def carved_hair(part, lobes, height, flare, sweep, lift, bulge):
 #   bulge    how far each lobe swells
 #   flare    how far the ends kick out: everywhere, and extra at the sides
 #   sweep    degrees that the fringe leans to one side
+#   tied     True for hair that is pulled up from the hairline
 #   ears     False when the hair covers them
 OPEN_FRINGE = [(-72, -40, 0.12, 0.02, 0.60, 0.16), (-40, 40, 0.60, 0.57, 0.60, 0.5), (40, 72, 0.60, 0.02, 0.12, 0.84)]
 STRAIGHT_FRINGE = [
@@ -206,7 +211,7 @@ CUTS = {
     "bows": dict(fringe=JAGGED_FRINGE, side=GATHERED_SIDE, bulge=0.07),
     # Short, with every tuft standing straight up.
     "upright": dict(fringe=OPEN_FRINGE, side=CROPPED_SIDE, lift=0.07, bulge=0.06),
-    # Long spikes on top, over hair that can have a second colour (`under`).
+    # Long spikes on top, short at the back.
     "spiked": dict(fringe=JAGGED_FRINGE, side=CROPPED_SIDE, lift=0.10, bulge=0.10, flare=(0.05, 0.0)),
     # Long and wavy: most of it is swept across the forehead to one side.
     "sidewave": dict(
@@ -240,12 +245,18 @@ CUTS = {
         flare=(0.05, 0.20),
         ears=False,
     ),
-    # Combed up into a bun on top of the head.
+    # Combed up into a bun on top of the head, tight to the skull and clear of the neck.
     "topbun": dict(
         fringe=[(-70, 0, 0.08, 0.34, 0.60, 0.45), (0, 70, 0.60, 0.34, 0.08, 0.55)],
-        side=CROPPED_SIDE,
-        lift=0.09,
-        bulge=0.05,
+        side=[
+            (70, 98, 0.08, 0.06, 0.02, 0.5),
+            (98, 126, 0.02, -0.10, -0.16, 0.5),
+            (126, 154, -0.16, -0.24, -0.27, 0.5),
+            (154, 180, -0.27, -0.30, -0.30, 0.5),
+        ],
+        lift=0.07,
+        bulge=0.07,
+        tied=True,
     ),
     # Short, with ends that flick out beside the cheeks.
     "flicked": dict(
@@ -268,10 +279,8 @@ def covers_ears(style):
     return style in CUTS and not CUTS[style].get("ears", True)
 
 
-def cut_hair(style, new, height, under=False):
-    """Everything of a carved haircut: the piece itself, then its tufts, tails and ties.
-    With `under`, the lower half at the sides and back is in the material "Under".
-    """
+def cut_hair(style, new, height):
+    """Everything of a carved haircut: the piece itself, then its tufts, tails and ties."""
     cut = CUTS[style]
     side = cut["side"]
     other = [(360 - b, 360 - a, end, tip, start, 1 - peak) for a, b, start, tip, end, peak in reversed(side)]
@@ -287,13 +296,7 @@ def cut_hair(style, new, height, under=False):
         return lean * math.exp(-((a / math.radians(38)) ** 2))
 
     lift, bulge = cut.get("lift", 0.09), cut.get("bulge", 0.115)
-    part = new()
-    faces = carved_hair(part, cut["fringe"] + side + other, height, flare, sweep, lift, bulge)
-    if under:
-        for f in faces:
-            x, y, z = f.calc_center_median()
-            if y > -0.30 and z < 0.16:
-                part.face_mat[f] = "Under"
+    carved_hair(new(), cut["fringe"] + side + other, height, flare, sweep, lift, bulge, cut.get("tied", False))
     if style in EXTRAS:
         EXTRAS[style](new, height)
 
@@ -501,9 +504,9 @@ def half_up(new, height):
 
 def top_bun(new, height):
     new().loft(
-        [(height + z, r, r) for z, r in ((-0.06, 0.28), (0.04, 0.38), (0.20, 0.45), (0.38, 0.38), (0.48, 0.20))],
+        [(height + z, r, r) for z, r in ((-0.12, 0.30), (0.0, 0.42), (0.20, 0.52), (0.40, 0.43), (0.51, 0.22))],
         16,
-        y=0.20,
+        y=0.30,
     )
 
 

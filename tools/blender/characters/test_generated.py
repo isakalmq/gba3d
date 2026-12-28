@@ -90,7 +90,6 @@ class CharacterAssets(unittest.TestCase):
             ("hat", "band", {"Band"}),
             ("hat", "emblem", {"Emblem"}),
             ("hat", "front", {"Front", "Band"}),
-            ("hair", "under", {"Under"}),
             ("top", "necklace", {"Necklace"}),
             ("jacket", "pockets", {"Pocket"}),
             ("top", "panels", {"Panel"}),

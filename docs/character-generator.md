@@ -99,9 +99,9 @@ to `godot/assets/characters/generated/<gfx>.glb`. This example shows the main fi
 
 | Parameter | Options |
 |---|---|
-| build | child, teen, adult, woman, plump, stout, elder |
-| hair | short, spiky, swept, long, bob, flared (one carved piece: a fringe swept to one side, chin-length sides that kick out, covers the ears), and more carved cuts: bowl, shaggy, tousled, quiff, slicked, straight, full, flipped, waved, pigtails, loops, lowtail, bows, buntails, upright (tufts straight up), spiked, sidewave (long waves swept to one side), halfup (long, with a bow at the back), topbun, flicked, tonsure (bald on top); ponytail, twintails, bun, afro, receding, bald |
-| hair details | colour, part (left/right), dip, sides, ties, clip, `under` (a second colour for the lower half of a carved cut) |
+| build | child, teen, adult, broad (an adult with a wider body), woman, plump, stout, elder |
+| hair | short, spiky, swept, long, bob, flared (one carved piece: a fringe swept to one side, chin-length sides that kick out, covers the ears), and more carved cuts: bowl, shaggy, tousled, quiff, slicked, straight, full, flipped, waved, pigtails, loops, lowtail, bows, buntails, upright (tufts straight up), spiked, sidewave (long waves swept to one side), halfup (long, with a bow at the back), topbun (all of it tied up), flicked, tonsure (bald on top); ponytail, twintails, bun, afro, receding, bald |
+| hair details | colour, part (left/right), dip, sides, ties, clip |
 | hat | beanie, cap, band, bow, straw (`seams`: the thread colour of its stitching), felt, uniform (flat, with a brim all round), visor (a cap; `backwards` lets hair out of the gap; `front` is the colour of the front panel), headband (knotted behind), swimcap, scarf (a sailor's, with Team Aqua's mark), nurse (with a cross), knit (`band` and `emblem` colours, `points` at the back), bandana (`band` colour, knotted behind) |
 | eyes | round, lashes, big, dot (3D), narrow, closed (drawn), iris colour |
 | neckwear | tie, skinny, tucked (into a sweater), cravat, ribbon, with `colour` |

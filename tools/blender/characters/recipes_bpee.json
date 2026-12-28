@@ -414,7 +414,7 @@
       "shoes": "#8A8046"
     },
     "BLACK_BELT": {
-      "build": "adult", "skin": "#F2BE98",
+      "build": "broad", "skin": "#F2BE98",
       "hair": {"style": "upright", "colour": "#9A3E2C"},
       "hat": {"style": "headband", "colour": "#F6F6FA"},
       "eyes": {"style": "round", "colour": "#4A2A1C"}, "brows_always": "stern",
@@ -423,8 +423,8 @@
       "belt": "#4E9A2E", "belt_knot": true, "barefoot": true
     },
     "MAN_5": {
-      "build": "adult", "skin": "#F6C8A4",
-      "hair": {"style": "spiked", "colour": "#FFCB2E", "under": "#8A5A1E"},
+      "build": "broad", "skin": "#F6C8A4",
+      "hair": {"style": "spiked", "colour": "#FFCB2E"},
       "eyes": {"style": "round", "colour": "#4A2A1C"},
       "top": {"style": "longsleeve", "colour": "#7A3038", "necklace": "#FFCB2E"},
       "bottom": {"style": "pants", "colour": "#D8263C"},
@@ -439,7 +439,7 @@
       "belt": "#6A3A60", "shoes": "#2E3038"
     },
     "FISHERMAN": {
-      "build": "adult", "skin": "#F2BE98",
+      "build": "broad", "skin": "#F2BE98",
       "hair": {"style": "short", "colour": "#33282A"},
       "hat": {"style": "visor", "colour": "#D8263C", "front": "#F6F6FA", "band": "#F6F6FA"},
       "eyes": {"style": "narrow", "colour": "#33282A"},
