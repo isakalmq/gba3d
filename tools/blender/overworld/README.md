@@ -128,8 +128,9 @@ trainer_hill.py  Route 111's Trainer Hill: the hall behind the rocks and the gat
                                                              -> godot/assets/overworld/trainer_hill.glb, trainer_hill_gate.glb
 mirage_tower.py  Mirage Tower in the desert                  -> godot/assets/overworld/mirage_tower.glb
 safari_entrance.py  the Safari Zone's entrance on Route 121 -> godot/assets/overworld/safari_entrance.glb
-field_things.py  the rock to smash and the item ball, which the game draws as sprites
-                                                             -> godot/assets/overworld/breakable_rock.glb, item_ball.glb
+field_things.py  the rock to smash, the fossil, Birch's bag and the item ball, which the game draws as sprites
+                                                             -> godot/assets/overworld/breakable_rock.glb, fossil.glb, birch_bag.glb, item_ball.glb
+briney_boat.py  Mr. Briney's boat, a sprite too              -> godot/assets/overworld/briney_boat.glb
 cut_tree.py  the small tree of round balls that Cut fells, a sprite too -> godot/assets/overworld/cut_tree.glb
 berry_trees.py  the thirty plants berries grow on, each in three stages, and the two all share (`--only KIND,...`)
                                                              -> godot/assets/overworld/berry_<kind>.glb, berry_early.glb
@@ -353,7 +354,7 @@ buildings. Room files can stage an outdoor preview.
 | `trainer_hill` | its 5x5 block (0x39d-0x3fc) in a hollow behind the rocks; the tip of the roof on the tile north of it (0x39f) is left to the cliff | the middle of the bottom row |
 | `trainer_hill_gate` | the door (0x397) in the cliff below, which the terrain cuts a way into (`"ground": "recess"`); the tiles round it (0x3ad-0x3cf) stay rock | the door tile's centre |
 | `mirage_tower` | its 3x6 block (0x3d8-0x3f2), the door (0x3e4) in the middle of the bottom row. The game changes the metatiles when the tower comes and goes, and the model with them | the door tile's centre |
-| `cut_tree`, `breakable_rock`, `item_ball` | no tile: the object with that sprite (`godot/assets/characters/looks_bpee.json`), wherever the game has one | the tile's centre |
+| `cut_tree`, `breakable_rock`, `item_ball`, `fossil`, `birch_bag`, `briney_boat` | no tile: the object with that sprite (`godot/assets/characters/looks_bpee.json`), wherever the game has one | the tile's centre |
 | `berry_<kind>`, `berry_early` | no tile: a berry tree, by what the bridge says grows there (`plants` in `looks_bpee.json`). A mesh per stage: `taller`, `flowering`, `berries`; `planted` and `sprouted` | the tile's centre |
 | `safari_entrance` | its 5x6 block (0x324-0x345), up to the map's north edge; the sliding door (0x32d) in the middle of the bottom row | the door tile's centre |
 | `cable_car_station` | its 6x5 block (0x220-0x245), on Route 112 and, mirrored, on Mt. Chimney | the middle of its six columns, 1.5 tiles north of its south edge |
@@ -483,6 +484,9 @@ another, so only the chimney carries the UVs its cement texture needs.
 | mirage_tower | 9,792 | 2 | a palette of plain colours |
 | cut_tree | 2,853 | 1 | two colour ramps, 256x256 |
 | breakable_rock, item_ball | 3,754, 1,376 | 1 each | a palette or a colour ramp |
+| fossil | 3,514 | 2 | a palette of plain colours |
+| birch_bag | 2,840 | 1 | a palette of plain colours |
+| briney_boat | 3,092 | 3 | a palette of plain colours |
 | berry_<kind> | 500–5,400 a stage | 1 | a colour ramp per material, 64 px wide |
 | safari_entrance | 2,550 | 3 | a palette of plain colours |
 | cable_car_station | 1,786 | 4 | a palette of plain colours |

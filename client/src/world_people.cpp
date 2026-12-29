@@ -29,6 +29,8 @@ constexpr float HopHeight = 0.75f;
 /// How deep someone buried in a heap of ash (0.42 tiles high) stands, as a share of their height, and how
 /// far behind its crest, in tiles: only the top of the head shows over it, as in the game.
 constexpr float BuriedDepth = 0.57f, BuriedBehind = 0.25f;
+/// How fast a thing turns to face another way, as the people do (CharacterModel::update_from).
+constexpr double TurnSpeed = 18;
 /// The player's bike (tools/blender/overworld/bike.py), ridden while the game says so.
 constexpr const char* BikeModel = "overworld/bike";
 // the bird the player flies on (tools/blender/overworld/fly_bird.py)
@@ -171,7 +173,13 @@ void WorldPeople::update_person(Person& p, const GameSession& session, const Pre
         if (t.is_player && !p.mount.empty() && p.mount == FlyBirdModel) p.model->face(bird_yaw_);
         return;
     }
-    if (p.thing) return;
+    if (p.thing) {
+        if (!p.look->turns) return;
+        const float want = WorldView3D::yaw(t.facing);
+        p.yaw = p.yaw ? Math::lerp_angle(*p.yaw, want, static_cast<float>(std::min(1.0, delta * TurnSpeed))) : want;
+        p.root->set_rotation(Vector3(0, *p.yaw, 0));
+        return;
+    }
     p.root->set_rotation(Vector3(0, WorldView3D::yaw(t.facing), 0));
     Color color = t.is_player           ? Color(1, 1, 1)
                   : t.trainer_type != 0 ? Color(0.9f, 0.47f, 0.35f)
