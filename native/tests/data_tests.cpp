@@ -337,6 +337,7 @@ TEST_SUITE("data") {
                               "sprout",
                               "stone.olive",
                               "stone.olive.pair",
+                              "stone.pale",
                               "crater",
                               "house.mossdeep",
                               "house.mossdeep.wide",

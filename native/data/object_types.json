@@ -65,6 +65,9 @@
   "stone.olive.pair": {
    "label": "Grey-green rock and two small ones", "model": {"props": ["overworld/olive_stone#pair"]}
   },
+  "stone.pale": {
+   "label": "Small rock of pale cliff stone", "model": {"props": ["overworld/pale_stone"]}
+  },
   "crater": {
    "label": "Small crater", "model": {"props": ["overworld/crater"], "at": [1.5, 1.5], "flat": true}
   },

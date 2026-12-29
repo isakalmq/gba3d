@@ -272,7 +272,7 @@ half a turn apart. `steam.gdshader` moves it, at the game's pace ([godot-client.
 ## Bridges with ground under them
 
 `bridge.logs` is the log bridge of Routes 119 and 120: it crosses a gorge, and people walk or
-surf below it. The game says so with an elevation, 15 (`ELEVATION_MULTI_LEVEL`), on the tiles
+surf below it. (Route 114's, over its lake, is drawn the same, but nobody passes under it.) The game says so with an elevation, 15 (`ELEVATION_MULTI_LEVEL`), on the tiles
 that are both crossed and passed under; its metatiles say nothing of what they cover. So for
 a type with `ground: "overpass"`, `tools/heights/overpasses.py` works out two things, which
 `heights_bpee.json` holds as `decks` ([height-solver.md](height-solver.md)):

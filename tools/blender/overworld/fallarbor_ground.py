@@ -1,15 +1,18 @@
-"""What lies on Fallarbor's ash soil: sprouts, grey-green rocks and the small crater.
+"""What lies on Fallarbor's ash soil: sprouts, grey-green rocks and the small crater,
+and the pale rocks by the cliffs south of it.
 
     blender -b --factory-startup --python-exit-code 1 -P tools/blender/overworld/fallarbor_ground.py \
-        [-- OUTDIR] [--variant sprout|olive_stone|crater] [--blend FILE]
+        [-- OUTDIR] [--variant NAME] [--blend FILE]
 
-writes all three to godot/assets/overworld, or only --variant's. Read off the Fallarbor tileset,
+writes them all to godot/assets/overworld, or only --variant's. Read off the Fallarbor tileset,
 16 px a tile; the origin is the middle of the footprint on the ground.
 
   sprout       four round leaves in a cross, half a tile across: in the tile's north-east quarter
                (`ne`, 0x29f), its south-west one (`sw`, 0x2a7) or in both (`both`, 0x29b)
   olive_stone  `stone` a single boulder, a tile across (0x219, 0x223),
                `pair` a smaller one with two more before it (0x21a)
+  pale_stone   a rock broken off the pale cliffs of Routes 114 and 115, a tile across (0x255 on their
+               stone, 0x26f on grass)
   crater       where something fell, 3x3 tiles (0x325-0x337): a low ring thrown up round a hollow,
                with scorched streaks away from it. The dug soil round it is a ground class.
 
@@ -29,6 +32,7 @@ import kit  # noqa: E402
 
 SPROUT = {"leaf": "#97bd5a", "tip": "#ccf79c", "heart": "#5f7430"}
 STONE = ("#bdba90", "#74724e")  # its sunlit top and its sides
+PALE_STONE = ("#d3d3ab", "#7f7d55")
 CRATER = {"rim": "#bf968e", "slope": "#966b69", "floor": "#a07674", "scorch": "#684857", "pebble": "#c9a69d"}
 
 
@@ -114,6 +118,15 @@ CHIP = (
     ((1.0, 0.50, 0.30), 0.90),
     ((-0.35, 1.0, 0.40), 0.88),
 )
+PALE = (
+    ((-0.42, -0.55, 0.80), 0.74),  # the broad pale face, up to the left and the viewer
+    ((0.10, 0.45, 1.0), 0.84),  # the top behind it
+    ((0.95, -0.35, 0.45), 0.80),  # the right side, which falls away from a ridge
+    ((0.30, -1.0, 0.12), 0.84),
+    ((-1.0, -0.25, 0.05), 0.90),
+    ((-0.60, 0.95, 0.30), 0.88),
+    ((0.80, 0.90, 0.20), 0.88),
+)
 # each piece's rocks: (middle, half its size each way, its cuts, turn)
 ROCKS = {
     "stone": (((0.0, 0.0), (0.45, 0.42, 0.64), BOULDER, 0.0),),
@@ -134,6 +147,13 @@ def stones():
         piece.name = piece.data.name = name
         pieces.append(piece)
     return pieces
+
+
+def pale_stone():
+    kit.reset()
+    piece = kit.rock((((0.0, 0.0), (0.47, 0.44, 0.60), PALE, 0.0),), kit.stone("pale_stone", *PALE_STONE))
+    piece.name = piece.data.name = "pale_stone"
+    return [piece]
 
 
 # -- the crater ----------------------------------------------------------------------------------
@@ -196,7 +216,7 @@ def crater():
     return [piece]
 
 
-MODELS = {"sprout": sprouts, "olive_stone": stones, "crater": crater}
+MODELS = {"sprout": sprouts, "olive_stone": stones, "pale_stone": pale_stone, "crater": crater}
 
 if __name__ == "__main__":
     out, blend = kit.cli(kit.OVERWORLD_OUT)

@@ -443,6 +443,7 @@
     "210|211|213|214|215|216|217|218|219|21b|21c|21d|21e|21f|2fe|306|285|286|287|28d|28e|28f|295|296|297|29d|29e|29f|2ef|2f5|2f7|2fb|2fc|303|304|30b|30c|313|314"
    ]
   },
+  {"type": "bridge.logs", "secondary": "gTileset_Fallarbor", "rows": ["28b|293|2c0|2c1|2c8|2c9"]},
   {
    "type": "bridge.rope",
    "secondary": "gTileset_Fortree",
@@ -1842,16 +1843,15 @@
    "0x219": "stone.olive",
    "0x21a": "stone.olive.pair",
    "0x223": "stone.olive",
-   "0x26f": "unknown",
+   "0x255": "stone.pale",
+   "0x26f": "stone.pale",
    "0x2a0": "unknown",
    "0x2a1": "unknown",
    "0x2a2": "unknown",
    "0x2a3": "unknown",
    "0x2a9": "unknown",
    "0x2aa": "unknown",
-   "0x2ab": "unknown",
-   "0x330": "unknown.plant",
-   "0x331": "unknown.plant"
+   "0x2ab": "unknown"
   },
   "gTileset_Fortree": {
    "0x206": "water",
