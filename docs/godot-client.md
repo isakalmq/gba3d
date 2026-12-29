@@ -363,9 +363,12 @@ Route 120's bridge is unseen, but the game puts a second object under it for its
 | `CUTTABLE_TREE` | the small tree Cut fells | `overworld/cut_tree` |
 | `BREAKABLE_ROCK` | the rock Rock Smash breaks | `overworld/breakable_rock` |
 | `ITEM_BALL` | an item to pick up | `overworld/item_ball` |
+| `BIRCHS_BAG` | the bag with the first Pokémon | `overworld/birch_bag` |
 | `FOSSIL` | the fossil the Mirage Tower leaves behind | `overworld/fossil` |
 | `MR_BRINEYS_BOAT` | Mr. Briney's boat, also under way | `overworld/briney_boat` (turns) |
 | `KECLEON` | the Pokémon the Devon Scope shows | `overworld/kecleon` (turns, reflected) |
+| `PIKACHU`, `AZUMARILL`, `POOCHYENA` | Pokémon on the routes and in rooms | `overworld/pikachu` and so on (turn, reflected) |
+| `ZIGZAGOON_1`, `ZIGZAGOON_2` | Route 101's and the others, whose sprite is olive | `overworld/zigzagoon`, `zigzagoon_olive` (turn, reflected) |
 | `KECLEON_BRIDGE_SHADOW` | its reflection under Route 120's bridge | `overworld/kecleon` (turns, reflection only) |
 
 A berry tree is a still thing too, but its sprite's name doesn't say what grows there. Its model comes from what the

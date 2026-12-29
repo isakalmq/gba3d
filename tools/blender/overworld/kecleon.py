@@ -15,49 +15,12 @@ import math
 import sys
 from pathlib import Path
 
-from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "interior"))
 import kit  # noqa: E402
+from skin import ball, both, limb, melt, on_skin  # noqa: E402
 
 COLOURS = {"green": "#6fb018", "pale": "#ffcf94", "red": "#c0452f", "black": "#15161c"}
-
-
-def ball(at, size, turn=0.0):
-    """An ellipsoid of half sizes `size`, tipped forward by `turn`."""
-    ob = kit.sphere("ball", 1, at, None, 24, 14, size)
-    ob.rotation_euler.x = turn
-    return ob
-
-
-def limb(*points):
-    """Balls along a bent line of (x, y, z, radius), close enough to melt into one limb."""
-    balls = []
-    for p, q in zip(points, points[1:]):
-        steps = max(2, math.ceil((Vector(q[:3]) - Vector(p[:3])).length / (0.35 * min(p[3], q[3]))))
-        balls += [[a + (b - a) * k / steps for a, b in zip(p, q)] for k in range(steps)]
-    return [ball(b[:3], [b[3]] * 3) for b in [*balls, points[-1]]]
-
-
-def both(points):
-    """`limb` on either side of the body."""
-    return [b for s in (-1, 1) for b in limb(*[(s * x, y, z, r) for x, y, z, r in points])]
-
-
-def melt(p, colour, balls, faces, voxel=0.013, soft=8):
-    """One smooth skin of about `faces` triangles over all the `balls`."""
-    ob = kit.join(balls, "skin")
-    kit.apply_transforms(ob)
-    remesh = ob.modifiers.new("Melt", "REMESH")
-    remesh.mode, remesh.voxel_size = "VOXEL", voxel
-    smooth = ob.modifiers.new("Soft", "SMOOTH")
-    smooth.factor, smooth.iterations = 0.5, soft
-    ob = kit.join([ob], "skin")
-    fewer = ob.modifiers.new("Fewer", "DECIMATE")
-    fewer.ratio = min(1.0, faces / (2 * len(ob.data.polygons)))
-    ob = kit.join([ob], "skin")
-    p.palette.paint(ob, colour)
-    return p.add(ob, 180)
 
 
 def kecleon():
@@ -100,14 +63,7 @@ def kecleon():
             for at, r in (((s * 0.235 + x, -0.182, 0.34), 0.024), ((s * 0.157 + x * 1.15, -0.128, 0.035), 0.030)):
                 p.add(kit.sphere("toe", r, at, p.mat("pale"), 10, 6), 180)
 
-    # what lies on its skin: a point ahead of it at (x, z) is moved back onto it
-    def on_skin(x, z, out):
-        hit, at, normal, _ = skin.ray_cast((x, -1, z), (0, 1, 0))
-        if not hit:
-            sys.exit(f"nothing of its skin at {x}, {z}")
-        return at + normal * out
-
-    lip = [on_skin(0.017 * k, 0.585 + 0.055 * (k / 11) ** 2, 0.0) for k in range(-11, 12)]
+    lip = [on_skin(skin, 0.017 * k, 0.585 + 0.055 * (k / 11) ** 2) for k in range(-11, 12)]
     p.add(kit.tube("lip", lip, 0.021, p.mat("pale"), 8))
     corners = [(-0.165, 0.33), (-0.11, 0.265), (-0.055, 0.33), (0, 0.265), (0.055, 0.33), (0.11, 0.265), (0.165, 0.33)]
     zigzag = [
@@ -115,7 +71,7 @@ def kecleon():
         for a, b in zip(corners, corners[1:])
         for t in range(4)
     ]
-    p.add(kit.tube("zigzag", [on_skin(x, z, 0.0) for x, z in [*zigzag, corners[-1]]], 0.019, p.mat("red"), 8))
+    p.add(kit.tube("zigzag", [on_skin(skin, x, z) for x, z in [*zigzag, corners[-1]]], 0.019, p.mat("red"), 8))
     return p
 
 
