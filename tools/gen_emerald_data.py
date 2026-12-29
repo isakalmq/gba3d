@@ -681,6 +681,12 @@ def parse_plants(root: Path, syms: dict[str, list[tuple[int, int]]]) -> dict:
     }
 
 
+def parse_buried(root: Path) -> dict:
+    """The people buried in ash: the movement type that marks one."""
+    types = parse_defines(root / "include/constants/event_object_movement.h", "MOVEMENT_TYPE_")
+    return {"movement_type": types["MOVEMENT_TYPE_BURIED"]}
+
+
 def parse_hoenn_dex(root: Path) -> list[int]:
     """National dex numbers in Hoenn dex order (sHoennToNationalOrder in src/pokemon.c), up to
     HOENN_DEX_COUNT, the last Hoenn dex entry."""
@@ -812,6 +818,7 @@ def main() -> None:
         "surf_mount": parse_surf_mount(root),
         # the berry trees (ObjectInfo::plant)
         "plants": parse_plants(root, syms),
+        "buried": parse_buried(root),
         "charmap": {f"{k:02X}": v for k, v in sorted(parse_charmap(root / "charmap.txt").items())},
         "keypad_icons": {f"{k:02X}": v for k, v in sorted(parse_keypad_icons(root / "charmap.txt").items())},
     }

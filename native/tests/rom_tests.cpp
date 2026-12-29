@@ -1978,6 +1978,34 @@ TEST_CASE("Fortree's rope bridges are walked over, sagging under the player, and
     CHECK(bridge_at(32, 14) == "");
 }
 
+// data/maps/Route113/map.json: a Ninja Boy at (29, 6), MOVEMENT_TYPE_BURIED. Talking to them makes them jump
+// out (trainer_see.c, SetBuriedTrainerMovement).
+TEST_CASE("a trainer buried in Route 113's ash is hidden until they jump out") {
+    auto hp = rom_states::finished();
+    auto& host = *hp;
+    fly_to(host, 3, 0, "FALLARBOR_TOWN");
+    RomPlay play(host);
+    play.settle();
+    play.cross(keys::Right, "ROUTE113");
+    play.walk_to(30, 6, 400);
+    auto boy = [&] {
+        auto& o = host.s().objects;
+        auto it = std::find_if(o.begin(), o.end(), [](auto& x) { return x.x == 29 && x.y == 6; });
+        REQUIRE(it != o.end());
+        return *it;
+    };
+    CHECK(boy().gfx == "NINJA_BOY");
+    CHECK(boy().buried);
+    for (const auto& o : host.s().objects) CHECK((o.buried == (o.x == 29 && o.y == 6)));
+    play.face(keys::Left);
+    host.step(keys::A);
+    int out = 0;
+    for (int i = 0; i < 120 && boy().buried; i++, out++) host.step(0);
+    // once the puff of ash is at its third picture, at 6 frames each
+    CHECK(out >= 12);
+    CHECK_FALSE(boy().buried);
+}
+
 TEST_CASE("Pacifidlog's logs are the same logs while the game sinks them under the player") {
     auto hp = rom_states::finished();
     auto& host = *hp;

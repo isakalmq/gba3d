@@ -12,6 +12,14 @@ namespace {
 /// The jump curve (gen3::JumpHigh) over its peak.
 constexpr int JumpYCount = sizeof(gen3::JumpHigh) / sizeof(gen3::JumpHigh[0]);
 float jump_y(int i) { return static_cast<float>(gen3::JumpHigh[i]) / gen3::JumpHighPeak; }
+
+/// How high a jump is at entry k of the curve (fractional entries allowed).
+float jump_at(float k) {
+    if (k < 0) return jump_y(0) * (k + 1);   // ease in from the ground
+    int i = static_cast<int>(k);
+    if (i >= JumpYCount - 1) return jump_y(JumpYCount - 1);
+    return jump_y(i) + (jump_y(i + 1) - jump_y(i)) * (k - i);
+}
 }  // namespace
 
 float Presentation::Track::progress(double frame) const {
@@ -20,13 +28,20 @@ float Presentation::Track::progress(double frame) const {
 }
 
 float Presentation::Track::hop(double frame) const {
+    if (emerged && !buried) {   // a jump in place shows an entry a frame
+        const float f = static_cast<float>(frame - *emerged);
+        if (f < gen3::InPlaceJumpFrames) return jump_at(std::max(f, 0.f) - 1);
+    }
     if (!jump) return 0;
     float f = progress(frame) * gen3::JumpFrames;   // the game's sTimer
-    float k = (f - 1.f) / 2.f;          // entry k is shown around frame 2k + 1
-    if (k < 0) return jump_y(0) * f;     // ease in from the ground over the first frame
-    int i = static_cast<int>(k);
-    if (i >= JumpYCount - 1) return jump_y(JumpYCount - 1);
-    return jump_y(i) + (jump_y(i + 1) - jump_y(i)) * (k - i);
+    if (f < 1) return jump_y(0) * f;                // ease in from the ground over the first frame
+    return jump_at((f - 1.f) / 2.f);                // entry k is shown around frame 2k + 1
+}
+
+float Presentation::Track::sunk(double frame) const {
+    if (buried) return 1;
+    if (!emerged) return 0;
+    return 1 - std::clamp(static_cast<float>(frame - *emerged) / (gen3::InPlaceJumpFrames / 2.f), 0.f, 1.f);
 }
 
 float Presentation::door_open(int x, int y, double frame) const {
@@ -106,6 +121,9 @@ void Presentation::sync(const Snapshot& s, bool snap) {
         t.facing = o.facing;
         t.level = o.level;
         t.visible = !o.invisible;
+        if (o.buried) t.emerged.reset();
+        else if (t.buried && !snap) t.emerged = s.frame;
+        t.buried = o.buried;
         if (t.game_tile != tile) {
             float dist = std::abs(tile.x - t.game_tile.x) + std::abs(tile.y - t.game_tile.y);
             TileVec was = t.game_tile;

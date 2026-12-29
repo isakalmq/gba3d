@@ -93,6 +93,13 @@ The jump is `MOVEMENT_ACTION_JUMP_SPECIAL_*`: 32 frames and as high as a ledge j
 the coordinates moved once, as it starts. The player reports `mounting` during it. A real-ROM
 test jumps onto it in Petalburg's pond, swims out and back, and jumps off.
 
+## Trainers in the ash
+
+A trainer with `MOVEMENT_TYPE_BURIED` (Route 113) is `buried` while their object event's `fixedPriority` flag is
+set: the game draws them behind the ground's top layer then. They jump out when they see the player or are
+spoken to (`JumpInPlaceBuriedTrainer`), which clears the flag as the jump starts. The movement type is `buried`
+in `bpee.json`.
+
 ## Doors
 
 The game draws a door opening and closing itself (`src/field_door.c`), in the tiles of the

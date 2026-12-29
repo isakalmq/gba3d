@@ -297,7 +297,7 @@ buildings. Room files can stage an outdoor preview.
 | `sprout` | `ne`, `sw` or `both` for the quarters of the tile it grows in (0x29f or 0x2fc, 0x2a7 or 0x2ec, 0x29b) | the tile's centre |
 | `olive_stone` | `stone` (0x219, 0x223) or `pair` (0x21a) | the tile's centre |
 | `pale_stone` | one per tile, on Routes 114 and 115's pale stone (0x255) or on grass (0x26f) | the tile's centre |
-| `ash_heap` | one per tile, on Route 113 (0x229); people walk through it, and a Ninja Boy hides in it to the shoulders | the tile's centre |
+| `ash_heap` | one per tile, on Route 113 (0x229); people walk through it, and a Ninja Boy hides behind its crest, only the top of the hood showing | the tile's centre |
 | `crater` | its 3x3 block (0x325-0x337); people walk over it | the block's middle |
 | `mossdeep_house`, `mossdeep_house_wide` | their 4x4 and 5x5 blocks (0x290-0x2a7, 0x358-0x36e); the door in the second column of the bottom row | the middle of the width, 1.5 tiles north of the block's south edge |
 | `space_center` | its 9x8 block (0x3a0-0x3c5 over 0x2da-0x2ef), the door in the middle of the bottom row; the block's back rows are the launch pad | the middle of the width, 1.5 tiles north of the block's south edge |

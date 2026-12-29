@@ -32,6 +32,8 @@ constexpr int MultiLevel = 15;
 /// (event_object_movement.c: sJumpY_High), and its peak.
 constexpr int JumpHigh[] = {4, 6, 8, 10, 11, 12, 12, 12, 11, 10, 9, 8, 6, 4, 0, 0};
 constexpr int JumpHighPeak = 12;
+/// Frames a jump up and down on one tile takes, as high as a ledge jump.
+constexpr int InPlaceJumpFrames = 16;
 /// Frames a ledge jump takes, and a step walking and running when an object doesn't say.
 constexpr int JumpFrames = 32, WalkFrames = 16, RunFrames = 8;
 
@@ -251,6 +253,7 @@ public:
     CloudData clouds;
     SurfMountData surf_mount;
     PlantData plants;
+    int buried_movement_type = 0;   // of the people who hide in the ground until they see the player
     /// Every symbol and constant the bridge reads (EMERALD_SYMBOLS, EMERALD_CONSTANTS).
     Symbols symbols;
     /// Their sizes in bytes (0 for code), for arrays whose length the bridge works out.

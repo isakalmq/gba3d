@@ -172,7 +172,7 @@ def ash_heap():
             wide = reach * (1 + 0.07 * math.sin(2 * a + 0.6) + 0.05 * math.sin(3 * a + 2) + 0.02 * math.sin(7 * a))
             # round on top, with steep sides where the ash has run down in soft folds, level at the ground
             fold = 0.03 * math.sin(5 * a + 3 * r) + 0.015 * math.sin(9 * a + 1)
-            z = top * (1 - r**1.7) ** 1.5 + fold * 4 * r * (1 - r) - 0.004 * r
+            z = top * (1 - r**1.7) ** 1.5 + fold * 6.75 * r * r * (1 - r) - 0.004 * r
             verts.append((-0.02 * (1 - r) + wide * r * math.cos(a), 0.04 * (1 - r) + wide * r * math.sin(a) * 0.92, z))
     for i in range(n):
         j = (i + 1) % n
