@@ -52,8 +52,8 @@ LightTint mix(const LightTint& a, const LightTint& b, float t) {
 std::optional<WeatherLooks> WeatherLooks::parse(std::string_view json, std::string& error) {
     const auto root = json_read::parse(json);
     WeatherLooks out;
-    for (auto [name, tint] : {std::pair{"dark", &out.dark}, std::pair{"storm", &out.storm},
-                              std::pair{"flash", &out.flash}, std::pair{"glare", &out.glare}})
+    for (auto [name, tint] :
+         {std::pair{"dark", &out.dark}, std::pair{"flash", &out.flash}, std::pair{"glare", &out.glare}})
         if (!read_tint(root, name, *tint)) return error = std::string("light: ") + name + " isn't one", std::nullopt;
     const auto& rain = json_read::object(root, "rain");
     out.rain = read_rain(rain, out.rain);
@@ -66,10 +66,7 @@ std::optional<WeatherLooks> WeatherLooks::parse(std::string_view json, std::stri
 }
 
 LightTint WeatherLooks::light(const Weather& weather) const {
-    // plain rain is under StormFrom, a thunderstorm over StormFull: between them it goes over smoothly
-    constexpr float StormFrom = 0.45f, StormFull = 0.65f;
-    const float heavy = std::clamp((weather.rain - StormFrom) / (StormFull - StormFrom), 0.f, 1.f);
-    LightTint out = mix(LightTint{}, mix(dark, storm, heavy), weather.dark);
+    LightTint out = mix(LightTint{}, dark, weather.dark);
     out = mix(out, flash, weather.flash);
     return mix(out, glare, weather.glare);
 }

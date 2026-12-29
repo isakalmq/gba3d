@@ -29,9 +29,8 @@ struct RainLook {
 };
 
 struct WeatherLooks {
-    /// The light of rain's dark, of the darker one under a storm's clouds, of a lightning bolt and of a
-    /// drought, all the way in.
-    LightTint dark, storm, flash, glare;
+    /// The light of rain's dark, of a lightning bolt and of a drought, all the way in.
+    LightTint dark, flash, glare;
     RainLook rain, downpour;
     /// The heaviest rain (Weather::rain is 1): the drops in the air over the game's 15 by 10 tiles, and
     /// how many land a second on each tile.

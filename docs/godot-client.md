@@ -29,7 +29,7 @@ client/          the client (C++, a GDExtension): make client builds godot/bin/l
   src/world_rooms.*    rooms modelled piece by piece
   src/world_doors.*    the doors of placed models
   src/world_marks.*    footprints, tire tracks and ripples
-  src/world_weather.*  rain and where it lands; weather_look.* its looks; world_lightning.* a storm's bolts
+  src/world_weather.*  rain and where it lands; weather_look.* its looks
   src/world_reflection.*  the people mirrored in still water
   src/world_models.*   loading models, and world_meshes.* the plain meshes and materials
   src/world_plan.*     what the 3D layer builds for a map, without Godot (tested in client/tests)
@@ -695,9 +695,9 @@ took about 20 ms at every step.
 `WorldView3D::update_weather` shows `Snapshot::weather`, a little behind the game, whose colours change in steps
 (`WeatherEase`). `assets/weather/looks.json` holds how it looks, for any game:
 
-- `light`: what rain's `dark`, the darker `storm` of a thunderstorm or downpour, a lightning bolt's `flash` and
-  a drought's `glare` multiply the sun, the sky's light and the shadows by. `WorldLighting::set_weather` applies
-  them, in rooms too. A bolt lights the ground up brightly with sharp shadows: it comes quickly and fades slowly.
+- `light`: what rain's `dark`, a lightning bolt's `flash` and a drought's `glare` multiply the sun, the sky's
+  light and the shadows by. `WorldLighting::set_weather` applies them, in rooms too. A flash lights the ground up
+  brightly with sharp shadows: it comes quickly and fades slowly, without a flicker. No bolt is drawn.
 - `rain` and `downpour`: how the drops fall (tiles and seconds), how many are in the air (`drops`, over the GBA
   screen's ground) and how many land (`landings`, a second on each tile) in the heaviest rain.
 
@@ -706,10 +706,6 @@ world, so the rain doesn't slide along with the camera. Where a drop lands is pi
 on water and in puddles it leaves a ring (`rain_ring.gdshader`), which stops at the coast as ripples do; on level
 ground only three tiny droplets (`rain_splash.gdshader`), never a ring; on cliffs, ledges and stairs nothing.
 Ash, sandstorms, fog and the underwater maps aren't drawn yet.
-
-`WorldLightning` strikes the ground in view whenever the game's flash comes up: up the picture and to a side of the
-player, a jagged stroke with branches (`lightning.gdshader`) that fades once in half a second. Neither it nor the
-flash flickers, which would be hard on the eyes; when they come is the game's.
 
 The debug panel's **Weather in 3D** button, or `weather:NAME` in a script (`rain`, `thunderstorm`, `downpour`,
 `shade`, `drought`, `game`), shows a weather anywhere, in the 3D view only. It isn't kept for the next start.

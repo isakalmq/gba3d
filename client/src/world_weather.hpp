@@ -11,7 +11,6 @@
 #include "map_grid.hpp"
 #include "weather_look.hpp"
 #include "world_ground.hpp"
-#include "world_lightning.hpp"
 
 namespace gba3d {
 
@@ -35,17 +34,12 @@ private:
         int next = 0;
     };
     void land(const emerald::MapGrid& grid, const WorldGround& ground, float x, float z);
-    /// A bolt in the part of the ground in view (across by down, in tiles) beyond the focus.
-    void strike(const emerald::MapGrid& grid, const WorldGround& ground, godot::Vector3 focus, godot::Vector3 eye,
-                float across, float down);
     void put(Landings& in, godot::Vector3 at, const godot::Color& custom) const;
     float random() { return std::uniform_real_distribution<float>(0, 1)(random_); }
 
     WeatherLooks looks_;
     godot::MultiMeshInstance3D* drops_ = nullptr;
     Landings rings_, splashes_;
-    WorldLightning lightning_;
-    bool struck_ = false;   // by the flash there is now
     const godot::ShaderMaterial* rings_water_ = nullptr;   // the water the rings last took the coast from
     std::minstd_rand random_;
     float now_ = 0;    // seconds, from 0 again now and then so the shaders' numbers stay exact
