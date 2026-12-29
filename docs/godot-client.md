@@ -712,6 +712,7 @@ ground only three tiny droplets (`rain_splash.gdshader`), never a ring; on cliff
 
 In ash and in a sandstorm (`Weather::haze`), as in the game, it is mostly what flies past: `ash`'s flakes sink and sway
 (`flakes.gdshader`), and `sand`'s grains, a third of them `other_colour`, are the rain's streaks blown sideways.
+Between them turn the original's swirls (`sand_swirls`, `swirls.gdshader`): whirls of grains that widen as they drift.
 A sandstorm also has a thin veil of dust (`sand_veil`, `veil.gdshader`), thinnest round the player. It covers the
 whole picture and is not a sheet in the world, which would cut trees and houses in a hard line; its gusts lie on the
 ground the camera looks at, so they stay with the map.

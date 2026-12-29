@@ -42,7 +42,7 @@ private:
     float random() { return std::uniform_real_distribution<float>(0, 1)(random_); }
 
     WeatherLooks looks_;
-    godot::MultiMeshInstance3D *streaks_ = nullptr, *flakes_ = nullptr;
+    godot::MultiMeshInstance3D *streaks_ = nullptr, *flakes_ = nullptr, *swirls_ = nullptr;
     godot::MeshInstance3D* veil_ = nullptr;
     Landings rings_, splashes_;
     const godot::ShaderMaterial* rings_water_ = nullptr; // the water the rings last took the coast from

@@ -22,7 +22,8 @@ const char* Looks = R"({
  },
  "rain": {"speed": 10, "wind": -2},
  "downpour": {"speed": 20},
- "sand": {"speed": 1, "colour": [1, 0.9, 0.7]}
+ "sand": {"speed": 1, "colour": [1, 0.9, 0.7]},
+ "sand_swirls": {"amount": 5, "spin": 4}
 })";
 
 WeatherLooks looks() {
@@ -99,6 +100,8 @@ TEST_CASE("a lightning bolt comes quickly and goes slowly") {
 TEST_CASE("ash and sand turn the light as they come in, and keep their kind until they are gone") {
     const WeatherLooks l = looks();
     CHECK(l.sand_grains.other_colour == l.sand_grains.colour);   // unless it says otherwise
+    CHECK(l.sand_swirls.amount == 5);
+    CHECK(l.sand_swirls.spin == 4);
     Weather w;
     w.kind = WeatherKind::Ash, w.haze = 0.5f;
     CHECK(l.light(w).sun_energy == doctest::Approx(0.9f));

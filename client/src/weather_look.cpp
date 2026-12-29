@@ -70,6 +70,14 @@ std::optional<WeatherLooks> WeatherLooks::parse(std::string_view json, std::stri
     out.downpour = read_air(json_read::object(root, "downpour"), out.rain);
     out.ash_flakes = read_air(json_read::object(root, "ash"), out.ash_flakes);
     out.sand_grains = read_air(json_read::object(root, "sand"), out.sand_grains);
+    const auto& swirls = json_read::object(root, "sand_swirls");
+    SwirlLook& s = out.sand_swirls;
+    for (auto [name, number] :
+         {std::pair{"amount", &s.amount}, std::pair{"size", &s.size}, std::pair{"seconds", &s.seconds},
+          std::pair{"spin", &s.spin}, std::pair{"wind", &s.wind}, std::pair{"drift", &s.drift},
+          std::pair{"length", &s.length}, std::pair{"width", &s.width}, std::pair{"opacity", &s.opacity}})
+        *number = json_read::number(swirls, name, *number);
+    if (s.amount < 0 || s.seconds <= 0) return error = "sand_swirls: never there", std::nullopt;
     const auto& veil = json_read::object(root, "sand_veil");
     read_colour(veil, "colour", out.sand_veil.colour);
     out.sand_veil.opacity = json_read::number(veil, "opacity", 0);

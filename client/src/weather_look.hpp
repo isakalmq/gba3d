@@ -33,6 +33,17 @@ struct AirLook {
     std::array<float, 3> colour{0.8f, 0.9f, 1}, other_colour = colour;   // a third have the other
 };
 
+/// Whirls of grains that turn as they drift and widen, in tiles and seconds.
+struct SwirlLook {
+    float amount = 0;        // at once over the game's 15 by 10 tiles
+    float size = 1.5f;       // how far out the grains get
+    float seconds = 3;       // how long each lasts
+    float spin = 5;          // radians a second
+    float wind = 0, drift = 0;   // east and south
+    float length = 0.3f, width = 0.05f;   // of a grain's streak
+    float opacity = 1;
+};
+
 /// A thin veil of dust over the picture, drifting with the wind and thinner round the player.
 struct VeilLook {
     std::array<float, 3> colour{1, 1, 1};
@@ -43,6 +54,7 @@ struct WeatherLooks {
     /// The light of rain's dark, of a lightning bolt and of a drought, and that in ash and sand, all the way in.
     LightTint dark, flash, glare, ash, sand;
     AirLook rain, downpour, ash_flakes, sand_grains;
+    SwirlLook sand_swirls;   // in the grains' colours
     VeilLook sand_veil;
     /// How many drops land a second on each tile in the heaviest rain (Weather::rain is 1).
     float landings = 2.4f;

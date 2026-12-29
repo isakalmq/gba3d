@@ -27,6 +27,8 @@ namespace {
 const char* LooksFile = "res://assets/weather/looks.json";
 /// The most drops, flakes or grains in the air, however much of the map is in view, and marks where they land.
 constexpr int MostInAir = 1500, MostLandings = 512;
+/// The most whirls of sand at once, and the grains in each.
+constexpr int MostSwirls = 12, SwirlGrains = 170;
 /// How long a ring and a splash last, in seconds, and how strong they are.
 constexpr float RingLife = 0.6f, SplashLife = 0.28f, RingOpacity = 0.45f, SplashOpacity = 0.6f;
 /// How far above the ground or water a landing is drawn, in tiles (WorldMarks' MarkLift, and over it).
@@ -87,6 +89,8 @@ void WorldWeather::setup(Node* parent) {
     flat->set_size(Vector2(1, 1));
     streaks_ = batch(parent, "Streaks", upright, "res://assets/weather/streaks.gdshader", MostInAir, false);
     flakes_ = batch(parent, "Flakes", upright, "res://assets/weather/flakes.gdshader", MostInAir, false);
+    swirls_ = batch(parent, "Swirls", upright, "res://assets/weather/swirls.gdshader", MostSwirls * SwirlGrains, false);
+    set(swirls_, "grains", SwirlGrains);
     Ref<ShaderMaterial> dust;
     dust.instantiate();
     dust->set_shader(ResourceLoader::get_singleton()->load("res://assets/weather/veil.gdshader"));
@@ -164,6 +168,7 @@ void WorldWeather::update(const Weather& weather, const Camera3D* camera, Vector
     const bool sand = weather.haze > 0 && weather.kind == WeatherKind::Sandstorm;
     streaks_->set_visible(raining || sand);
     flakes_->set_visible(ash);
+    swirls_->set_visible(sand);
     veil_->set_visible(sand);
     rings_.node->set_visible(raining);
     splashes_.node->set_visible(raining);
@@ -183,6 +188,22 @@ void WorldWeather::update(const Weather& weather, const Camera3D* camera, Vector
     if (ash) fly(flakes_, looks_.ash_flakes, weather.haze, focus, {across, down}, distance);
     if (sand) {
         fly(streaks_, looks_.sand_grains, weather.haze, focus, {across, down}, distance);
+        const SwirlLook& swirls = looks_.sand_swirls;
+        const int whirls =
+            std::min(MostSwirls, static_cast<int>(std::lround(swirls.amount * across * down / GbaTiles)));
+        swirls_->get_multimesh()->set_visible_instance_count(whirls * SwirlGrains);
+        set(swirls_, "focus", focus);
+        set(swirls_, "ground", Vector2(across, down));
+        set(swirls_, "size", swirls.size);
+        set(swirls_, "seconds", swirls.seconds);
+        set(swirls_, "spin", swirls.spin);
+        set(swirls_, "wind", Vector2(swirls.wind, swirls.drift));
+        set(swirls_, "streak", swirls.length);
+        set(swirls_, "half_width", swirls.width / 2);
+        set(swirls_, "opacity", swirls.opacity * weather.haze);
+        set(swirls_, "colour", colour(looks_.sand_grains.colour));
+        set(swirls_, "other_colour", colour(looks_.sand_grains.other_colour));
+        set(swirls_, "now", now_);
         set(veil_, "focus", focus);
         set(veil_, "wind", Vector2(looks_.sand_grains.wind, looks_.sand_grains.drift));
         set(veil_, "colour", colour(looks_.sand_veil.colour));
