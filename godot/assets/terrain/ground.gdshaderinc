@@ -51,23 +51,39 @@ float grass_height(vec2 point) {
 	return dot(texture(meadow, meadow_uv(point), 1.5).rgb, vec3(0.55, 0.35, 0.10));
 }
 
-// GroundLook::Pattern is categorical. Decode before interpolating at an outline.
+// GroundLook::Pattern is categorical. Decode before interpolating at an outline: herringbone, diamond
+// setts, quay, gravel.
 vec4 pattern_weights(float index) {
 	int pattern = int(index * 255.0 + 0.5);
-	return vec4(float(pattern == 1), float(pattern == 2), float(pattern == 3), float(pattern == 4));
+	return vec4(float(pattern == 1), float(pattern == 5), float(pattern == 3), float(pattern == 4));
 }
 
-// the patterns past the fourth: diamond setts and turf
-vec2 more_weights(float index) {
-	int pattern = int(index * 255.0 + 0.5);
-	return vec2(float(pattern == 5), float(pattern == 6));
+float turf_weight(float index) {
+	return float(int(index * 255.0 + 0.5) == 6);
+}
+
+// GroundLook::Pattern::Cobbles, and the first of the numbers that also say which piece of the paving a
+// quarter tile shows (client/src/ground_pieces.hpp).
+const int COBBLES = 2;
+const int PIECES = 32;
+
+// One of the cobbles' pieces, a tile each: four by four in the last cell of the atlas's lower half
+// (tools/cobble_pieces.py). The rest as in painted().
+vec4 paving_piece(int piece, vec2 point, vec2 dx, vec2 dy) {
+	const float gutter = 0.08;
+	vec2 corner = vec2(float(piece % 4), float(piece / 4));
+	vec2 uv = (vec2(3.0) + (corner + fract(point) * (1.0 - 2.0 * gutter) + gutter) * 0.25) * 0.25;
+	float scale = (1.0 - 2.0 * gutter) * 0.0625;
+	return vec4(textureGrad(meadow, uv, dx * scale, dy * scale).rgb - 128.0 / 255.0, 1.0);
 }
 
 // A painted ground (GroundLook::Pattern from Ash on) at `point`: its light and dark around the class's
 // colour, and 1 in alpha; zero for any other pattern. Each has a cell of the atlas's lower half, four by
 // two, that repeats every four tiles (tools/ground_textures.py). `dx` and `dy` are the point's derivatives.
 vec4 painted(float index, vec2 point, vec2 dx, vec2 dy) {
-	int cell = int(index * 255.0 + 0.5) - 7;
+	int pattern = int(index * 255.0 + 0.5);
+	if (pattern == COBBLES || pattern >= PIECES) return paving_piece(max(pattern - PIECES, 0), point, dx, dy);
+	int cell = pattern - 7;
 	if (cell < 0) return vec4(0.0);
 	const float tiles = 4.0;
 	vec2 corner = vec2(float(cell % 4), float(2 + cell / 4));
@@ -81,8 +97,8 @@ vec4 painted(float index, vec2 point, vec2 dx, vec2 dy) {
 // has the line's shape: which two classes meet at a texel, the first one's share, and which line.
 // `base` holds the ground's blend already. Where it doesn't, the terrain has coloured the spot
 // itself (a cliff, a bank), and the line would be drawn over that: leave it.
-vec3 ground_edge(vec3 base, vec3 p, inout vec4 weights, inout vec4 patterns, inout vec2 more,
-		inout vec4 paint) {
+vec3 ground_edge(vec3 base, vec3 p, inout vec4 weights, inout vec4 patterns, inout float grass,
+		inout vec4 paint, float quarter) {
 	vec2 dx = dFdx(p.xz), dy = dFdy(p.xz);   // before any return
 	ivec2 size = textureSize(ground_edges, 0);
 	vec2 at = ground_uv(p) * vec2(size) - 0.5;
@@ -117,8 +133,12 @@ vec3 ground_edge(vec3 base, vec3 p, inout vec4 weights, inout vec4 patterns, ino
 	vec4 front = texelFetch(ground_palette, ivec2(over, 0), 0);
 	vec4 back = texelFetch(ground_palette, ivec2(other, 0), 0);
 	patterns = mix(mix(pattern_weights(back.a), pattern_weights(front.a), inside), patterns, own);
-	more = mix(mix(more_weights(back.a), more_weights(front.a), inside), more, own);
-	paint = mix(mix(painted(back.a, fixed_p.xz, dx, dy), painted(front.a, fixed_p.xz, dx, dy), inside), paint, own);
+	grass = mix(mix(turf_weight(back.a), turf_weight(front.a), inside), grass, own);
+	// the paving's piece is its quarter tile's own
+	bool piece = quarter * 255.0 + 0.5 >= float(PIECES);
+	float front_paint = piece && int(front.a * 255.0 + 0.5) == COBBLES ? quarter : front.a;
+	float back_paint = piece && int(back.a * 255.0 + 0.5) == COBBLES ? quarter : back.a;
+	paint = mix(mix(painted(back_paint, fixed_p.xz, dx, dy), painted(front_paint, fixed_p.xz, dx, dy), inside), paint, own);
 	vec3 colour = front.rgb;
 	if (over != other && number < 255) {
 		// the rim, and a softer band behind it
@@ -222,18 +242,6 @@ float grit(vec2 point, float pixel, float density) {
 	return (1.0 - smoothstep(radius - aa, radius + aa, d)) * (1.0 - smoothstep(0.05, 0.12, pixel));
 }
 
-// Small rounded cobbles set in pale mortar, with narrower stones between rows.
-float cobbles(vec2 point, float pixel) {
-	vec2 grid = point * 4.0;
-	vec2 offset = abs(fract(grid) - 0.5);
-	float stone = length(offset * vec2(1.0, 0.91));
-	float inset = length((0.5 - offset) * vec2(0.86, 1.45));
-	float aa = max(pixel * 1.5, 0.001);
-	float face = 1.0 - smoothstep(-aa, aa, min(stone - 0.39, inset - 0.29));
-	float shade = 0.022 * (hash(vec3(floor(grid), 2.0)) - 0.5);
-	return (0.038 - 0.050 * face + shade) * (1.0 - smoothstep(0.08, 0.18, pixel));
-}
-
 // The quay has light rectangular stones in staggered courses, with darker joints.
 float quay(vec2 point, float pixel) {
 	vec2 grid = point * vec2(2.0, 4.0);
@@ -283,17 +291,16 @@ vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
 	ivec2 cell = clamp(ivec2(ground_uv(p) * vec2(size)), ivec2(0), size - 1);
 	vec4 material = texelFetch(ground_colours, cell, 0);
 	vec4 patterns = pattern_weights(material.a);
-	vec2 more = more_weights(material.a);
+	float grass = turf_weight(material.a);
 	vec2 ground_point = p.xz + world_offset.xz;
 	vec4 paint = painted(material.a, ground_point, dFdx(p.xz), dFdy(p.xz));
-	base = ground_edge(base, p, weights, patterns, more, paint);
+	base = ground_edge(base, p, weights, patterns, grass, paint, material.a);
 	// Coverage belongs to this map. Keep the pattern fixed across map transitions.
 	p += world_offset;
 	float pixel = length(fwidth(p.xz));
-	if (more.x > 0.0) base = diamond_setts(base, p.xz, pixel, more.x, weights.r);
-	base += more.y * turf(p.xz) + paint.rgb;
+	if (patterns.y > 0.0) base = diamond_setts(base, p.xz, pixel, patterns.y, weights.r);
+	base += grass * turf(p.xz) + paint.rgb;
 	if (patterns.x > 0.0) base += vec3(patterns.x * herringbone(p.xz, pixel));
-	if (patterns.y > 0.0) base += vec3(patterns.y * cobbles(p.xz, pixel));
 	if (patterns.z > 0.0) base += vec3(patterns.z * quay(p.xz, pixel));
 	if (patterns.x + patterns.w > 0.0) {
 		float dirt = grit(p.xz, pixel, mix(0.065, 0.42, patterns.w));
@@ -322,7 +329,7 @@ vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
 	// the painted sand's light and dark patches and its pebbles, without its orange
 	vec3 sand_detail = vec3(dot(sand - vec3(0.97, 0.78, 0.46), vec3(0.3, 0.5, 0.2)) * 0.30);
 	// grass has its blades, and the mottle would only blotch it
-	float even = patterns.x + 0.75 * patterns.w + more.y + 0.8 * paint.a + 2.0 * weights.r;
+	float even = patterns.x + 0.75 * patterns.w + grass + 0.8 * paint.a + 2.0 * weights.r;
 	float mottle = mix(ground_mottle(p), 1.0, min(even, 1.0));
 	base = base * mottle + weights.r * grass_detail + weights.g * sand_detail;
 	return fallen_leaves(small_stones(base, p.xz, weights.a), p.xz, weights.b);

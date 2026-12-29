@@ -19,6 +19,7 @@
 #include "floats.hpp"
 #include "game.hpp"
 #include "ground_edges.hpp"
+#include "ground_pieces.hpp"
 #include "map_grid.hpp"
 #include "objects.hpp"
 #include "shoreline.hpp"
