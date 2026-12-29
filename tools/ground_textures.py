@@ -48,7 +48,7 @@ and began with "Seamless tileable game ground texture":
         #eeb47b, with chunky small flat pebbles in pale cream #ffdea4 and a few in slightly darker tan
         #dea46a, set flush in it, spread loosely and evenly with bare earth between them. Low in contrast. No
         plants, no big stones, no cracks, no ripples, no footprints.
-        The picture repeated a small patch; that patch was laid out 6 x 7 times, for smaller pebbles.
+        The picture repeated a small patch; that patch was laid out 9 x 10 times, for smaller pebbles.
 
 Needs Pillow and numpy.
 """
@@ -74,7 +74,7 @@ CELLS = {
     "trodden_grass": (5.0, 24, 1),
     "ripples": (4.0, 0, 1),
     "dug_soil": (4.0, 0, 1),
-    "dirt_path": (5.0, 24, 1),
+    "dirt_path": (3.2, 24, 1),
 }
 
 
