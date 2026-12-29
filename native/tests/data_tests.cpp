@@ -338,6 +338,7 @@ TEST_SUITE("data") {
                               "stone.olive",
                               "stone.olive.pair",
                               "stone.pale",
+                              "ash_heap",
                               "crater",
                               "house.mossdeep",
                               "house.mossdeep.wide",

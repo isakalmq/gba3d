@@ -68,6 +68,9 @@
   "stone.pale": {
    "label": "Small rock of pale cliff stone", "model": {"props": ["overworld/pale_stone"]}
   },
+  "ash_heap": {
+   "label": "Heap of volcanic ash", "model": {"props": ["overworld/ash_heap"], "flat": true}
+  },
   "crater": {
    "label": "Small crater", "model": {"props": ["overworld/crater"], "at": [1.5, 1.5], "flat": true}
   },
