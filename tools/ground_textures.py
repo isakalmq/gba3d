@@ -56,21 +56,22 @@ from turf_texture import ATLAS, GUTTER, smooth
 COLUMNS = 4  # cells across the atlas, whose lower half has two rows of them
 TILE = 48  # pixels a tile is drawn at, about, when its contrast is measured
 TILES = 4  # that a picture covers (`tiles` in the shader)
-# Each ground, in GroundLook::Pattern's order: its contrast (the standard deviation, 0-255, at TILE), and the
-# size in pixels of the light and dark patches to even out, which would show how it repeats (0: none)
+# Each ground, in GroundLook::Pattern's order: its contrast (the standard deviation, 0-255, at TILE), the
+# size in pixels of the light and dark patches to even out, which would show how it repeats (0: none), and how
+# many times the picture fits across the cell (more: smaller grains)
 CELLS = {
-    "ash": (4.5, 40),
-    "loose_cobbles": (14.0, 0),
-    "trodden_grass": (5.0, 24),
-    "ripples": (4.0, 0),
+    "ash": (4.5, 40, 2),
+    "loose_cobbles": (14.0, 0, 1),
+    "trodden_grass": (5.0, 24, 1),
+    "ripples": (4.0, 0, 1),
 }
 
 
-def detail(path: Path, contrast: float, patch: float) -> np.ndarray:
+def detail(path: Path, contrast: float, patch: float, times: int) -> np.ndarray:
     """The picture's differences from its mean, on 0-255, with this contrast at the size it is seen."""
     image = Image.open(path).convert("RGB")
     a = np.asarray(image).astype(np.float64)
-    seen = np.asarray(image.resize((TILE * TILES, TILE * TILES), Image.LANCZOS)).astype(np.float64)
+    seen = np.asarray(image.resize((TILE * TILES // times,) * 2, Image.LANCZOS)).astype(np.float64)
     out = np.stack([c - (smooth(c, patch) if patch else c.mean()) for c in np.moveaxis(a, 2, 0)], 2)
     return out * contrast / seen.std((0, 1)).mean()
 
@@ -86,6 +87,7 @@ def main() -> None:
         atlas = np.concatenate([atlas, np.full_like(atlas, 128)])
     square = detail(args.texture, *CELLS[args.ground])
     side = square.shape[0]
+    times = CELLS[args.ground][2]
     index = list(CELLS).index(args.ground)
     left, top = (round(k * width / COLUMNS) for k in (index % COLUMNS, 2 + index // COLUMNS))
     right, bottom = (round((k + 1) * width / COLUMNS) for k in (index % COLUMNS, 2 + index // COLUMNS))
@@ -94,10 +96,10 @@ def main() -> None:
         """Which row or column of the picture each of the cell's pixels shows, past its edge in the gutter."""
         cell = width / COLUMNS
         at = ((np.arange(first, last) + 0.5) / cell) % 1
-        return ((at - GUTTER) / (1 - 2 * GUTTER) * side).astype(int) % side
+        return ((at - GUTTER) / (1 - 2 * GUTTER) * times * side).astype(int) % side
 
     # average over about a pixel of the cell, or a sharp picture would glitter
-    small = np.stack([smooth(c, side / (right - left) / 2) for c in np.moveaxis(square, 2, 0)], 2)
+    small = np.stack([smooth(c, times * side / (right - left) / 2) for c in np.moveaxis(square, 2, 0)], 2)
     cell = small[axis(top, bottom)][:, axis(left, right)]
     atlas[top:bottom, left:right, :3] = np.clip(np.round(128 + cell), 0, 255).astype(np.uint8)
     Image.fromarray(atlas).save(ATLAS)
