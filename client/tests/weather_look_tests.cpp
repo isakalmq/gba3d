@@ -16,10 +16,13 @@ const char* Looks = R"({
  "light": {
   "dark": {"sun": [1, 1, 1], "sun_energy": 0.5, "sky": [1, 1, 1]},
   "flash": {"sun": [1, 1, 1], "sun_energy": 1.5, "sky": [1, 1, 1]},
-  "glare": {"sun": [1, 1, 0.5], "sun_energy": 2, "sky": [1, 1, 1]}
+  "glare": {"sun": [1, 1, 0.5], "sun_energy": 2, "sky": [1, 1, 1]},
+  "ash": {"sun": [1, 1, 1], "sun_energy": 0.8, "sky": [1, 1, 1]},
+  "sand": {"sun": [1, 1, 1], "sun_energy": 0.6, "sky": [1, 1, 1]}
  },
  "rain": {"speed": 10, "wind": -2},
- "downpour": {"speed": 20}
+ "downpour": {"speed": 20},
+ "sand": {"speed": 1, "colour": [1, 0.9, 0.7]}
 })";
 
 WeatherLooks looks() {
@@ -91,4 +94,22 @@ TEST_CASE("a lightning bolt comes quickly and goes slowly") {
     const float down = up - ease.update(storm, 0.05f).flash;
     CHECK(up > 0.5f);
     CHECK(down < 0.5f * up);
+}
+
+TEST_CASE("ash and sand turn the light as they come in, and keep their kind until they are gone") {
+    const WeatherLooks l = looks();
+    CHECK(l.sand_grains.other_colour == l.sand_grains.colour);   // unless it says otherwise
+    Weather w;
+    w.kind = WeatherKind::Ash, w.haze = 0.5f;
+    CHECK(l.light(w).sun_energy == doctest::Approx(0.9f));
+    w.kind = WeatherKind::Sandstorm, w.haze = 1;
+    CHECK(l.light(w).sun_energy == doctest::Approx(0.6f));
+
+    WeatherEase ease;
+    ease.update(w, 0.016f);
+    Weather now = ease.update({}, 0.1f);
+    CHECK(now.kind == WeatherKind::Sandstorm);
+    CHECK(now.haze > 0);
+    for (int i = 0; i < 100; i++) now = ease.update({}, 0.1f);
+    CHECK(now.kind == WeatherKind::None);
 }

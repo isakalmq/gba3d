@@ -693,6 +693,7 @@
   "WEATHER_PAL_STATE": 1734,
   "WEATHER_CURRENT": 1744,
   "WEATHER_RAIN_SPRITES": 1752,
+  "WEATHER_BLEND": 1840,
   "POKEDEX_NATIONAL_MAGIC": 2,
   "POKEDEX_OWNED": 16,
   "POKEDEX_SEEN": 68,
@@ -2775,6 +2776,7 @@
   "dark_step": 3,
   "flash_step": 19,
   "glare_step": -6,
+  "haze_blend": 16,
   "fading_in": 1
  },
  "surf_mount": {

@@ -105,6 +105,7 @@ Data Data::parse(std::string_view text) {
         d.weather.glare_step = w.at("glare_step").get<int>();
         if (d.weather.dark_step <= 0 || d.weather.flash_step <= d.weather.dark_step || d.weather.glare_step >= 0)
             throw std::runtime_error("weather: a drought's step below 0, then rain's dark, then lightning");
+        d.weather.haze_blend = std::max(1, w.at("haze_blend").get<int>());
         d.weather.fading_in = w.at("fading_in").get<int>();
     }
     {

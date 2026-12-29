@@ -2170,3 +2170,39 @@ TEST_CASE("rain comes in over Route 120") {
     CHECK(dark == 1);
     CHECK(steps == 3);
 }
+
+// data/maps/Route113/map.json: COORD_EVENT_WEATHER_VOLCANIC_ASH at x 19, y 10 to 14, and SUNNY at x 14.
+// Ash_Main fades it in from 0 to 16 (Weather_SetTargetBlendCoeffs(16, 0, 1)); Weather_UpdateBlend moves
+// it a step every fourth frame. Its colour map is 0: no dark.
+TEST_CASE("ash comes in over Route 113 and goes again") {
+    auto hp = rom_states::finished();
+    auto& host = *hp;
+    fly_to(host, 3, 0, "FALLARBOR_TOWN");
+    RomPlay play(host);
+    play.settle();
+    play.cross(keys::Right, "ROUTE113");
+    CHECK(host.s().weather.kind != WeatherKind::Ash);
+    CHECK(host.s().weather.haze == 0);
+    play.walk_to(19, 11);
+    REQUIRE(host.run_until([](const FrameResult& r) { return r.snapshot->weather.kind == WeatherKind::Ash; }, 300));
+
+    float haze = host.s().weather.haze;
+    CHECK(haze < 0.2f);
+    int steps = 0;
+    for (int f = 0; f < 120; f++) {
+        host.step();
+        const Weather& now = host.s().weather;
+        CHECK(now.haze >= haze);
+        CHECK(now.haze - haze <= 1 / 16.f);
+        CHECK(now.dark == 0);
+        CHECK(now.rain == 0);
+        steps += now.haze > haze;
+        haze = now.haze;
+    }
+    CHECK(haze == 1);
+    CHECK(steps >= 14);
+
+    play.walk_to(14, 11);
+    REQUIRE(host.run_until([](const FrameResult& r) { return r.snapshot->weather.kind == WeatherKind::None; }, 300));
+    CHECK(host.s().weather.haze == 0);
+}

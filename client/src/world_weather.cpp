@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/multi_mesh.hpp>
 #include <godot_cpp/classes/plane_mesh.hpp>
 #include <godot_cpp/classes/quad_mesh.hpp>
@@ -24,8 +25,8 @@ namespace gba3d {
 namespace {
 
 const char* LooksFile = "res://assets/weather/looks.json";
-/// The most drops in the air, however much of the map is in view, and marks where they land.
-constexpr int MostDrops = 1500, MostLandings = 512;
+/// The most drops, flakes or grains in the air, however much of the map is in view, and marks where they land.
+constexpr int MostInAir = 1500, MostLandings = 512;
 /// How long a ring and a splash last, in seconds, and how strong they are.
 constexpr float RingLife = 0.6f, SplashLife = 0.28f, RingOpacity = 0.45f, SplashOpacity = 0.6f;
 /// How far above the ground or water a landing is drawn, in tiles (WorldMarks' MarkLift, and over it).
@@ -33,9 +34,9 @@ constexpr float Lift = 0.025f;
 /// The ground counts as level where it differs by no more than this half a tile away: a drop on a
 /// cliff's face, a ledge or stairs leaves nothing.
 constexpr float Level = 0.03f;
-constexpr float BoxHeight = 9, BoxMargin = 3;
+constexpr float BoxMargin = 3;
 constexpr float NowWraps = 600;
-/// The ground the drops are counted for: the GBA screen's.
+/// The ground what is in the air is counted for: the GBA screen's.
 constexpr float GbaTiles = 15.f * 10.f;
 
 MultiMeshInstance3D* batch(Node* parent, const char* name, const Ref<Mesh>& mesh, const char* shader, int count,
@@ -65,7 +66,9 @@ MultiMeshInstance3D* batch(Node* parent, const char* name, const Ref<Mesh>& mesh
     return node;
 }
 
-void set(MultiMeshInstance3D* node, const char* name, const Variant& value) {
+Color colour(const std::array<float, 3>& c) { return Color(c[0], c[1], c[2]); }
+
+void set(GeometryInstance3D* node, const char* name, const Variant& value) {
     Ref<ShaderMaterial> material = node->get_material_override();
     material->set_shader_parameter(name, value);
 }
@@ -82,7 +85,20 @@ void WorldWeather::setup(Node* parent) {
     Ref<PlaneMesh> flat;
     flat.instantiate();
     flat->set_size(Vector2(1, 1));
-    drops_ = batch(parent, "Rain", upright, "res://assets/weather/rain.gdshader", MostDrops, false);
+    streaks_ = batch(parent, "Streaks", upright, "res://assets/weather/streaks.gdshader", MostInAir, false);
+    flakes_ = batch(parent, "Flakes", upright, "res://assets/weather/flakes.gdshader", MostInAir, false);
+    Ref<ShaderMaterial> dust;
+    dust.instantiate();
+    dust->set_shader(ResourceLoader::get_singleton()->load("res://assets/weather/veil.gdshader"));
+    dust->set_render_priority(1);   // over the water, rings and marks
+    veil_ = memnew(MeshInstance3D);
+    veil_->set_name("Dust");
+    veil_->set_mesh(upright);
+    veil_->set_material_override(dust);
+    veil_->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
+    veil_->set_custom_aabb(AABB(Vector3(-4096, -512, -4096), Vector3(8192, 1024, 8192)));
+    veil_->set_visible(false);
+    parent->add_child(veil_);
     rings_.node = batch(parent, "RainRings", flat, "res://assets/weather/rain_ring.gdshader", MostLandings, true);
     splashes_.node =
         batch(parent, "RainSplashes", upright, "res://assets/weather/rain_splash.gdshader", MostLandings, true);
@@ -126,11 +142,32 @@ void WorldWeather::land(const MapGrid& grid, const WorldGround& ground, float x,
     rings_.next = (rings_.next + 1) % MostLandings;
 }
 
+void WorldWeather::fly(MultiMeshInstance3D* batch, const AirLook& look, float share, Vector3 focus, Vector2 size,
+                       float distance) const {
+    batch->get_multimesh()->set_visible_instance_count(
+        std::min(MostInAir, static_cast<int>(look.amount * share * size.x * size.y / GbaTiles)));
+    set(batch, "focus", focus);
+    set(batch, "box", Vector3(size.x, look.height * std::max(1.f, distance / 12), size.y));
+    set(batch, "fall", Vector3(look.wind, -look.speed, look.drift));
+    set(batch, "streak", look.length);
+    set(batch, "half_width", look.width / 2);
+    set(batch, "opacity", look.opacity);
+    set(batch, "colour", colour(look.colour));
+    set(batch, "other_colour", colour(look.other_colour));
+    set(batch, "now", now_);
+}
+
 void WorldWeather::update(const Weather& weather, const Camera3D* camera, Vector3 focus, const MapGrid* grid,
                           const WorldGround& ground, const Ref<ShaderMaterial>& water, float delta) {
     const bool raining = weather.rain > 0;
-    for (auto* node : {drops_, rings_.node, splashes_.node}) node->set_visible(raining);
-    if (!raining) return;
+    const bool ash = weather.haze > 0 && weather.kind == WeatherKind::Ash;
+    const bool sand = weather.haze > 0 && weather.kind == WeatherKind::Sandstorm;
+    streaks_->set_visible(raining || sand);
+    flakes_->set_visible(ash);
+    veil_->set_visible(sand);
+    rings_.node->set_visible(raining);
+    splashes_.node->set_visible(raining);
+    if (!raining && !ash && !sand) return;
     now_ += delta;
     if (now_ > NowWraps) now_ -= NowWraps;   // what has landed was then in the future: it goes
 
@@ -143,15 +180,18 @@ void WorldWeather::update(const Weather& weather, const Camera3D* camera, Vector
     const float steep = std::max(0.3f, from_focus.y / distance);   // the sine of the camera's tilt
     const float across = 2 * half_width + 2 * BoxMargin, down = 2 * half_height / steep + 2 * BoxMargin;
 
-    const RainLook& look = weather.kind == WeatherKind::Downpour ? looks_.downpour : looks_.rain;
-    const float share = weather.rain * across * down / GbaTiles;
-    Ref<MultiMesh> drops = drops_->get_multimesh();
-    drops->set_visible_instance_count(std::min(MostDrops, static_cast<int>(looks_.drops * share)));
-    set(drops_, "focus", focus);
-    set(drops_, "box", Vector3(across, BoxHeight * std::max(1.f, distance / 12), down));
-    set(drops_, "fall", Vector3(look.wind, -look.speed, 0));
-    set(drops_, "streak", look.length);
-    set(drops_, "opacity", look.opacity);
+    if (ash) fly(flakes_, looks_.ash_flakes, weather.haze, focus, {across, down}, distance);
+    if (sand) {
+        fly(streaks_, looks_.sand_grains, weather.haze, focus, {across, down}, distance);
+        set(veil_, "focus", focus);
+        set(veil_, "wind", Vector2(looks_.sand_grains.wind, looks_.sand_grains.drift));
+        set(veil_, "colour", colour(looks_.sand_veil.colour));
+        set(veil_, "opacity", looks_.sand_veil.opacity * weather.haze);
+        set(veil_, "now", now_);
+    }
+    if (!raining) return;
+    fly(streaks_, weather.kind == WeatherKind::Downpour ? looks_.downpour : looks_.rain, weather.rain, focus,
+        {across, down}, distance);
 
     if (water.ptr() != rings_water_) {
         rings_water_ = water.ptr();
@@ -162,7 +202,7 @@ void WorldWeather::update(const Weather& weather, const Camera3D* camera, Vector
         for (; due_ >= 1; due_ -= 1)
             land(*grid, ground, focus.x + (random() - 0.5f) * across, focus.z + (random() - 0.5f) * down);
     }
-    for (auto* node : {drops_, rings_.node, splashes_.node}) set(node, "now", now_);
+    for (auto* node : {rings_.node, splashes_.node}) set(node, "now", now_);
 }
 
 }  // namespace gba3d
