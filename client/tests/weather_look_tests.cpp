@@ -15,6 +15,7 @@ namespace {
 const char* Looks = R"({
  "light": {
   "dark": {"sun": [1, 1, 1], "sun_energy": 0.5, "sky": [1, 1, 1]},
+  "storm": {"sun": [1, 1, 1], "sun_energy": 0.2, "sky": [1, 1, 1]},
   "flash": {"sun": [1, 1, 1], "sun_energy": 1.5, "sky": [1, 1, 1]},
   "glare": {"sun": [1, 1, 0.5], "sun_energy": 2, "sky": [1, 1, 1]}
  },
@@ -51,7 +52,9 @@ TEST_CASE("weather looks: the light goes with how far the weather has come in") 
     CHECK(l.light(w).sun_energy == 1);
     w.kind = WeatherKind::Rain, w.dark = 0.5f;
     CHECK(l.light(w).sun_energy == doctest::Approx(0.75f));
-    w.dark = 1, w.flash = 1;   // a bolt lights up the dark
+    w.dark = 1, w.rain = 1;   // a storm is darker than rain
+    CHECK(l.light(w).sun_energy == doctest::Approx(0.2f));
+    w.flash = 1;   // a bolt lights up the dark
     CHECK(l.light(w).sun_energy == doctest::Approx(1.5f));
     w = {};
     w.kind = WeatherKind::Drought, w.glare = 1;

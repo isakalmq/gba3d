@@ -35,6 +35,8 @@ constexpr float Lift = 0.025f;
 constexpr float Level = 0.03f;
 constexpr float BoxHeight = 9, BoxMargin = 3;
 constexpr float NowWraps = 600;
+/// A bolt strikes when the flash passes the first, and the next one can once it has faded to the second.
+constexpr float FlashStrikes = 0.4f, FlashOver = 0.2f;
 /// The ground the drops are counted for: the GBA screen's.
 constexpr float GbaTiles = 15.f * 10.f;
 
@@ -86,6 +88,7 @@ void WorldWeather::setup(Node* parent) {
     rings_.node = batch(parent, "RainRings", flat, "res://assets/weather/rain_ring.gdshader", MostLandings, true);
     splashes_.node =
         batch(parent, "RainSplashes", upright, "res://assets/weather/rain_splash.gdshader", MostLandings, true);
+    lightning_.setup(parent);
     set(rings_.node, "life", RingLife);
     set(rings_.node, "opacity", RingOpacity);
     set(splashes_.node, "life", SplashLife);
@@ -95,6 +98,7 @@ void WorldWeather::setup(Node* parent) {
 void WorldWeather::clear() {
     now_ += RingLife + SplashLife;   // the shaders draw nothing that old
     rings_water_ = nullptr;
+    lightning_.clear();
 }
 
 void WorldWeather::put(Landings& in, Vector3 at, const Color& custom) const {
@@ -126,8 +130,19 @@ void WorldWeather::land(const MapGrid& grid, const WorldGround& ground, float x,
     rings_.next = (rings_.next + 1) % MostLandings;
 }
 
+void WorldWeather::strike(const MapGrid& grid, const WorldGround& ground, Vector3 focus, Vector3 eye, float across,
+                          float down) {
+    // up the picture and to a side, where the player isn't
+    const float side = random() < 0.5f ? -1.f : 1.f;
+    const float x = focus.x + side * (0.12f + 0.2f * random()) * across,
+                z = focus.z - (0.04f + 0.12f * random()) * down;
+    const float height = ground.under(ground.below(grid), {x - 0.5f, z - 0.5f});
+    lightning_.strike(Vector3(x, height, z), 1.3f * down, eye);
+}
+
 void WorldWeather::update(const Weather& weather, const Camera3D* camera, Vector3 focus, const MapGrid* grid,
                           const WorldGround& ground, const Ref<ShaderMaterial>& water, float delta) {
+    lightning_.update(delta);
     const bool raining = weather.rain > 0;
     for (auto* node : {drops_, rings_.node, splashes_.node}) node->set_visible(raining);
     if (!raining) return;
@@ -163,6 +178,12 @@ void WorldWeather::update(const Weather& weather, const Camera3D* camera, Vector
             land(*grid, ground, focus.x + (random() - 0.5f) * across, focus.z + (random() - 0.5f) * down);
     }
     for (auto* node : {drops_, rings_.node, splashes_.node}) set(node, "now", now_);
+
+    if (weather.flash < FlashOver) struck_ = false;
+    if (weather.flash > FlashStrikes && !struck_ && grid) {
+        struck_ = true;
+        strike(*grid, ground, focus, camera->get_position(), across - 2 * BoxMargin, down - 2 * BoxMargin);
+    }
 }
 
 }  // namespace gba3d
