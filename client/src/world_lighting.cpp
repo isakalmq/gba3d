@@ -68,6 +68,18 @@ void WorldLighting::set_room(DirectionalLight3D* sun, Environment* env, bool ind
     env->set_ambient_light_energy(indoors ? 0.50f : 0.46f);
 }
 
+void WorldLighting::set_weather(DirectionalLight3D* sun, Environment* env, bool indoors, const LightTint& tint) const {
+    set_room(sun, env, indoors);
+    auto times = [](Color c, const std::array<float, 3>& t) { return Color(c.r * t[0], c.g * t[1], c.b * t[2]); };
+    sun->set_color(times(sun->get_color(), tint.sun));
+    sun->set_param(Light3D::PARAM_ENERGY, sun->get_param(Light3D::PARAM_ENERGY) * tint.sun_energy);
+    sun->set_param(Light3D::PARAM_SHADOW_OPACITY,
+                   std::min(1.f, static_cast<float>(sun->get_param(Light3D::PARAM_SHADOW_OPACITY)) * tint.shadow));
+    sun->set_param(Light3D::PARAM_SHADOW_BLUR, sun->get_param(Light3D::PARAM_SHADOW_BLUR) * tint.shadow_blur);
+    env->set_ambient_light_color(times(env->get_ambient_light_color(), tint.sky));
+    env->set_ambient_light_energy(env->get_ambient_light_energy() * tint.sky_energy);
+}
+
 Ref<Material> WorldLighting::paint(const Ref<Mesh>& mesh, const Ref<Material>& source, bool character, bool person) {
     person = person || character;
     using M = BaseMaterial3D;

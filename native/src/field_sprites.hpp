@@ -18,6 +18,7 @@ inline bool in_wram(uint32_t a) { return a >= 0x02000000 && a < 0x02040000; }
 
 std::vector<GroundMark> read_marks(Memory& mem, const Data& d, uint32_t sb1);
 CloudReflections read_clouds(Memory& mem, const Data& d, uint32_t sb1);
+Weather read_weather(Memory& mem, const Data& d);
 /// `player_way`: the way the player last moved, which it faces.
 std::optional<SurfMount> read_surf_mount(Memory& mem, const Data& d, uint32_t sb1, Dir player_way);
 

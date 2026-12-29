@@ -32,6 +32,8 @@ public:
     void setup(godot::Node* parent);
     /// The world was rebuilt: the sky and light it is seen in, without the background.
     void set_environment(const godot::Ref<godot::Environment>& env);
+    /// The light of the sky changed (the weather).
+    void set_ambient(godot::Color colour, float energy);
     /// The water that mirrors (its material, null for none) and where it lies.
     void set_water(const godot::Ref<godot::ShaderMaterial>& water, std::vector<WorldPlan::Reflection> spots);
     /// The picture, for the water's shader.

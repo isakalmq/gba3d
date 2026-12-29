@@ -15,12 +15,16 @@
 
 #include "heights.hpp"
 #include "objects.hpp"
+#include "weather_look.hpp"
 
 namespace gba3d {
 
 class WorldLighting {
 public:
     void set_room(godot::DirectionalLight3D* sun, godot::Environment* env, bool indoors) const;
+    /// The light of set_room as the weather turns it.
+    void set_weather(godot::DirectionalLight3D* sun, godot::Environment* env, bool indoors,
+                     const LightTint& tint) const;
     /// Shade instantiated models without modifying the GLB shared with other views. A person
     /// (a character, or what they ride) gets materials of its own that the water's reflection
     /// can lift (paint_person.gdshader, or paint_figure.gdshader for a generated one; WorldPeople's ReflectionLift).

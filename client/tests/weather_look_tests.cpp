@@ -1,0 +1,94 @@
+// How the 3D view shows the weather: the looks file, the light it makes and how it eases.
+#include "doctest/doctest.h"
+
+#include <fstream>
+#include <sstream>
+#include <string>
+
+#include "weather_look.hpp"
+
+using namespace emerald;
+using namespace gba3d;
+
+namespace {
+
+const char* Looks = R"({
+ "light": {
+  "dark": {"sun": [1, 1, 1], "sun_energy": 0.5, "sky": [1, 1, 1]},
+  "flash": {"sun": [1, 1, 1], "sun_energy": 1.5, "sky": [1, 1, 1]},
+  "glare": {"sun": [1, 1, 0.5], "sun_energy": 2, "sky": [1, 1, 1]}
+ },
+ "rain": {"speed": 10, "wind": -2},
+ "downpour": {"speed": 20}
+})";
+
+WeatherLooks looks() {
+    std::string error;
+    auto out = WeatherLooks::parse(Looks, error);
+    REQUIRE_MESSAGE(out, error);
+    return *out;
+}
+
+}  // namespace
+
+TEST_CASE("weather looks: a downpour falls like rain but for what it says") {
+    const WeatherLooks l = looks();
+    CHECK(l.rain.speed == 10);
+    CHECK(l.downpour.speed == 20);
+    CHECK(l.downpour.wind == -2);
+}
+
+TEST_CASE("weather looks: a file that isn't right is refused") {
+    std::string error;
+    CHECK_FALSE(WeatherLooks::parse("not JSON", error));
+    CHECK_FALSE(WeatherLooks::parse(R"({"light": {"dark": {"sun": [1, 1]}}})", error));
+    CHECK(error == "light: dark isn't one");
+}
+
+TEST_CASE("weather looks: the light goes with how far the weather has come in") {
+    const WeatherLooks l = looks();
+    Weather w;
+    CHECK(l.light(w).sun_energy == 1);
+    w.kind = WeatherKind::Rain, w.dark = 0.5f;
+    CHECK(l.light(w).sun_energy == doctest::Approx(0.75f));
+    w.dark = 1, w.flash = 1;   // a bolt lights up the dark
+    CHECK(l.light(w).sun_energy == doctest::Approx(1.5f));
+    w = {};
+    w.kind = WeatherKind::Drought, w.glare = 1;
+    CHECK(l.light(w).sun_energy == doctest::Approx(2));
+    CHECK(l.light(w).sun[2] == doctest::Approx(0.5f));
+}
+
+TEST_CASE("weather eases in, but shows another map's as it is") {
+    WeatherEase ease;
+    Weather rain;
+    rain.kind = WeatherKind::Downpour, rain.rain = 1, rain.dark = 1;
+    CHECK(ease.update(rain, 0.016f).dark == 1);
+
+    // it stops: the last drops still fall as a downpour's
+    Weather sun;
+    Weather now = ease.update(sun, 0.1f);
+    CHECK(now.rain > 0);
+    CHECK(now.rain < 1);
+    CHECK(now.kind == WeatherKind::Downpour);
+    for (int i = 0; i < 100; i++) now = ease.update(sun, 0.1f);
+    CHECK(now.rain == 0);
+    CHECK(now.dark == 0);
+    CHECK(now.kind == WeatherKind::None);
+
+    ease.reset();
+    CHECK(ease.update(rain, 0.016f).rain == 1);
+}
+
+TEST_CASE("a lightning bolt comes quickly and goes slowly") {
+    WeatherEase ease;
+    Weather storm = full_weather(WeatherKind::Thunderstorm, 0);
+    CHECK(storm.flash == 0);
+    ease.update(storm, 0.016f);
+    storm.flash = 1;
+    const float up = ease.update(storm, 0.05f).flash;
+    storm.flash = 0;
+    const float down = up - ease.update(storm, 0.05f).flash;
+    CHECK(up > 0.5f);
+    CHECK(down < 0.5f * up);
+}

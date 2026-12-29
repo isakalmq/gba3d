@@ -111,7 +111,7 @@ constexpr Dir dir_from_byte(int v) { return v >= 1 && v <= 4 ? static_cast<Dir>(
     X(Task_FieldMoveShowMonOutdoors) X(Task_FieldMoveShowMonIndoors) X(gMapGroups) \
     X(gFieldCamera) X(gTotalCameraPixelOffsetX) X(gTotalCameraPixelOffsetY) \
     X(Task_AnimateDoor) X(Task_ExitDoor) X(sDoorOpenAnimFrames) X(sDoorCloseAnimFrames) \
-    X(sBigDoorOpenAnimFrames) X(sBigDoorCloseAnimFrames)
+    X(sBigDoorOpenAnimFrames) X(sBigDoorCloseAnimFrames) X(gWeather)
 // clang-format on
 
 /// The constants (struct layouts, offsets, flags, counts) the bridge reads, resolved the same way.
@@ -146,7 +146,8 @@ constexpr Dir dir_from_byte(int v) { return v >= 1 && v <= 4 ? static_cast<Dir>(
     X(MAP_CONNECTION_GROUP) X(MAP_CONNECTION_NUM) X(TILESET_METATILE_ATTRIBUTES) X(BACKUP_MAP_LAYOUT_WIDTH) \
     X(BACKUP_MAP_LAYOUT_HEIGHT) X(BACKUP_MAP_LAYOUT_MAP) \
     X(SAVEBLOCK1_POS) X(FIELD_CAMERA_X) X(FIELD_CAMERA_Y) X(SPRITE_TEMPLATE) X(SPRITE_ANIM) \
-    X(OBJECT_EVENT_SPRITE_ID) X(SPRITE_IMAGES)
+    X(OBJECT_EVENT_SPRITE_ID) X(SPRITE_IMAGES) \
+    X(WEATHER_COLOR_MAP) X(WEATHER_PAL_STATE) X(WEATHER_CURRENT) X(WEATHER_RAIN_SPRITES)
 // clang-format on
 
 /// Resolved symbol addresses (Data::symbols.gMain...).
@@ -169,6 +170,25 @@ class Game;
 /// tire tracks, and ripples where they move on calm water.
 enum class MarkKind : int { Footprints, DeepFootprints, TireTracks, Ripple };
 
+/// The weather on the field. Shade is rain's dark with nothing falling.
+enum class WeatherKind : int {
+    None,
+    Clouds,
+    Rain,
+    Thunderstorm,
+    Downpour,
+    Snow,
+    Ash,
+    Sandstorm,
+    Fog,
+    Shade,
+    Drought,
+    Underwater
+};
+constexpr int WeatherKindCount = 12;
+/// The kind's name in the data and in JSON: "none", "clouds", "rain"...
+const char* weather_kind_name(WeatherKind k);
+
 /// How the game's marks look and last (bpee.json's ground_marks): the sprite template of each
 /// kind, what its animations mean, and how long tracks and ripples stay.
 struct MarkData {
@@ -188,6 +208,14 @@ struct CloudData {
     int step_timer = 0;    // the sprite data[] that counts to the next step, 0 when one is due
     int step_frames = 1;   // how many frames a step takes
     int step_pixels = 0;   // how far it goes, west negative
+};
+
+/// The game's weather (bpee.json's weather). It colours the screen in steps, 0 as it is.
+struct WeatherData {
+    std::map<int, WeatherKind> kinds;   // by the game's number
+    int most_drops = 1;                 // how many drops the heaviest rain has
+    int dark_step = 1, flash_step = 2, glare_step = -1;   // rain's dark, lightning, a drought
+    int fading_in = 0;                  // the state in which the screen fades in with the weather on
 };
 
 /// The Pokémon the player surfs on (bpee.json's surf_mount): a sprite made from one template. Which
@@ -249,6 +277,7 @@ public:
     std::vector<int> regional_dex;
     MarkData marks;
     CloudData clouds;
+    WeatherData weather;
     SurfMountData surf_mount;
     PlantData plants;
     /// Every symbol and constant the bridge reads (EMERALD_SYMBOLS, EMERALD_CONSTANTS).

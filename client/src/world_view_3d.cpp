@@ -86,6 +86,7 @@ void WorldView3D::_ready() {
     auto* we = memnew(WorldEnvironment);
     we->set_environment(env_);
     add_child(we);
+    weather_.setup(this);
     tiles_ = memnew(Node3D);
     tiles_->set_name("Tiles");
     add_child(tiles_);
@@ -129,7 +130,11 @@ void WorldView3D::build_world(const MapGrid& grid) {
             linked = true;
             break;
         }
-        if (!linked) origin_ = {0, 0}, origin_height_ = 0;   // a warp: a world of its own
+        if (!linked) {   // a warp: a world of its own
+            origin_ = {0, 0}, origin_height_ = 0;
+            weather_ease_.reset();
+        }
+        weather_.clear();
         built_map_ = map;
         built_map_name_ = s.map_name;
     }
@@ -232,10 +237,23 @@ void WorldView3D::_process(double delta) {
     } else {
         camera_ready_ = false;
     }
+    update_weather(grid, delta);
     update_pick_mark();
     update_layer(delta);
     if (on_screen) reflection_.update(camera_, sun_, zoom);
     else reflection_.pause();
+}
+
+void WorldView3D::update_weather(const MapGrid* grid, double delta) {
+    Weather to = session->snapshot().weather;
+    weather_seconds_ = session->debug.weather ? weather_seconds_ + delta : 0;
+    if (session->debug.weather) to = full_weather(*session->debug.weather, weather_seconds_);
+    else if (!session->snapshot().map_loaded) return;   // a menu or a battle: as it was
+    Weather now = weather_ease_.update(to, static_cast<float>(delta));
+    lighting_.set_weather(sun_, env_.ptr(), indoors_, weather_.looks().light(now));
+    reflection_.set_ambient(env_->get_ambient_light_color(), env_->get_ambient_light_energy());
+    if (indoors_ || !camera_ready_) now.rain = 0;
+    weather_.update(now, camera_, camera_focus_, grid, ground_, terrain_.water(), static_cast<float>(delta));
 }
 
 float WorldView3D::shadow_reach(Vector3 offset) const {

@@ -15,7 +15,12 @@ float WorldGround::at(const MapGrid& grid, int x, int y) const {
 }
 
 bool WorldGround::wet(const MapGrid& grid, int x, int y) const {
-    if (!plan_ || !plan_->ground_textures || plan_->puddles.contains({x, y})) return true;
+    return !plan_ || !plan_->ground_textures || water(grid, x, y);
+}
+
+bool WorldGround::water(const MapGrid& grid, int x, int y) const {
+    if (!plan_ || !plan_->ground_textures) return false;
+    if (plan_->puddles.contains({x, y})) return true;
     return grid.data->surfable.contains(grid.behavior_at(x + grid.offset, y + grid.offset));
 }
 

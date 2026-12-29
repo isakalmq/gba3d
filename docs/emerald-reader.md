@@ -77,6 +77,17 @@ the blend register (`Weather_SetTargetBlendCoeffs`), which gives their opacity: 
 The template and the step are generated from the decomp (`bpee.json`'s `clouds`). A real-ROM
 test flies to Lilycove and walks to Route 120.
 
+## Weather
+
+`read_weather` reads `gWeather` (`struct Weather`, `include/field_weather.h`): `currWeather`, and
+`colorMapIndex`, the step of colour the palettes are on. Steps 1 to 3 darken (rain, shade), 19 is a lightning
+bolt, and -1 to -6 a drought, so that one number carries every fade and flash. While the screen fades in
+(`palProcessingState`) the picture already has the weather's colours but the step is only set at the end,
+so the weather's own step counts then. `curRainSpriteIndex` is how many drops fall: 10 in rain, 16 in a
+thunderstorm, 24 in a downpour. The numbers are generated from the decomp (`bpee.json`'s `weather`). A
+map's weather comes from its header, its scripts (`setweather`) and its weather coord events, and
+Route 119's and 123's change by the day (`sWeatherCycleRoute119`). A real-ROM test walks into Route 120's rain.
+
 ## The Pokémon the player surfs on
 
 `Snapshot::surf_mount` is the "surf blob" of `src/field_effect_helpers.c`, the one sprite made from

@@ -207,6 +207,16 @@ struct CloudReflections {
     float opacity = 0;   // 0 to 1: how much of a cloud's colour covers the water's
 };
 
+/// The weather on the field, as far as it has come in: the game fades it in and out itself.
+struct Weather {
+    WeatherKind kind = WeatherKind::None;
+    /// How many drops fall, of the heaviest rain's.
+    float rain = 0;
+    /// How the game has coloured the field for it, each from 0 to 1: rain's dark (Shade has it too),
+    /// a lightning bolt's light, and a drought's glare.
+    float dark = 0, flash = 0, glare = 0;
+};
+
 /// A door the game has open, or is opening or closing: the player's as they walk through it, or
 /// one a script opens for someone.
 struct Door {
@@ -260,6 +270,7 @@ struct Snapshot {
     /// Footprints, tire tracks and ripples on the field.
     std::vector<GroundMark> marks;
     CloudReflections clouds;
+    Weather weather;
     /// The doors that aren't closed.
     std::vector<Door> doors;
     std::optional<FieldMoveBanner> field_move_banner;

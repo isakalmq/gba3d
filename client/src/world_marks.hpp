@@ -13,6 +13,9 @@
 
 namespace gba3d {
 
+/// Give a material of the rings on water (ripples.gdshader's coast uniforms) the water's coast, null for none.
+void keep_to_coast(const godot::Ref<godot::ShaderMaterial>& rings, const godot::Ref<godot::ShaderMaterial>& water);
+
 class WorldMarks {
 public:
     /// Draws them under `parent`, `since` frames after the snapshot. `water` is the water's material

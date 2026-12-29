@@ -8,6 +8,13 @@
 
 namespace emerald {
 
+const char* weather_kind_name(WeatherKind k) {
+    constexpr const char* Names[WeatherKindCount] = {"none",     "clouds", "rain",    "thunderstorm",
+                                                     "downpour", "snow",   "ash",     "sandstorm",
+                                                     "fog",      "shade",  "drought", "underwater"};
+    return Names[static_cast<int>(k)];
+}
+
 using Json = nlohmann::ordered_json;   // document order: the first name for a value wins
 
 Data Data::parse(std::string_view text) {
@@ -84,6 +91,21 @@ Data Data::parse(std::string_view text) {
         d.clouds.step_timer = c.at("step_timer").get<int>();
         d.clouds.step_frames = std::max(1, c.at("step_frames").get<int>());
         d.clouds.step_pixels = c.at("step_pixels").get<int>();
+    }
+    {
+        const Json& w = root.at("weather");
+        std::map<std::string, WeatherKind> names;
+        for (int i = 0; i < WeatherKindCount; i++)
+            names.emplace(weather_kind_name(static_cast<WeatherKind>(i)), static_cast<WeatherKind>(i));
+        for (auto& [number, name] : w.at("kinds").items())
+            d.weather.kinds[std::stoi(number)] = names.at(name.get<std::string>());
+        d.weather.most_drops = std::max(1, w.at("most_drops").get<int>());
+        d.weather.dark_step = w.at("dark_step").get<int>();
+        d.weather.flash_step = w.at("flash_step").get<int>();
+        d.weather.glare_step = w.at("glare_step").get<int>();
+        if (d.weather.dark_step <= 0 || d.weather.flash_step <= d.weather.dark_step || d.weather.glare_step >= 0)
+            throw std::runtime_error("weather: a drought's step below 0, then rain's dark, then lightning");
+        d.weather.fading_in = w.at("fading_in").get<int>();
     }
     {
         const Json& m = root.at("surf_mount");
