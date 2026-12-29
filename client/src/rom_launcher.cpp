@@ -2,7 +2,6 @@
 
 #include <algorithm>
 
-#include <godot_cpp/classes/dir_access.hpp>
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/input_event_key.hpp>
 #include <godot_cpp/classes/java_script_bridge.hpp>
@@ -22,10 +21,6 @@ namespace gba3d {
 
 namespace {
 
-const char* RomFile = "user://rom.gba";
-const char* SaveFile = "user://rom.sav";
-/// The name of the picked ROM file, so a downloaded save can carry the same name.
-const char* RomNameFile = "user://rom.name";
 /// Written and closed to make Godot write user:// through to IndexedDB.
 const char* SyncFile = "user://.sync";
 
@@ -76,21 +71,7 @@ bool is_save_name(const String& name) {
     return ext == "sav" || ext == "srm";
 }
 
-/// Whether `size` is a GBA battery save's: the cartridge's EEPROM, SRAM or flash size,
-/// optionally with the 16 bytes of real-time clock that mGBA appends.
-bool plausible_save_size(int64_t size) {
-    if (size % 1024 == 16) size -= 16;
-    return size == 512 || size == 8192 || size == 32768 || size == 65536 || size == 131072;
-}
-
-/// Writes a file through Godot's FileAccess, which (in a browser) also stores it in IndexedDB.
-bool write_file(const char* path, const PackedByteArray& bytes) {
-    Ref<FileAccess> f = FileAccess::open(path, FileAccess::WRITE);
-    if (f.is_null()) return false;
-    f->store_buffer(bytes);
-    f->close();
-    return true;
-}
+String local_path(const std::filesystem::path& path) { return String::utf8(path.string().c_str()); }
 
 }  // namespace
 
@@ -99,9 +80,6 @@ void RomLauncher::sync_storage() {
     Ref<FileAccess> f = FileAccess::open(SyncFile, FileAccess::WRITE);
     if (f.is_valid()) f->close();
 }
-
-std::string RomLauncher::rom_path() { return global(RomFile); }
-std::string RomLauncher::save_path() { return global(SaveFile); }
 
 void RomLauncher::_bind_methods() {
     ClassDB::bind_method(D_METHOD("_open_dialog"), &RomLauncher::open_dialog);
@@ -118,6 +96,7 @@ void RomLauncher::_bind_methods() {
 
 void RomLauncher::_ready() {
     web_ = OS::get_singleton()->has_feature("web");
+    bool loaded = slots_.load(global("user://"));
     // narrower on a phone held upright
     set_custom_minimum_size(Vector2(std::min(520.f, get_viewport()->get_visible_rect().size.x - 32), 0));
     set_h_grow_direction(GROW_DIRECTION_BOTH);
@@ -143,7 +122,7 @@ void RomLauncher::_ready() {
     add_child(open);
     continue_ = memnew(Button);
     continue_->set_text("Continue with the ROM from last time");
-    continue_->set_visible(FileAccess::file_exists(RomFile));
+    continue_->set_visible(loaded && FileAccess::file_exists(local_path(slots_.rom_path())));
     continue_->connect("pressed", Callable(this, "_continue_saved"));
     add_child(continue_);
     auto* load_save = memnew(Button);
@@ -153,13 +132,14 @@ void RomLauncher::_ready() {
     add_child(load_save);
     download_ = memnew(Button);
     download_->set_text(String::utf8(web_ ? "Download your save" : "Export your save…"));
-    download_->set_visible(FileAccess::file_exists(SaveFile));
+    download_->set_visible(loaded && FileAccess::file_exists(local_path(slots_.save_path())));
     download_->connect("pressed", Callable(this, "_download_save"));
     add_child(download_);
     status_ = memnew(Label);
     status_->set_horizontal_alignment(HORIZONTAL_ALIGNMENT_CENTER);
     status_->set_autowrap_mode(TextServer::AUTOWRAP_WORD_SMART);
     add_child(status_);
+    if (!loaded) status_->set_text("Could not read the stored ROM selection.");
 
     get_window()->connect("files_dropped", Callable(this, "_on_files_dropped"));
     if (web_) {
@@ -243,40 +223,47 @@ void RomLauncher::on_js_file(const Array& args) {
 
 void RomLauncher::on_files_dropped(const PackedStringArray& files) {
     if (started_) return;
-    // A save and a ROM may be dropped together: take the save first, so the ROM starts with it.
-    String rom;
+    String rom, save;
     for (const String& file : files) {
-        if (is_save_name(file)) use_save(FileAccess::get_file_as_bytes(file), file.get_file());
-        else if (rom.is_empty()) rom = file;
+        auto& selected = is_save_name(file) ? save : rom;
+        if (!selected.is_empty()) {
+            pending_save_.clear();
+            status_->set_text("Drop at most one ROM and one save file.");
+            return;
+        }
+        selected = file;
     }
+    if (!save.is_empty() && !use_save(FileAccess::get_file_as_bytes(save), save.get_file())) return;
     if (!rom.is_empty()) use_rom(FileAccess::get_file_as_bytes(rom), rom.get_file());
 }
 
-void RomLauncher::use_save(const PackedByteArray& bytes, const String& name) {
-    if (started_) return;
+bool RomLauncher::use_save(const PackedByteArray& bytes, const String& name) {
+    if (started_) return false;
+    pending_save_.clear();
     std::string file = name.utf8().get_data();
     if (!plausible_save_size(bytes.size())) {
         status_->set_text(String::utf8(
             ("\"" + file + "\" is not a GBA save file (" + std::to_string(bytes.size()) + " bytes).").c_str()));
-        return;
+        return false;
     }
     pending_save_ = bytes;
-    std::string text = "The game will start from the save \"" + file + "\".";
-    if (FileAccess::file_exists(SaveFile))
-        text += web_ ? " It replaces the save kept in this browser: download that one first to keep it."
-                     : " It replaces the save kept from last time: export that one first to keep it.";
-    text += FileAccess::file_exists(RomFile) ? " Now open the ROM, or continue with the one from last time."
-                                             : " Now open the ROM.";
+    std::string text = "The save \"" + file + "\" will replace any save for the ROM you open.";
+    text += FileAccess::file_exists(local_path(slots_.rom_path()))
+                ? " Now open the ROM, or continue with the one from last time."
+                : " Now open the ROM.";
     status_->set_text(String::utf8(text.c_str()));
+    return true;
 }
 
 String RomLauncher::save_download_name() const {
-    String rom = FileAccess::file_exists(RomNameFile) ? FileAccess::get_file_as_string(RomNameFile).strip_edges() : "";
+    String rom = FileAccess::file_exists(local_path(slots_.name_path()))
+                     ? FileAccess::get_file_as_string(local_path(slots_.name_path())).strip_edges()
+                     : "";
     return (rom.is_empty() ? String("game") : rom.get_basename()) + ".sav";
 }
 
 void RomLauncher::download_save() {
-    if (!FileAccess::file_exists(SaveFile)) {
+    if (!FileAccess::file_exists(local_path(slots_.save_path()))) {
         if (!started_) status_->set_text("There is no save yet.");
         return;
     }
@@ -285,12 +272,13 @@ void RomLauncher::download_save() {
         export_dialog_->popup_file_dialog();
         return;
     }
-    JavaScriptBridge::get_singleton()->download_buffer(FileAccess::get_file_as_bytes(SaveFile), save_download_name());
+    JavaScriptBridge::get_singleton()->download_buffer(FileAccess::get_file_as_bytes(local_path(slots_.save_path())),
+                                                       save_download_name());
 }
 
 void RomLauncher::on_export_selected(const String& path) {
     std::error_code ec;
-    std::filesystem::copy_file(save_path(), std::filesystem::path(path.utf8().get_data()),
+    std::filesystem::copy_file(slots_.save_path(), std::filesystem::path(path.utf8().get_data()),
                                std::filesystem::copy_options::overwrite_existing, ec);
     if (!started_) status_->set_text(ec ? "Could not export the save." : "Save exported.");
 }
@@ -308,41 +296,39 @@ void RomLauncher::use_rom(const PackedByteArray& bytes, const String& name) {
     // Checked here so the player hears before the game starts (the host would refuse it too).
     std::string code = bytes.size() >= 0xB0 ? std::string(reinterpret_cast<const char*>(bytes.ptr()) + 0xAC, 4) : "";
     if (!emerald::Game::find(code)) {
+        pending_save_.clear();
         status_->set_text(String::utf8(("\"" + std::string(name.utf8().get_data()) +
                                         "\" is not a ROM gba3d can play: " + GameSession::unsupported_game(code) + ".")
                                            .c_str()));
         return;
     }
-    // A different ROM than last time starts without the old one's save.
-    PackedByteArray old = FileAccess::file_exists(RomFile) ? FileAccess::get_file_as_bytes(RomFile) : PackedByteArray();
-    if (old != bytes) {
-        if (!write_file(RomFile, bytes)) {
-            status_->set_text(web_ ? "Could not store the ROM in this browser." : "Could not store a copy of the ROM.");
-            return;
-        }
-        if (FileAccess::file_exists(SaveFile)) DirAccess::remove_absolute(SaveFile);
-    }
-    Ref<FileAccess> f = FileAccess::open(RomNameFile, FileAccess::WRITE);
-    if (f.is_valid()) {
-        f->store_string(name);
-        f->close();
-    }
-    start();
+    start(bytes, name);
 }
 
-void RomLauncher::start() {
+void RomLauncher::start(const PackedByteArray& rom, const String& name) {
     if (started_) return;
-    if (!pending_save_.is_empty() && !write_file(SaveFile, pending_save_)) {
-        status_->set_text("Could not store the save file.");
+    RomSlots candidate;
+    if (!candidate.load(global("user://"))) {
+        pending_save_.clear();
+        status_->set_text("Could not read the stored ROM selection.");
         return;
     }
+    auto error = candidate.prepare({rom.ptr(), static_cast<size_t>(rom.size())}, name.utf8().get_data(),
+                                   {pending_save_.ptr(), static_cast<size_t>(pending_save_.size())});
+    if (error.empty()) error = on_ready(candidate);
+    pending_save_.clear();
+    if (!error.empty()) {
+        status_->set_text(String::utf8(error.c_str()));
+        return;
+    }
+    slots_ = candidate;
+    sync_storage();
     started_ = true;
-    UtilityFunctions::print("starting the game from ", String::utf8(rom_path().c_str()));
+    UtilityFunctions::print("starting the game from ", local_path(slots_.rom_path()));
     set_visible(false);
     std::error_code ec;
-    save_time_ = std::filesystem::last_write_time(save_path(), ec);
+    save_time_ = std::filesystem::last_write_time(slots_.save_path(), ec);
     set_process(web_);  // only a browser needs its storage flushed
-    if (on_ready) on_ready();
 }
 
 void RomLauncher::_process(double delta) {
@@ -351,7 +337,7 @@ void RomLauncher::_process(double delta) {
     if (since_check_ < 1.0) return;
     since_check_ = 0;
     std::error_code ec;
-    auto t = std::filesystem::last_write_time(save_path(), ec);
+    auto t = std::filesystem::last_write_time(slots_.save_path(), ec);
     if (ec || t == save_time_) return;
     save_time_ = t;
     sync_storage();

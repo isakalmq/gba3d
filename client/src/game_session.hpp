@@ -127,7 +127,7 @@ private:
     /// Empty on success, else what went wrong.
     std::string load_state(const std::string& path);
     /// Save the emulator's state to a file, or load one and start the views over from it.
-    std::string save_state_to(const std::string& path, const std::string& name);
+    std::string save_state_to(const std::string& path, const std::string& name, const std::string& picture = {});
     std::string load_state_from(const std::string& path, const std::string& name);
 
     ::gh* gh_ = nullptr;

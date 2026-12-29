@@ -157,10 +157,19 @@ void Gba3dMain::_ready() {
         // In a browser or an exported desktop build the player picks the ROM first (docs/web.md).
         auto* launcher = memnew(RomLauncher);
         launcher->set_name("RomLauncher");
-        launcher->on_ready = [this, args]() mutable {
-            args["rom"] = RomLauncher::rom_path();
-            args["save"] = RomLauncher::save_path();
+        launcher->on_ready = [this, args](const RomSlots& slots) mutable {
+            args["rom"] = slots.rom_path().string();
+            args["save"] = slots.save_path().string();
+            auto error = open_session(args);
+            if (error.empty() && !slots.commit()) error = "Could not remember the new ROM and save.";
+            if (!error.empty()) {
+                session_->set_physics_process(false);
+                session_->queue_free();
+                session_ = nullptr;
+                return error;
+            }
             start(args);
+            return std::string{};
         };
         add_child(launcher);
         set_process(false);
@@ -168,18 +177,7 @@ void Gba3dMain::_ready() {
         set_process_unhandled_input(false);
         return;
     }
-    start(args);
-}
-
-void Gba3dMain::start(std::map<std::string, std::string> args) {
-    set_process(true);
-    set_physics_process(true);
-    set_process_unhandled_input(true);
-    session_ = memnew(GameSession);
-    session_->set_name("Session");
-    add_child(session_);
-    std::string error = args.contains("rom") ? session_->open(arg(args, "rom"), arg(args, "save"), arg(args, "state"))
-                                             : "no ROM given (--rom PATH)";
+    auto error = open_session(args);
     if (!error.empty()) {
         UtilityFunctions::printerr(String::utf8(error.c_str()));
         auto* label = memnew(Label);
@@ -193,6 +191,21 @@ void Gba3dMain::start(std::map<std::string, std::string> args) {
         if (args.contains("frames")) get_tree()->call_deferred("quit", 1);
         return;
     }
+    start(args);
+}
+
+std::string Gba3dMain::open_session(const std::map<std::string, std::string>& args) {
+    session_ = memnew(GameSession);
+    session_->set_name("Session");
+    add_child(session_);
+    return args.contains("rom") ? session_->open(arg(args, "rom"), arg(args, "save"), arg(args, "state"))
+                                : "no ROM given (--rom PATH)";
+}
+
+void Gba3dMain::start(std::map<std::string, std::string> args) {
+    set_process(true);
+    set_physics_process(true);
+    set_process_unhandled_input(true);
     {
         bool bad = false;
         auto int_arg = [&](const char* key) {

@@ -23,15 +23,14 @@
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/packed_string_array.hpp>
 
+#include "persistence.hpp"
+
 namespace gba3d {
 
 class RomLauncher : public godot::VBoxContainer {
     GDCLASS(RomLauncher, godot::VBoxContainer)
 
 public:
-    /// Where the picked ROM and its battery save live (in the emulator's file system).
-    static std::string rom_path();
-    static std::string save_path();
     /// In a browser, make Godot write user:// through to the page's storage (IndexedDB) after
     /// a file there was written outside Godot's FileAccess. Does nothing elsewhere.
     static void sync_storage();
@@ -41,7 +40,7 @@ public:
     void _unhandled_input(const godot::Ref<godot::InputEvent>& event) override;
 
     /// Called once the ROM is in place; then the launcher hides and only flushes saves.
-    std::function<void()> on_ready;
+    std::function<std::string(const RomSlots&)> on_ready;
 
 protected:
     static void _bind_methods();
@@ -59,9 +58,10 @@ private:
     void on_save_selected(const godot::String& path);
     void on_export_selected(const godot::String& path);
     void use_rom(const godot::PackedByteArray& bytes, const godot::String& name);
-    void use_save(const godot::PackedByteArray& bytes, const godot::String& name);
+    bool use_save(const godot::PackedByteArray& bytes, const godot::String& name);
     godot::String save_download_name() const;
-    void start();
+    void start(const godot::PackedByteArray& rom = {}, const godot::String& name = {});
+    RomSlots slots_;
 
     godot::Label* status_ = nullptr;
     godot::Button* continue_ = nullptr;
@@ -70,7 +70,7 @@ private:
     godot::FileDialog* dialog_ = nullptr;
     godot::FileDialog* save_dialog_ = nullptr;
     godot::FileDialog* export_dialog_ = nullptr;
-    godot::PackedByteArray pending_save_;  // a picked save, written over rom.sav at the start
+    godot::PackedByteArray pending_save_;
     godot::Ref<godot::JavaScriptObject> js_callback_, js_status_;
     bool web_ = false;
     bool started_ = false;
