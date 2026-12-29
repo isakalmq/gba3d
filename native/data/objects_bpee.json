@@ -220,6 +220,8 @@
     "004"
    ]
   },
+  {"type": "flowers", "secondary": "gTileset_Mauville", "rows": ["206"]},
+  {"type": "ash_heap", "secondary": "gTileset_Fallarbor", "rows": ["229"]},
   {
    "type": "sign",
    "primary": "gTileset_General",
@@ -248,7 +250,7 @@
   {
    "type": "boulder",
    "primary": "gTileset_General",
-   "rows": ["0a3 082|0a4", "0ab 0ac"]
+   "rows": ["0a3 082|0a4", "0ab 0ac|16f"]
   },
   {
    "type": "boulder",
@@ -1803,7 +1805,8 @@
   },
   "gTileset_Dewford": {
    "0x209": "unknown",
-   "0x20a": "unknown"
+   "0x20a": "unknown",
+   "0x232": "sign.wood"
   },
   "gTileset_EverGrande": {
    "0x220": "bush.round",
@@ -1840,6 +1843,7 @@
    "0x343": "unknown"
   },
   "gTileset_Fallarbor": {
+   "0x216": "sign.wood",
    "0x219": "stone.olive",
    "0x21a": "stone.olive.pair",
    "0x223": "stone.olive",

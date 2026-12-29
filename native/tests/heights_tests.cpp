@@ -70,6 +70,24 @@ TEST_SUITE("data") {
         CHECK_FALSE(h.coastal_at("ROUTE105", 5, 15));  // isolated boulder
     }
 
+    TEST_CASE("a boulder on a beach stands in its sand, beside the water too") {
+        const auto& h = shipped();
+        auto check = [&](const char* map, int x, int y) {
+            CAPTURE(map);
+            CAPTURE(x);
+            CAPTURE(y);
+            for (int j = 0; j < 4; ++j)
+                for (int i = 0; i < 4; ++i)
+                    CHECK(h.ground_classes.at(h.ground_class_at(map, 2 * x + i, 2 * y + j).value()).name == "sand");
+            CHECK_FALSE(h.coastal_at(map, x, y));
+        };
+        // map.bin: 0x0a3 with 0x0a4 or 0x082, over 0x0ab with 0x0ac or 0x16f
+        for (auto [x, y] : {std::pair{47, 24}, {44, 28}, {45, 30}}) check("ROUTE132", x, y);
+        for (auto [x, y] : {std::pair{45, 15}, {43, 17}, {47, 17}}) check("ROUTE125", x, y);
+        // One in the shallows, beside the Abandoned Ship, is the sea's.
+        CHECK(h.coastal_at("ROUTE108", 29, 1));
+    }
+
     TEST_CASE("cliff feet take their material from the facing water edge") {
         const auto& h = shipped();
         auto material = [&](const char* map, int x, int y) {

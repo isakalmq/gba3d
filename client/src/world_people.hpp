@@ -40,7 +40,7 @@ public:
 
 private:
     /// One drawn person: an animated character when their sprite has a look in characters,
-    /// a thing that stays as it is modelled (a still look), else a capsule with a nose. The label
+    /// a thing that is never animated (a still look), else a capsule with a nose. The label
     /// shows an NPC's local id.
     struct Person {
         godot::Node3D* root = nullptr;
@@ -51,6 +51,7 @@ private:
         godot::Label3D* label = nullptr;
         std::optional<CharacterLook> look;
         std::string mount;
+        std::optional<float> yaw;  // which way a thing that turns faces
         /// Their models' painted materials (WorldLighting::paint, their own but for the bike's),
         /// and how much higher they stand in the reflection's pass (ReflectionLift).
         std::vector<godot::Ref<godot::ShaderMaterial>> paints;

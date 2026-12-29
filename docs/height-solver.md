@@ -357,7 +357,7 @@ writes an *outline* (`tools/heights/edges.py`): a class for each of the tile's 1
 `Heights::outline_at` finds a tile's.
 
 `edges` in `grounds_bpee.json` says which classes have outlines, and against what: the metatiles
-of `sand`, `grass.path`, `paving.brick` and Slateport's pavings can show `grass`, and the Battle
+of `sand`, `grass.path`, `paving.cobble`, `paving.brick` and Slateport's pavings can show `grass`, and the Battle
 Frontier's blue squares the pale octagons round them. Rustboro's silver paths meet
 herringbone paving in the city and grass at the south entrance. Their gold corner pixels
 count as paving through `fades`. The outer ground is found by its colour (its
@@ -497,7 +497,9 @@ The mesh is then shaped like this:
   sand in the artwork. Only the matching quarters of the cliff carry sand. The
   shoreline spreads those quarters into the water and leaves the other sides exposed.
   A coast's cliff that looks out over sand on land at its own level, with no water by it,
-  isn't part of the coast: that sand carries on to its foot.
+  isn't part of the coast: that sand carries on to its foot. Nor is a boulder (four outer
+  corners) with open ground at its own level beside it and ground or beach along at least half
+  its foot. The shoreline counts all its tiles as that ground, so the beach's edge curves round it.
   The beach plane extends under the bent wall to cover the exposed strip.
   Where a sandy quarter or a raised lip touches water at the bank level,
   its outer corner meets that plane. An adjoining wet bank follows the

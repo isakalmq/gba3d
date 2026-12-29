@@ -28,6 +28,8 @@ holds each type's label and model:
   its value in either direction. A grey sea rock keeps its origin at the waterline
   while its height varies independently of its footprint. Connected kits must keep
   both jitter values at zero.
+- **`scatters`** marks a heap someone can hide in (Route 113's ash): it goes as they jump out of it, and is there
+  again when they are buried again, on the next visit.
 - **`wet`** marks water people walk through (a puddle): their rings spread on it. Where the game calls
   other ground a puddle, as Route 120's marsh, there are none.
 - **`flat`** is for what lies on the ground (a puddle, a bed of soil) or is open underneath (an

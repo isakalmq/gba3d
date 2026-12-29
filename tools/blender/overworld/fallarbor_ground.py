@@ -13,10 +13,12 @@ writes them all to godot/assets/overworld, or only --variant's. Read off the Fal
                `pair` a smaller one with two more before it (0x21a)
   pale_stone   a rock broken off the pale cliffs of Routes 114 and 115, a tile across (0x255 on their
                stone, 0x26f on grass)
+  ash_heap     ash piled up on Route 113, a low heap a tile across (0x229): items lie in some and
+               Ninja Boys hide in others
   crater       where something fell, 3x3 tiles (0x325-0x337): a low ring thrown up round a hollow,
                with scorched streaks away from it. The dug soil round it is a ground class.
 
-People walk over the sprouts and the crater, so those stay low.
+People walk over the sprouts and the crater and through the heaps, so those stay low.
 """
 
 import math
@@ -33,6 +35,7 @@ import kit  # noqa: E402
 SPROUT = {"leaf": "#97bd5a", "tip": "#ccf79c", "heart": "#5f7430"}
 STONE = ("#bdba90", "#74724e")  # its sunlit top and its sides
 PALE_STONE = ("#d3d3ab", "#7f7d55")
+ASH = {"ash": "#b7b29a"}  # loose and a shade paler than the trodden ground
 CRATER = {"rim": "#bf968e", "slope": "#966b69", "floor": "#a07674", "scorch": "#684857", "pebble": "#c9a69d"}
 
 
@@ -156,6 +159,33 @@ def pale_stone():
     return [piece]
 
 
+# -- heaps of ash -------------------------------------------------------------------------------
+def ash_heap():
+    kit.reset()
+    palette = kit.Palette("ash_heap", ASH, rough=1.0)
+    n, rings, top, reach = 32, 10, 0.42, 0.46
+    verts, faces = [(-0.02, 0.04, top)], []
+    for k in range(1, rings + 1):
+        r = k / rings
+        for i in range(n):
+            a = math.tau * i / n
+            wide = reach * (1 + 0.07 * math.sin(2 * a + 0.6) + 0.05 * math.sin(3 * a + 2) + 0.02 * math.sin(7 * a))
+            # round on top, with steep sides where the ash has run down in soft folds, level at the ground
+            fold = 0.03 * math.sin(5 * a + 3 * r) + 0.015 * math.sin(9 * a + 1)
+            z = top * (1 - r**1.7) ** 1.5 + fold * 6.75 * r * r * (1 - r) - 0.004 * r
+            verts.append((-0.02 * (1 - r) + wide * r * math.cos(a), 0.04 * (1 - r) + wide * r * math.sin(a) * 0.92, z))
+    for i in range(n):
+        j = (i + 1) % n
+        faces.append((0, 1 + i, 1 + j))
+        for k in range(rings - 1):
+            a, b = 1 + k * n, 1 + (k + 1) * n
+            faces.append((a + i, b + i, b + j, a + j))
+    piece = kit.from_pydata("ash_heap", verts, faces, palette["ash"])
+    kit.smooth(piece, 180)
+    piece = kit.join([piece], "ash_heap")
+    return [piece]
+
+
 # -- the crater ----------------------------------------------------------------------------------
 def crater():
     kit.reset()
@@ -216,7 +246,7 @@ def crater():
     return [piece]
 
 
-MODELS = {"sprout": sprouts, "olive_stone": stones, "pale_stone": pale_stone, "crater": crater}
+MODELS = {"sprout": sprouts, "olive_stone": stones, "pale_stone": pale_stone, "ash_heap": ash_heap, "crater": crater}
 
 if __name__ == "__main__":
     out, blend = kit.cli(kit.OVERWORLD_OUT)

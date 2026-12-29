@@ -199,6 +199,14 @@ TEST_SUITE("data") {
         CHECK_FALSE(wet.tile.standing_water());
     }
 
+    TEST_CASE("a boulder is land to the shoreline, also where its metatile stands in the shallows") {
+        auto shallow = [](auto& f) { f.shallow = true; };
+        CHECK(alone('.', shallow).shore.surface == ShoreSurface::Water);
+        CHECK(alone('B', shallow).tile.surface == Surface::Boulder);
+        CHECK(alone('B', shallow).shore.surface == ShoreSurface::Default);
+        CHECK_FALSE(alone('B', shallow).shore.shallow);
+    }
+
     TEST_CASE("bare stone meets the water right beside it and no further along the wall") {
         auto p = classify_terrain(map_of({"~wwww", "....."}, {"00001", "00000"}));
         CHECK(p.tiles[1].meets == Foot::WetStone);

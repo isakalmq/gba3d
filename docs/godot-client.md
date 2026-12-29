@@ -100,6 +100,9 @@ walking, 8 running, 8 to 4 on a bike), or 16/8 when it has none, and 32 for a le
 A ledge jump is the step an object takes while it reports `jumping`: it goes on to the
 landing tile, a tile past the one the game moves it to first. The jump onto the Pokémon the player surfs on,
 or off it (`mounting`), looks the same but goes one tile.
+Someone `buried` (the Ninja Boys in Route 113's ash) stands sunk behind the crest of their heap, so only the
+top of the head shows, and comes out with a jump in place (`Track::sunk`). The heap falls apart as they do and
+stays gone while they stand there `unearthed` (`Presentation::scattered`, `WorldProps::update_heaps`).
 Whether the player's step is a run comes from the snapshot's `PlayerInfo::running` (the game's
 `PLAYER_AVATAR_FLAG_DASH`), not from B being held: the game walks where running isn't
 allowed, indoors for one.
@@ -351,14 +354,17 @@ and Professor Birch's lab, and a few people in Oldale:
 | `GIRL_3`, `MART_EMPLOYEE`, `MANIAC` | Oldale's girl, Mart guide and footprint man | generated |
 
 The game draws some things as objects too, because they can go. They have looks marked `still`: a model
-from `field_things.py` or `cut_tree.py` in `tools/blender/overworld/`, never turned or animated, and left out of the
-water's reflections.
+from `tools/blender/overworld/`, never animated and left out of the water's reflections. A look that `turns`
+faces the way its sprite does, as a person would; the others are never turned.
 
 | Sprite | What | Model |
 |---|---|---|
 | `CUTTABLE_TREE` | the small tree Cut fells | `overworld/cut_tree` |
 | `BREAKABLE_ROCK` | the rock Rock Smash breaks | `overworld/breakable_rock` |
 | `ITEM_BALL` | an item to pick up | `overworld/item_ball` |
+| `BIRCHS_BAG` | the bag with the first Pokémon | `overworld/birch_bag` |
+| `FOSSIL` | the fossil the Mirage Tower leaves behind | `overworld/fossil` |
+| `MR_BRINEYS_BOAT` | Mr. Briney's boat, also under way | `overworld/briney_boat` (turns) |
 
 A berry tree is a still thing too, but its sprite's name doesn't say what grows there. Its model comes from what the
 bridge reads (`ObjectInfo::plant`): the looks file's `plants` table has a model for each stage, with `{kind}` where
@@ -426,7 +432,7 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | Sootopolis's houses and tower houses | `overworld/sootopolis_house`, `overworld/sootopolis_tower`, each also `_shutters` and `_diamond` for those without a door |
 | Sootopolis's low walls and steps, the Cave of Origin's gate and its posts | `overworld/sootopolis_wall` (a mesh per tile of wall), `overworld/sootopolis_steps`, `overworld/sootopolis_gate`, `overworld/sootopolis_post` |
 | brown rock on beaches and in the desert | `overworld/brown_rock` |
-| sprouts, rocks and crater of Fallarbor and its routes | `overworld/sprout` (a mesh per quarter tile it grows in), `overworld/olive_stone`, `overworld/pale_stone` (broken off the pale cliffs, also on Route 115), `overworld/crater` |
+| sprouts, rocks, heaps of ash and crater of Fallarbor and its routes | `overworld/sprout` (a mesh per quarter tile it grows in), `overworld/olive_stone`, `overworld/pale_stone` (broken off the pale cliffs, also on Route 115), `overworld/ash_heap`, `overworld/crater` |
 | sign, wooden notice board | `overworld/sign`, `overworld/wood_sign`, facing south |
 | Safari Zone's entrance | `overworld/safari_entrance` |
 | puddle, bed of soft soil | `overworld/puddle`, `overworld/soil_bed`, a mesh for each of a patch's nine tiles, and for a bed's north and south rows where it lies lower in them and its corners where they fill their tiles |
@@ -533,6 +539,10 @@ light. Games without a height table default to daylight outside modelled rooms.
   around the class's colour (`turf`). They are the alpha of the meadow atlas, `meadow.png`, which
   `tools/turf_texture.py` makes from a generated picture. The water's shader draws the ground too and
   a browser may have only 16 texture units, so the blades don't get a texture of their own.
+- The *painted* patterns (`ash`, `loose_cobbles`, `trodden_grass`, `ripples`) are pictures in the lower half
+  of the same atlas, which has room for eight. Each repeats every four tiles and keeps only its light and
+  dark around the class's colour (`painted` in `ground.gdshaderinc`). `tools/ground_textures.py` puts a
+  generated picture in its cell; its docstring says how to add a ground.
 - The sun has one shadow map, fitted to the ground in view (`WorldView3D::shadow_reach`): it
   reaches a little past the top of the view and no further, since everything in its reach is drawn
   a second time for it. In a browser it is 2048 px, else 4096.

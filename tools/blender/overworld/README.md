@@ -62,9 +62,9 @@ fallarbor_house.py  Fallarbor's plank house, plain, with Cozmo's telescope and u
                                                              -> godot/assets/overworld/fallarbor_house.glb, fallarbor_house_telescope.glb, fallarbor_house_ash.glb
 fallarbor_tree.py   the clipped tree of Fallarbor and Routes 113 and 114
                                                              -> godot/assets/overworld/fallarbor_tree.glb
-fallarbor_ground.py  the sprouts, grey-green rocks and small crater on the soil there (all, or --variant NAME)
+fallarbor_ground.py  the sprouts, grey-green rocks, heaps of ash and small crater on the soil there (all, or --variant NAME)
                                                              -> godot/assets/overworld/sprout.glb, olive_stone.glb, pale_stone.glb,
-                                                                crater.glb
+                                                                ash_heap.glb, crater.glb
 mossdeep_house.py  both sizes of Mossdeep's house (both, or --variant NAME)
                                                              -> godot/assets/overworld/mossdeep_house.glb, mossdeep_house_wide.glb
 space_center.py  Mossdeep's Space Center, with the rocket on its pad behind it
@@ -128,8 +128,9 @@ trainer_hill.py  Route 111's Trainer Hill: the hall behind the rocks and the gat
                                                              -> godot/assets/overworld/trainer_hill.glb, trainer_hill_gate.glb
 mirage_tower.py  Mirage Tower in the desert                  -> godot/assets/overworld/mirage_tower.glb
 safari_entrance.py  the Safari Zone's entrance on Route 121 -> godot/assets/overworld/safari_entrance.glb
-field_things.py  the rock to smash and the item ball, which the game draws as sprites
-                                                             -> godot/assets/overworld/breakable_rock.glb, item_ball.glb
+field_things.py  the rock to smash, the fossil, Birch's bag and the item ball, which the game draws as sprites
+                                                             -> godot/assets/overworld/breakable_rock.glb, fossil.glb, birch_bag.glb, item_ball.glb
+briney_boat.py  Mr. Briney's boat, a sprite too              -> godot/assets/overworld/briney_boat.glb
 cut_tree.py  the small tree of round balls that Cut fells, a sprite too -> godot/assets/overworld/cut_tree.glb
 berry_trees.py  the thirty plants berries grow on, each in three stages, and the two all share (`--only KIND,...`)
                                                              -> godot/assets/overworld/berry_<kind>.glb, berry_early.glb
@@ -297,6 +298,7 @@ buildings. Room files can stage an outdoor preview.
 | `sprout` | `ne`, `sw` or `both` for the quarters of the tile it grows in (0x29f or 0x2fc, 0x2a7 or 0x2ec, 0x29b) | the tile's centre |
 | `olive_stone` | `stone` (0x219, 0x223) or `pair` (0x21a) | the tile's centre |
 | `pale_stone` | one per tile, on Routes 114 and 115's pale stone (0x255) or on grass (0x26f) | the tile's centre |
+| `ash_heap` | one per tile, on Route 113 (0x229); people walk through it, and a Ninja Boy hides behind its crest, only the top of the hood showing | the tile's centre |
 | `crater` | its 3x3 block (0x325-0x337); people walk over it | the block's middle |
 | `mossdeep_house`, `mossdeep_house_wide` | their 4x4 and 5x5 blocks (0x290-0x2a7, 0x358-0x36e); the door in the second column of the bottom row | the middle of the width, 1.5 tiles north of the block's south edge |
 | `space_center` | its 9x8 block (0x3a0-0x3c5 over 0x2da-0x2ef), the door in the middle of the bottom row; the block's back rows are the launch pad | the middle of the width, 1.5 tiles north of the block's south edge |
@@ -352,7 +354,7 @@ buildings. Room files can stage an outdoor preview.
 | `trainer_hill` | its 5x5 block (0x39d-0x3fc) in a hollow behind the rocks; the tip of the roof on the tile north of it (0x39f) is left to the cliff | the middle of the bottom row |
 | `trainer_hill_gate` | the door (0x397) in the cliff below, which the terrain cuts a way into (`"ground": "recess"`); the tiles round it (0x3ad-0x3cf) stay rock | the door tile's centre |
 | `mirage_tower` | its 3x6 block (0x3d8-0x3f2), the door (0x3e4) in the middle of the bottom row. The game changes the metatiles when the tower comes and goes, and the model with them | the door tile's centre |
-| `cut_tree`, `breakable_rock`, `item_ball` | no tile: the object with that sprite (`godot/assets/characters/looks_bpee.json`), wherever the game has one | the tile's centre |
+| `cut_tree`, `breakable_rock`, `item_ball`, `fossil`, `birch_bag`, `briney_boat` | no tile: the object with that sprite (`godot/assets/characters/looks_bpee.json`), wherever the game has one | the tile's centre |
 | `berry_<kind>`, `berry_early` | no tile: a berry tree, by what the bridge says grows there (`plants` in `looks_bpee.json`). A mesh per stage: `taller`, `flowering`, `berries`; `planted` and `sprouted` | the tile's centre |
 | `safari_entrance` | its 5x6 block (0x324-0x345), up to the map's north edge; the sliding door (0x32d) in the middle of the bottom row | the door tile's centre |
 | `cable_car_station` | its 6x5 block (0x220-0x245), on Route 112 and, mirrored, on Mt. Chimney | the middle of its six columns, 1.5 tiles north of its south edge |
@@ -423,6 +425,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | sprout | 864 across three meshes | 1 | a palette of plain colours |
 | pale_stone | 920 | 1 | a palette of its two colours |
 | olive_stone | 2,383 across two meshes | 1 | a palette of its two colours |
+| ash_heap | 608 | 1 | a palette of one colour |
 | crater | 751 | 1 | a palette of plain colours |
 | mossdeep_house | 6,780 | 6 | a palette of plain colours |
 | mossdeep_house_wide | 7,024 | 6 | a palette of plain colours |
@@ -481,6 +484,9 @@ another, so only the chimney carries the UVs its cement texture needs.
 | mirage_tower | 9,792 | 2 | a palette of plain colours |
 | cut_tree | 2,853 | 1 | two colour ramps, 256x256 |
 | breakable_rock, item_ball | 3,754, 1,376 | 1 each | a palette or a colour ramp |
+| fossil | 3,514 | 2 | a palette of plain colours |
+| birch_bag | 2,840 | 1 | a palette of plain colours |
+| briney_boat | 3,092 | 3 | a palette of plain colours |
 | berry_<kind> | 500–5,400 a stage | 1 | a colour ramp per material, 64 px wide |
 | safari_entrance | 2,550 | 3 | a palette of plain colours |
 | cable_car_station | 1,786 | 4 | a palette of plain colours |

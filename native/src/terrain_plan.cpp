@@ -320,7 +320,8 @@ private:
         if (f.source != Source::Map) return;
         const auto& t = at(x, y);
         auto& cell = plan_.shore[index(x, y)];
-        cell.shallow = shallow(f);
+        // A boulder is drawn on the floor beside it, also where its metatile stands in the shallows.
+        cell.shallow = shallow(f) && t.surface != Surface::Boulder;
         cell.banked = banked_[index(x, y)] != 0;
         tile(x, y).cut_bank = cell.banked && t.is_water();
         if (t.surface == Surface::Bank) cell.surface = t.waterline() ? ShoreSurface::Outcrop : rock_bank(t.sand);

@@ -154,6 +154,19 @@ TEST_CASE("Mauville's silver gravel is shared by the same outdoor paths") {
     CHECK(heights.ground_classes.at(static_cast<size_t>(*octagon)).name == "paving.slab.pale");
 }
 
+TEST_CASE("the Battle Frontier's loose cobbles end in a line at the lawn") {
+    const auto& game = *emerald::Game::find("BPEE");
+    const auto& classes = game.heights.ground_classes;
+    size_t cobbles = classes.size(), lawn = classes.size();
+    for (size_t i = 0; i < classes.size(); i++) {
+        if (classes[i].name == "paving.cobble") cobbles = i;
+        if (classes[i].name == "grass") lawn = i;
+    }
+    REQUIRE(cobbles < classes.size());
+    REQUIRE(lawn < classes.size());
+    CHECK(game.ground_looks[cobbles].edges.contains(static_cast<int>(lawn)));
+}
+
 TEST_CASE("Verdanturf's thick grass ends in a line at its paler path") {
     const auto& game = *emerald::Game::find("BPEE");
     const auto& heights = game.heights;

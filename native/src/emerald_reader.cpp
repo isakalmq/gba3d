@@ -97,11 +97,15 @@ std::optional<PlantInfo> read_plant(Memory& mem, const Data& d, uint32_t object)
 /// the second tile halfway through (InitJump, UpdateJumpAnim), so a view can't tell a jump
 /// from two steps by the coordinates alone. Mounting: the action is the jump of one tile onto
 /// the Pokémon the player surfs on, or off it, which moves the coordinates once, as it starts.
+/// Buried: the game draws the object behind the ground (MovementType_Buried sets fixedPriority, the frame
+/// after it appears) until it jumps out (JumpInPlaceBuriedTrainer clears it, in a held movement, before the
+/// movement type changes).
 std::optional<ObjectInfo> read_object(Memory& mem, const Data& d, int slot) {
     const Constants& c = d.consts;
     uint32_t b = d.symbols.gObjectEvents + static_cast<uint32_t>(slot * c.OBJECT_EVENT_SIZE);
     // the flags: active:1, singleMovementActive:1, ..., heldMovementActive:1 (bit 6),
-    // heldMovementFinished:1, ..., invisible:1 (bit 13), offScreen:1, ..., isPlayer:1 (bit 16)
+    // heldMovementFinished:1, ..., invisible:1 (bit 13), offScreen:1, ..., isPlayer:1 (bit 16),
+    // ..., fixedPriority:1 (bit 26)
     uint32_t flags = mem.u32(b);
     if (!bit(static_cast<int>(flags), 0)) return std::nullopt;
     int dirs = mem.u16(b + static_cast<uint32_t>(c.OBJECT_EVENT_DIRECTIONS));
@@ -135,6 +139,8 @@ std::optional<ObjectInfo> read_object(Memory& mem, const Data& d, int slot) {
     o.mounting = held_active && !held_finished && d.mount_jumps.contains(action);
     if (auto f = d.step_frames.find(action); held_active && !held_finished && f != d.step_frames.end())
         o.step_frames = f->second;
+    o.buried = o.movement_type == d.buried_movement_type && (((flags >> 26) & 1) || !held_active);
+    o.unearthed = o.trainer_type == d.buried_trainer_type && !o.buried;
     if (o.movement_type == d.plants.movement_type) o.plant = read_plant(mem, d, b);
     return o;
 }

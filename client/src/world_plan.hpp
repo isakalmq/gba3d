@@ -111,6 +111,13 @@ struct WorldPlan {
         float surface = 0;   // the water's height
     };
 
+    /// A heap that is scattered when who hides in it jumps out (ObjectType::scatters).
+    struct Heap {
+        int x = 0, y = 0;   // its tile
+        std::string model;
+        Xform xf;
+    };
+
     GroundHeights ground;
     /// Where people stand above the ground (ObjectType::stand_height), by tile.
     std::map<std::pair<int, int>, float> stand_heights;
@@ -136,6 +143,7 @@ struct WorldPlan {
     std::vector<Batch> batches;
     std::vector<Scene> scenes;
     std::vector<Float> floats;
+    std::vector<Heap> heaps;
 
     /// With solved heights, the ground is one terrain mesh, its input and the ground textures
     /// below; without, boxes (floor, wall, cliff).

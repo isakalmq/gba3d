@@ -24,6 +24,9 @@ namespace {
 /// terrain's ground under them (ground.gdshader) instead, so they run into it.
 const std::set<std::string> GroundSurfaces = {"ledge_grass"};
 
+/// How much wider a heap gets as it falls apart.
+constexpr float HeapSpread = 0.3f;
+
 /// Materials of models that are the rock of the cliffs around, in the colours of their style.
 const std::set<std::string> RockSurfaces = {"ledge_rock"};
 
@@ -45,6 +48,7 @@ void WorldProps::build(const WorldPlan& plan, const WorldTerrain& terrain, Node3
         doors_.find(node, xform(s.xf));
     }
     build_floats(plan, ground, parent);
+    build_heaps(plan, ground, parent);
     build_batches(plan, terrain, ground, parent);
 }
 
@@ -105,6 +109,32 @@ void WorldProps::build_floats(const WorldPlan& plan, const Ref<ShaderMaterial>& 
             const FloatParts at = float_parts(f, log, {f.body.rest, 0});
             floats_.push_back({i, log, part("log", at.log), part("foam", at.foam), part("deep", at.deep)});
         }
+    }
+}
+
+void WorldProps::build_heaps(const WorldPlan& plan, const Ref<ShaderMaterial>& ground, Node3D* parent) {
+    for (const auto& heap : plan.heaps) {
+        auto* mi = memnew(MeshInstance3D);
+        Transform3D whole;
+        if (auto look = look_of({heap.model, {}}, ground)) {
+            mi->set_mesh(look->mesh);
+            whole = xform(heap.xf) * look->local;
+            mi->set_transform(whole);
+        }
+        parent->add_child(mi);
+        heaps_.push_back({mi, whole});
+    }
+}
+
+void WorldProps::update_heaps(const WorldPlan& plan, const Presentation& presentation, double frame) {
+    for (size_t i = 0; i < heaps_.size(); i++) {
+        const auto& heap = plan.heaps[i];
+        const float gone = presentation.scattered(heap.x, heap.y, frame);
+        const auto& [node, whole] = heaps_[i];
+        node->set_visible(gone < 1);
+        if (gone >= 1) continue;
+        const float wide = 1 + gone * HeapSpread;
+        node->set_transform(whole * Transform3D(Basis::from_scale(Vector3(wide, 1 - gone, wide)), Vector3()));
     }
 }
 

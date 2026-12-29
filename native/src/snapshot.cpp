@@ -97,6 +97,8 @@ Json to_json(const ObjectInfo& o) {
             {"isPlayer", o.is_player},
             {"jumping", o.jumping},
             {"mounting", o.mounting},
+            {"buried", o.buried},
+            {"unearthed", o.unearthed},
             {"stepFrames", o.step_frames},
             {"plant", plant}};
 }

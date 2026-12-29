@@ -152,6 +152,9 @@ ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_js
         ty.stand_height = t.value("stand_height", 0.f);
         ty.risers = t.value("risers", std::vector<float>{});
         if (auto m = t.find("model"); m != t.end()) ty.model = parse_model(name, *m);
+        ty.scatters = t.value("scatters", false);
+        if (ty.scatters && (!ty.model || ty.model->props.size() != 1))
+            throw std::runtime_error("object type " + name + ": what scatters is one prop");
         if (auto b = t.find("buoyancy"); b != t.end()) {
             ty.buoyancy = parse_buoyancy(name, *b);
             if (ty.ground != ObjectType::Ground::Water || !ty.model || ty.model->props.size() != 1)
