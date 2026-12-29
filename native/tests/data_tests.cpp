@@ -786,11 +786,19 @@ TEST_CASE("ground looks are read by class name") {
     const auto& sand_path = g.ground_looks[index("sand.path")];
     CHECK(sand_path.pattern == GroundLook::Pattern::FineGravel);
     CHECK(sand_path.sand == 0.18f);
-    for (const char* name : {"sand", "sand.deep", "sand.hot"}) {
+    for (const char* name : {"sand", "sand.hot"}) {
         const auto& sand = g.ground_looks[index(name)];
         CAPTURE(name);
         CHECK(sand.pattern == sand_path.pattern);
         CHECK(sand.sand == sand_path.sand);
     }
     CHECK(g.ground_looks[index("grass.path")].colour.has_value());
+    // the painted ones, whose number says which cell of the atlas they are (tools/ground_textures.py's CELLS)
+    CHECK(g.ground_looks[index("ash")].pattern == GroundLook::Pattern::Ash);
+    CHECK(g.ground_looks[index("grass.ash")].pattern == GroundLook::Pattern::Ash);
+    CHECK(g.ground_looks[index("paving.cobble")].pattern == GroundLook::Pattern::LooseCobbles);
+    CHECK(g.ground_looks[index("grass.path")].pattern == GroundLook::Pattern::TroddenGrass);
+    CHECK(g.ground_looks[index("sand.deep")].pattern == GroundLook::Pattern::Ripples);
+    CHECK(static_cast<int>(GroundLook::Pattern::Ash) == 7); // the shader's first (`painted`)
+    CHECK(static_cast<int>(GroundLook::Pattern::Ripples) == 10);
 }

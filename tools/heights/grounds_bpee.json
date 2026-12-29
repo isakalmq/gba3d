@@ -140,6 +140,7 @@
   "MB_BIKE_BRIDGE_OVER_BARRIER": "metal"
  },
  "edges": {
+  "paving.cobble": ["grass"],
   "sand.path": ["grass"],
   "paving.quay": ["grass"],
   "paving.herringbone": ["grass"],
