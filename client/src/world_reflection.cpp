@@ -42,6 +42,12 @@ void WorldReflection::set_environment(const Ref<Environment>& env) {
     camera_->set_environment(env_);
 }
 
+void WorldReflection::set_ambient(Color colour, float energy) {
+    if (env_.is_null()) return;
+    env_->set_ambient_light_color(colour);
+    env_->set_ambient_light_energy(energy);
+}
+
 void WorldReflection::set_water(const Ref<ShaderMaterial>& water, std::vector<WorldPlan::Reflection> spots) {
     water_ = water;
     spots_ = std::move(spots);

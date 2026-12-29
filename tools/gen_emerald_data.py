@@ -171,6 +171,8 @@ SYMBOLS = [
     CLOUD_TEMPLATE,
     # the Pokémon the player surfs on (src/field_effect_helpers.c): a sprite placed the same way
     SURF_MOUNT_TEMPLATE,
+    # the weather on the field (src/field_weather.c): struct Weather
+    "gWeather",
     "gFieldCamera",
     "gTotalCameraPixelOffsetX",
     "gTotalCameraPixelOffsetY",
@@ -334,6 +336,12 @@ CONSTANTS = {
     "SPRITE_TEMPLATE": 0x14,
     "SPRITE_ANIM": 0x2A,  # u8 animNum, animCmdIndex, animDelayCounter:6
     "MAX_SPRITES": 64,
+    # include/field_weather.h: struct Weather
+    "WEATHER_SIZE": 0x750,
+    "WEATHER_COLOR_MAP": 0x6C0,  # s8 colorMapIndex, targetColorMapIndex
+    "WEATHER_PAL_STATE": 0x6C6,  # palProcessingState
+    "WEATHER_CURRENT": 0x6D0,  # currWeather
+    "WEATHER_RAIN_SPRITES": 0x6D8,  # curRainSpriteIndex: how many drops fall
     # include/pokedex.h: struct Pokedex (at SAVEBLOCK2_POKEDEX)
     "POKEDEX_NATIONAL_MAGIC": 0x02,
     "POKEDEX_OWNED": 0x10,
@@ -359,6 +367,7 @@ ARRAY_STRIDES = {
     "sTextPrinters": "TEXT_PRINTER_SIZE",
     "gSprites": "SPRITE_SIZE",
     "gWindows": "WINDOW_SIZE",
+    "gWeather": "WEATHER_SIZE",
     "sMultichoiceLists": "MULTICHOICE_LIST_SIZE",
     "sItemStorage_MenuActions": "MENU_ACTION_SIZE",
 }
@@ -624,6 +633,49 @@ def parse_clouds(root: Path) -> dict:
     return {"template": CLOUD_TEMPLATE, "step_timer": int(step[1]), "step_frames": 2, "step_pixels": -1}
 
 
+# What the snapshot calls each kind of weather (include/constants/weather.h)
+WEATHER_KINDS = {
+    "SUNNY_CLOUDS": "clouds",
+    "RAIN": "rain",
+    "SNOW": "snow",
+    "RAIN_THUNDERSTORM": "thunderstorm",
+    "FOG_HORIZONTAL": "fog",
+    "VOLCANIC_ASH": "ash",
+    "SANDSTORM": "sandstorm",
+    "FOG_DIAGONAL": "fog",
+    "UNDERWATER": "underwater",
+    "SHADE": "shade",
+    "DROUGHT": "drought",
+    "DOWNPOUR": "downpour",
+    "UNDERWATER_BUBBLES": "underwater",
+}
+
+
+def parse_weather(root: Path) -> dict:
+    """The weather on the field: its kinds, how many drops the heaviest rain has, and the steps of
+    colour (struct Weather's colorMapIndex) that are rain's dark, a lightning bolt and a drought."""
+    values = parse_defines(root / "include/constants/weather.h", "WEATHER_")
+    constants = parse_defines(root / "include/constants/field_weather.h", "")
+    source = (root / "src/field_weather.c").read_text()
+    effects = (root / "src/field_weather_effect.c").read_text()
+
+    def step(pattern: str, text: str) -> int:
+        found = re.search(pattern, text, re.S)
+        if not found:
+            raise SystemExit(f"the weather's colour steps: {pattern} not found")
+        return int(found[1])
+
+    return {
+        "kinds": {str(values[f"WEATHER_{name}"]): kind for name, kind in WEATHER_KINDS.items()},
+        "most_drops": constants["MAX_RAIN_SPRITES"],
+        "dark_step": step(r"void Rain_InitVars\(void\)\s*{[^}]*targetColorMapIndex = (\d+);", effects),
+        "flash_step": step(r"case THUNDER_STATE_SHORT_BOLT:.*?ApplyWeatherColorMapIfIdle\((\d+)\);", effects),
+        "glare_step": step(r"FadeInScreen_Drought\(\) == FALSE\)\s*{\s*gWeatherPtr->colorMapIndex = (-\d+);", source),
+        # while the screen fades in, the colours go straight to the weather's
+        "fading_in": constants["WEATHER_PAL_STATE_SCREEN_FADING_IN"],
+    }
+
+
 def parse_surf_mount(root: Path) -> dict:
     """The Pokémon the player surfs on: which sprite it is, which of its data[] say whether the
     player rides it and how it bobs, and the masks UpdateBobbingEffect counts its frames with."""
@@ -815,6 +867,8 @@ def main() -> None:
         "ground_marks": parse_ground_marks(root),
         # the clouds in still water (Snapshot::clouds)
         "clouds": parse_clouds(root),
+        # the weather on the field (Snapshot::weather)
+        "weather": parse_weather(root),
         # the Pokémon the player surfs on (Snapshot::surf_mount)
         "surf_mount": parse_surf_mount(root),
         # the berry trees (ObjectInfo::plant)

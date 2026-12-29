@@ -2135,3 +2135,38 @@ TEST_CASE("clouds drift over Route 120's still water") {
     CHECK(host.s().player->y < from);
     CHECK(host.s().clouds.opacity == 12.f / 16.f);
 }
+
+// Route 120 has WEATHER_SUNNY_CLOUDS where the player comes in from Route 121, and a coord event with
+// COORD_EVENT_WEATHER_RAIN at (12, 64) (data/maps/Route120/map.json). Rain_InitVars: a drop more every
+// 9 frames (rainSpriteVisibleDelay 8) up to 10 of MAX_RAIN_SPRITES (24), and a step darker every 20
+// (colorMapStepDelay) up to the third.
+TEST_CASE("rain comes in over Route 120") {
+    auto hp = rom_states::finished();
+    GameHost& host = *hp;
+    fly_to(host, 18, 3, "LILYCOVE_CITY");
+    CHECK(host.s().weather.kind == WeatherKind::None);   // WEATHER_SUNNY
+    CHECK(host.s().weather.dark == 0);
+    RomPlay play(host);
+    play.cross(keys::Left, "ROUTE121");
+    play.cross(keys::Left, "ROUTE120");
+    REQUIRE(host.run_until([](const FrameResult& r) { return r.snapshot->weather.kind == WeatherKind::Clouds; }, 300));
+    CHECK(host.s().weather.rain == 0);
+    play.walk_to(12, 64);
+    REQUIRE(host.run_until([](const FrameResult& r) { return r.snapshot->weather.kind == WeatherKind::Rain; }, 300));
+
+    float rain = 0, dark = 0;
+    int steps = 0;
+    for (int f = 0; f < 200; f++) {
+        host.step();
+        const Weather& now = host.s().weather;
+        REQUIRE(now.kind == WeatherKind::Rain);
+        CHECK(now.rain >= rain);
+        CHECK(now.dark >= dark);
+        CHECK(now.flash == 0);
+        steps += now.dark > dark;
+        rain = now.rain, dark = now.dark;
+    }
+    CHECK(rain == 10.f / 24.f);
+    CHECK(dark == 1);
+    CHECK(steps == 3);
+}

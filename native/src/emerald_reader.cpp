@@ -709,6 +709,7 @@ Snapshot EmeraldReader::read(uint32_t frame, const Snapshot* prev) const {
     if (f.field_shown) {
         s.marks = read_marks(mem, d, f.sb1);
         s.clouds = read_clouds(mem, d, f.sb1);
+        s.weather = read_weather(mem, d);
         auto player = std::find_if(s.objects.begin(), s.objects.end(), [](const ObjectInfo& o) { return o.is_player; });
         if (player != s.objects.end()) s.surf_mount = read_surf_mount(mem, d, f.sb1, player->movement_dir);
     }

@@ -23,6 +23,13 @@ const char* MarkShaders[2] = {"res://assets/terrain/ground_marks.gdshader", "res
 
 }  // namespace
 
+void keep_to_coast(const Ref<ShaderMaterial>& rings, const Ref<ShaderMaterial>& water) {
+    rings->set_shader_parameter("has_shore", water.is_valid());
+    if (water.is_valid())
+        for (const char* name : {"shore", "reach", "inland", "samples_per_tile", "grid_offset"})
+            rings->set_shader_parameter(name, water->get_shader_parameter(name));
+}
+
 void WorldMarks::update(const std::vector<GroundMark>& marks, float since, const MapGrid* grid,
                         const WorldGround& ground, const Ref<ShaderMaterial>& water, Node* parent) {
     struct Instance {
@@ -81,12 +88,8 @@ void WorldMarks::update(const std::vector<GroundMark>& marks, float since, const
         }
         if (i == 1 && water.ptr() != ripples_water_) {
             // the coast of the world built last
-            Ref<ShaderMaterial> material = marks_[i]->get_material_override();
             ripples_water_ = water.ptr();
-            material->set_shader_parameter("has_shore", water.is_valid());
-            if (water.is_valid())
-                for (const char* name : {"shore", "reach", "inland", "samples_per_tile", "grid_offset"})
-                    material->set_shader_parameter(name, water->get_shader_parameter(name));
+            keep_to_coast(marks_[i]->get_material_override(), water);
         }
         Ref<MultiMesh> mm = marks_[i]->get_multimesh();
         int n = static_cast<int>(batches[i].size());

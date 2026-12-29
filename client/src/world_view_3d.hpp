@@ -45,6 +45,7 @@
 #include "world_props.hpp"
 #include "world_reflection.hpp"
 #include "world_terrain.hpp"
+#include "world_weather.hpp"
 
 namespace gba3d {
 
@@ -96,6 +97,8 @@ private:
     /// `offset` is the camera's place from the player.
     float shadow_reach(godot::Vector3 offset) const;
     godot::Vector3 camera_offset() const;
+    /// Turn the light to the game's weather, or the debug mode's, and draw it.
+    void update_weather(const emerald::MapGrid* grid, double delta);
     /// Mark the tile the inspector shows (GameSession::debug.picked).
     void update_pick_mark();
     /// Lay the debug mode's tile layer (GameSession::debug.layer) on the ground round the player.
@@ -109,6 +112,9 @@ private:
     WorldPeople people_{models_, lighting_};
     WorldMarks marks_;
     WorldReflection reflection_;
+    WorldWeather weather_;
+    WeatherEase weather_ease_;
+    double weather_seconds_ = 0; // how long the debug mode's weather has been on
     /// How high the ground stands, from the last plan.
     WorldGround ground_;
 

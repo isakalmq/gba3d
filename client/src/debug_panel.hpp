@@ -30,6 +30,11 @@ namespace gba3d {
 
 class GameSession;
 
+/// The weathers the debug mode can show, those the 3D view draws; none: the game's own.
+inline constexpr emerald::WeatherKind DebugWeathers[] = {emerald::WeatherKind::Rain, emerald::WeatherKind::Thunderstorm,
+                                                         emerald::WeatherKind::Downpour, emerald::WeatherKind::Shade,
+                                                         emerald::WeatherKind::Drought};
+
 class DebugPanel : public godot::PanelContainer {
     GDCLASS(DebugPanel, godot::PanelContainer)
 
@@ -60,6 +65,7 @@ private:
     void show_states(bool show);
     void reset_camera();
     void next_layer();
+    void next_weather();
     void sync();
     void save_options() const;
     godot::CheckButton* add_check(godot::Node* parent, const char* text);
@@ -67,7 +73,7 @@ private:
 
     godot::CheckButton *stats_ = nullptr, *status_ = nullptr, *ids_ = nullptr, *grid_ = nullptr, *inspector_ = nullptr,
                        *orbit_ = nullptr, *fast_ = nullptr;
-    godot::Button *load_ = nullptr, *reset_camera_ = nullptr, *layer_ = nullptr;
+    godot::Button *load_ = nullptr, *reset_camera_ = nullptr, *layer_ = nullptr, *weather_ = nullptr;
     godot::Label* message_ = nullptr;
     godot::VBoxContainer* options_ = nullptr;
 

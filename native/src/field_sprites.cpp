@@ -143,6 +143,32 @@ CloudReflections read_clouds(Memory& mem, const Data& d, uint32_t sb1) {
     return out;
 }
 
+/// The weather on the field (src/field_weather.c, struct Weather). It colours the palettes by steps
+/// (colorMapIndex): down to a drought's, up to rain's dark and on to a lightning bolt's. A screen that
+/// fades in does so with the weather's colours already on, and only then sets the step.
+Weather read_weather(Memory& mem, const Data& d) {
+    const Constants& c = d.consts;
+    const WeatherData& wd = d.weather;
+    const uint32_t at = d.symbols.gWeather;
+    Weather out;
+    auto kind = wd.kinds.find(mem.u8(at + static_cast<uint32_t>(c.WEATHER_CURRENT)));
+    if (kind != wd.kinds.end()) out.kind = kind->second;
+    auto s8 = [&](uint32_t from) { return (mem.u8(from) ^ 0x80) - 0x80; };
+    const uint32_t map = at + static_cast<uint32_t>(c.WEATHER_COLOR_MAP);
+    int step = s8(map);
+    if (mem.u8(at + static_cast<uint32_t>(c.WEATHER_PAL_STATE)) == wd.fading_in)
+        step = out.kind == WeatherKind::Drought ? wd.glare_step : s8(map + 1); // the target
+    auto share = [](int part, int whole) {
+        return std::clamp(static_cast<float>(part) / static_cast<float>(whole), 0.f, 1.f);
+    };
+    out.dark = share(step, wd.dark_step);
+    out.flash = share(step - wd.dark_step, wd.flash_step - wd.dark_step);
+    out.glare = share(step, wd.glare_step);
+    if (out.kind == WeatherKind::Rain || out.kind == WeatherKind::Thunderstorm || out.kind == WeatherKind::Downpour)
+        out.rain = share(mem.u8(at + static_cast<uint32_t>(c.WEATHER_RAIN_SPRITES)), wd.most_drops);
+    return out;
+}
+
 /// The Pokémon the player surfs on (src/field_effect_helpers.c, "surf blob"): a sprite made from
 /// one template in the middle of its tile. UpdateBobbingEffect moves its y2 a pixel (sVelocity)
 /// whenever its count (sTimer) has none of a mask's bits, and turns round every 16 frames, so
@@ -157,7 +183,7 @@ std::optional<SurfMount> read_surf_mount(Memory& mem, const Data& d, uint32_t sb
         auto data = [&](int i) { return mem.s16(sp + static_cast<uint32_t>(d.consts.SPRITE_DATA + i * 2)); };
         SurfMount m;
         auto [x, y] = sprites.pixel(sp);
-        const int lift = mem.s16(sp + static_cast<uint32_t>(d.consts.SPRITE_POS + 6));   // y2, up negative
+        const int lift = mem.s16(sp + static_cast<uint32_t>(d.consts.SPRITE_POS + 6)); // y2, up negative
         m.x = static_cast<float>(x - 8) / 16.f;
         m.y = static_cast<float>(y - lift - 8) / 16.f;
         m.facing = player_way;
@@ -175,4 +201,4 @@ std::optional<SurfMount> read_surf_mount(Memory& mem, const Data& d, uint32_t sb
     return std::nullopt;
 }
 
-}  // namespace emerald
+} // namespace emerald
