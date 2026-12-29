@@ -353,14 +353,20 @@ and Professor Birch's lab, and a few people in Oldale:
 | `GIRL_3`, `MART_EMPLOYEE`, `MANIAC` | Oldale's girl, Mart guide and footprint man | generated |
 
 The game draws some things as objects too, because they can go. They have looks marked `still`: a model
-from `field_things.py` or `cut_tree.py` in `tools/blender/overworld/`, never turned or animated, and left out of the
-water's reflections.
+from `tools/blender/overworld/`, never animated and, unless the look says otherwise, never turned and left out of the
+water's reflections. A look that `turns` faces the way its sprite does, as a person would. Its `reflection` is `too`
+when still water mirrors it like a person, or `only` when it is seen in the water and nowhere else: the Kecleon on
+Route 120's bridge is unseen, but the game puts a second object under it for its reflection.
 
 | Sprite | What | Model |
 |---|---|---|
 | `CUTTABLE_TREE` | the small tree Cut fells | `overworld/cut_tree` |
 | `BREAKABLE_ROCK` | the rock Rock Smash breaks | `overworld/breakable_rock` |
 | `ITEM_BALL` | an item to pick up | `overworld/item_ball` |
+| `FOSSIL` | the fossil the Mirage Tower leaves behind | `overworld/fossil` |
+| `MR_BRINEYS_BOAT` | Mr. Briney's boat, also under way | `overworld/briney_boat` (turns) |
+| `KECLEON` | the Pokémon the Devon Scope shows | `overworld/kecleon` (turns, reflected) |
+| `KECLEON_BRIDGE_SHADOW` | its reflection under Route 120's bridge | `overworld/kecleon` (turns, reflection only) |
 
 A berry tree is a still thing too, but its sprite's name doesn't say what grows there. Its model comes from what the
 bridge reads (`ObjectInfo::plant`): the looks file's `plants` table has a model for each stage, with `{kind}` where
@@ -370,7 +376,7 @@ are from `tools/blender/overworld/berry_trees.py`.
 A look can name a `mount`, a model that this person always rides: the triathletes on Route 110 and
 the rival sit on the player's bike. What the player rides comes from the game.
 
-Every person in the game has a look. Other sprites (Pokémon such as the movers' Vigoroth, dolls
+Every person in the game has a look. Other sprites (other Pokémon, such as the movers' Vigoroth, dolls
 and the truck) are still capsules: purple for NPCs, orange for trainers. To give
 another sprite a look, add an entry to the table of looks above; the GLBs are binary conversions
 of the pack's glTF files, and any other model from the pack can be dropped in the same way.

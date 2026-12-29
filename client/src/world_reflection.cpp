@@ -31,7 +31,7 @@ void WorldReflection::setup(Node* parent) {
     view_->set_size(Vector2i(64, 64));
     parent->add_child(view_);
     camera_ = memnew(Camera3D);
-    camera_->set_cull_mask(People | ReflectionPass | ReflectionSun);
+    camera_->set_cull_mask(People | MirrorOnly | ReflectionPass | ReflectionSun);
     view_->add_child(camera_);
     camera_->set_current(true);
 }

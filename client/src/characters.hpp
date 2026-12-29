@@ -2,7 +2,7 @@
 // (assets/characters/looks_<game code>.json, by hand; docs/game-data.md). Keys are object
 // graphics names (bpee.json "object_gfx"), so the same look appears wherever the game uses
 // that sprite. Sprites without a look stay capsules. Things the game draws as objects (an item ball,
-// a tree to cut) have looks too: `still` ones, which don't move.
+// a tree to cut) have looks too: `still` ones, which aren't animated.
 //
 // Models are generated ones (assets/characters/generated, tools/blender/characters) or from
 // Quaternius's Ultimate Animated Character Pack (CC0). Heights are in tiles.
@@ -20,13 +20,19 @@ namespace gba3d {
 /// A model path relative to assets (bare names use quaternius_characters), material tints
 /// (generated models carry their own colours), height in tiles, and a sideways stretch for
 /// heavier builds. A `still` look is a thing: a model under assets (or one mesh of it, "file#mesh")
-/// drawn at its own size, never turned or animated. `mount` is a model under assets that this
-/// person always rides (a cyclist's bike); what the player rides comes from the game.
+/// drawn at its own size and never animated. It keeps the way it was modelled unless it `turns` to
+/// face the way its sprite does (a Pokémon, a boat), and the water mirrors it only when `reflection`
+/// says so. `mount` is a model under assets that this person always rides (a cyclist's bike); what
+/// the player rides comes from the game.
 struct CharacterLook {
+    /// What the water's reflection shows of a thing: nothing, the thing like a person's, or a thing
+    /// that is seen nowhere else (someone unseen on a bridge, given away by the water below).
+    enum class Reflection { None, Too, Only };
     std::string model;
     std::map<std::string, godot::Color> colours;
     float height = 1.5f, width = 1.f;
-    bool still = false;
+    bool still = false, turns = false;
+    Reflection reflection = Reflection::None;
     std::string mount;
     bool operator==(const CharacterLook&) const = default;
 };
