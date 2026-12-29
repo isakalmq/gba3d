@@ -186,6 +186,20 @@ TEST_SUITE("rom") {
         }
     }
 
+    TEST_CASE("objects: what stands on Routes 106, 110, 113 and 132 where people walk or the ground is plain") {
+        using Doors = std::set<Pos>;
+        // map.bin; the signs are bg_events in map.json too
+        CHECK(doors(objects_on("ROUTE106", true), "sign.wood", 0).contains(Pos{59, 13}));
+        auto ash = objects_on("ROUTE113", true);
+        CHECK(doors(ash, "sign.wood", 0).contains(Pos{58, 4}));
+        CHECK(doors(ash, "ash_heap", 0) == Doors{{71, 2}, {66, 3}, {73, 3}, {22, 5}, {29, 6}});  // 0x229
+        auto flowers = doors(objects_on("ROUTE110", true), "flowers", 0);  // 0x206
+        CHECK(flowers.contains(Pos{33, 25}));
+        CHECK(flowers.contains(Pos{34, 27}));
+        // 0x0a3 0x0a4 over 0x0ab 0x16f, its south-east corner in the shallows
+        CHECK(doors(objects_on("ROUTE132", true), "boulder", 0).contains(Pos{47, 25}));  // by its bottom row
+    }
+
     TEST_CASE("objects: Mossdeep's houses, Space Center, trees and white rock, and no crates left") {
         using Doors = std::set<Pos>;
         auto objects = objects_on("MOSSDEEP_CITY", true);

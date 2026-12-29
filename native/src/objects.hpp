@@ -113,6 +113,8 @@ struct ObjectType {
     bool hide_fragments = false;
     /// It is water people walk through (a puddle): their rings spread on it.
     bool wet = false;
+    /// A heap someone can hide in (ObjectInfo::buried): it is scattered as they jump out.
+    bool scatters = false;
     /// How far above its tiles' ground people stand on it, in tiles: halfway up a flight of
     /// stairs, whose tiles are the foot of the cliff they climb. 0 for most things.
     float stand_height = 0;

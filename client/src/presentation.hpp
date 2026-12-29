@@ -55,6 +55,9 @@ public:
         uint32_t start_frame = 0;
         int duration = 16;
         bool jump = false;
+        bool unearthed = false;                   // out of the ground they were buried in
+        bool buried = false;                      // hidden in the ground up to the top of the head
+        std::optional<uint32_t> emerged;          // the frame they began to jump out of it
 
         /// Position in tiles at frame (fractional frames allowed).
         TileVec at(double frame) const { return from.lerp(to, progress(frame)); }
@@ -64,6 +67,9 @@ public:
         /// views that want a hop. It follows the GBA's own curve (sJumpY_High: one entry per 2
         /// frames of the 32), which rises fast, hangs, and lands a little early.
         float hop(double frame) const;
+        /// How deep in the ground the object is: 1 while it is buried, 0 out of it. It comes out in the
+        /// first half of its jump in place.
+        float sunk(double frame) const;
     };
 
     /// Tracks by object slot.
@@ -73,6 +79,10 @@ public:
     /// How far open the door on tile (x, y) is at frame (fractional frames allowed), from 0
     /// (closed) to 1.
     float door_open(int x, int y, double frame) const;
+
+    /// How far the heap on tile (x, y) is scattered at frame, from 0 (whole) to 1 (gone): someone buried in
+    /// it who comes out takes it apart.
+    float scattered(int x, int y, double frame) const;
 
     /// What floats on this map and gives under people (floats.hpp). The bodies are the grid's:
     /// place them again whenever it changes.

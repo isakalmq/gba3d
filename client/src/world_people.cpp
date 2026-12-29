@@ -26,6 +26,9 @@ namespace {
 
 /// How high a ledge hop goes, in tiles.
 constexpr float HopHeight = 0.75f;
+/// How deep someone buried in a heap of ash (0.42 tiles high) stands, as a share of their height, and how
+/// far behind its crest, in tiles: only the top of the head shows over it, as in the game.
+constexpr float BuriedDepth = 0.57f, BuriedBehind = 0.25f;
 /// The player's bike (tools/blender/overworld/bike.py), ridden while the game says so.
 constexpr const char* BikeModel = "overworld/bike";
 // the bird the player flies on (tools/blender/overworld/fly_bird.py)
@@ -144,10 +147,11 @@ void WorldPeople::update_person(Person& p, const GameSession& session, const Pre
             h += std::max(0.f, 1 - away) * (SurfBack + rise);
         }
     }
-    p.root->set_position(Vector3(at.x + 0.5f, h + hop, at.y + 0.5f));
+    const float buried = t.sunk(frame), sunk = buried * BuriedDepth * (p.model ? p.look->height : 1.f);
+    p.root->set_position(Vector3(at.x + 0.5f, h + hop - sunk, at.y + 0.5f - buried * BuriedBehind));
     // Stay just above the floor (including rugs), even during a jump.
     p.shadow->set_visible(!p.thing && p.mount != FlyBirdModel && p.mount != SurfModel);
-    p.shadow->set_position(Vector3(0, 0.025f - hop, 0));
+    p.shadow->set_position(Vector3(0, 0.025f - hop + sunk, 0));
     float size = (p.mount == BikeModel ? 1.3f : 1.f) - 0.5f * hop;
     p.shadow->set_scale(Vector3(size, 1, size));
     p.label->set_visible(session.debug.npc_ids && !t.is_player);

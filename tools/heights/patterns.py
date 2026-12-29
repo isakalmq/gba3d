@@ -260,6 +260,7 @@ def coastal_rocks(maps, m, result, tops, sand_edges, ground=lambda mid: None):
     Sea formations already have their own profile and water plane.
     A lip with something on it, such as a lawn, is that ground up to its edge, and no part
     of the rock: `ground` gives a metatile's class per quarter, or None for bare rock.
+    A boulder at the water's edge isn't the coast's rock: it stands on the beach (boulder()).
     """
     tileset = tileset_of(maps, m)
     grid = result.grid
@@ -285,7 +286,31 @@ def coastal_rocks(maps, m, result, tops, sand_edges, ground=lambda mid: None):
             if n in cells and d in cells[t] and OPPOSITE[d] in cells[n]:
                 yield n
 
+    def sandy(a, b, d):
+        """Whether a water tile has a beach on the side facing the rock that looks `d` at it."""
+        mid = m.metatile(a, b)
+        return OPPOSITE[d] in sand_edges.get(tileset(mid), {}).get(mid, "")
+
+    def boulder(group):
+        """Whether a rock is four outer corners with open ground, as high as it stands, beside it, and that or
+        a beach along at least half its foot. With beach alone around it, nothing says what it stands on but
+        the water's edge, as for the rest of the coast."""
+        if len(group) != 4 or not all(corner(grid.roles[grid.at(*t)]) and len(cells[t]) == 2 for t in group):
+            return False
+
+        foot = [(t, (t[0] + dx, t[1] + dy), d) for t in group for d, (dx, dy) in SIDES.items() if d not in cells[t]]
+        level = [
+            (n, d)
+            for t, n, d in foot
+            if 0 <= n[0] < m.width and 0 <= n[1] < m.height and result.height(*n) == result.height(*t)
+        ]
+        floors = sum(not wet(*n) and not m.collision(*n) for n, _ in level)
+        beach = sum(wet(*n) and sandy(*n, d) for n, d in level)
+        return floors > 0 and 2 * (floors + beach) >= len(foot)
+
     for group in components(cells, adjacent):
+        if boulder(group):
+            continue
         levels = set()
         beaches = {}
         for t in group:
@@ -298,15 +323,14 @@ def coastal_rocks(maps, m, result, tops, sand_edges, ground=lambda mid: None):
                     continue
                 # Collision can cover the beach artwork beside a dock. Hidden
                 # water without a visible edge cannot establish a sea level.
-                mid = m.metatile(a, b)
-                sandy = OPPOSITE[d] in sand_edges.get(tileset(mid), {}).get(mid, "")
-                if m.collision(a, b) and not sandy:
+                beach = sandy(a, b, d)
+                if m.collision(a, b) and not beach:
                     continue
                 level = result.height(a, b)
                 if level > result.height(x, y):
                     continue
                 levels.add(level)
-                if sandy:
+                if beach:
                     beaches.setdefault(t, set()).add(d)
         if len(levels) == 1:
             base = levels.pop()

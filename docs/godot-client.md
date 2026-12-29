@@ -99,6 +99,9 @@ walking, 8 running, 8 to 4 on a bike), or 16/8 when it has none, and 32 for a le
 A ledge jump is the step an object takes while it reports `jumping`: it goes on to the
 landing tile, a tile past the one the game moves it to first. The jump onto the Pokémon the player surfs on,
 or off it (`mounting`), looks the same but goes one tile.
+Someone `buried` (the Ninja Boys in Route 113's ash) stands sunk behind the crest of their heap, so only the
+top of the head shows, and comes out with a jump in place (`Track::sunk`). The heap falls apart as they do and
+stays gone while they stand there `unearthed` (`Presentation::scattered`, `WorldProps::update_heaps`).
 Whether the player's step is a run comes from the snapshot's `PlayerInfo::running` (the game's
 `PLAYER_AVATAR_FLAG_DASH`), not from B being held: the game walks where running isn't
 allowed, indoors for one.
@@ -425,7 +428,7 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | Sootopolis's houses and tower houses | `overworld/sootopolis_house`, `overworld/sootopolis_tower`, each also `_shutters` and `_diamond` for those without a door |
 | Sootopolis's low walls and steps, the Cave of Origin's gate and its posts | `overworld/sootopolis_wall` (a mesh per tile of wall), `overworld/sootopolis_steps`, `overworld/sootopolis_gate`, `overworld/sootopolis_post` |
 | brown rock on beaches and in the desert | `overworld/brown_rock` |
-| sprouts, rocks and crater of Fallarbor and its routes | `overworld/sprout` (a mesh per quarter tile it grows in), `overworld/olive_stone`, `overworld/pale_stone` (broken off the pale cliffs, also on Route 115), `overworld/crater` |
+| sprouts, rocks, heaps of ash and crater of Fallarbor and its routes | `overworld/sprout` (a mesh per quarter tile it grows in), `overworld/olive_stone`, `overworld/pale_stone` (broken off the pale cliffs, also on Route 115), `overworld/ash_heap`, `overworld/crater` |
 | sign, wooden notice board | `overworld/sign`, `overworld/wood_sign`, facing south |
 | Safari Zone's entrance | `overworld/safari_entrance` |
 | puddle, bed of soft soil | `overworld/puddle`, `overworld/soil_bed`, a mesh for each of a patch's nine tiles, and for a bed's north and south rows where it lies lower in them and its corners where they fill their tiles |

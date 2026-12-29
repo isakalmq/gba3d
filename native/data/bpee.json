@@ -2801,6 +2801,10 @@
    "lansat": 139511480
   }
  },
+ "buried": {
+  "movement_type": 63,
+  "trainer_type": 3
+ },
  "charmap": {
   "00": " ",
   "01": "À",
