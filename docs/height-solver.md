@@ -357,7 +357,7 @@ writes an *outline* (`tools/heights/edges.py`): a class for each of the tile's 1
 `Heights::outline_at` finds a tile's.
 
 `edges` in `grounds_bpee.json` says which classes have outlines, and against what: the metatiles
-of `sand`, `grass.path`, `paving.brick` and Slateport's pavings can show `grass`, and the Battle
+of `sand`, `grass.path`, `paving.cobble`, `paving.brick` and Slateport's pavings can show `grass`, and the Battle
 Frontier's blue squares the pale octagons round them. Rustboro's silver paths meet
 herringbone paving in the city and grass at the south entrance. Their gold corner pixels
 count as paving through `fades`. The outer ground is found by its colour (its

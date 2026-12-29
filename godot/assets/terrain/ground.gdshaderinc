@@ -36,10 +36,11 @@ vec3 contact(vec3 p) {
 	return vec3(1.0) - texture(contact_shade, ground_uv(p)).r * vec3(0.46, 0.40, 0.30);
 }
 
-// The atlas holds grass and sand side by side, and turf in its alpha. Keep a gutter for mip filtering.
+// The atlas's upper half holds grass and sand side by side, and turf in its alpha; its lower half the
+// painted grounds. Keep a gutter for mip filtering.
 vec2 meadow_uv(vec2 point) {
 	vec2 uv = abs(fract((point + vec2(1.7, 3.2)) / 12.0) * 2.0 - 1.0);
-	return (uv * 0.94 + 0.03) * vec2(0.5, 1.0);
+	return (uv * 0.94 + 0.03) * 0.5;
 }
 
 uniform float grass_normal_strength : hint_range(0.0, 2.0, 0.05) = 0.55;
@@ -62,12 +63,27 @@ vec2 more_weights(float index) {
 	return vec2(float(pattern == 5), float(pattern == 6));
 }
 
+// A painted ground (GroundLook::Pattern from Ash on) at `point`: its light and dark around the class's
+// colour, and 1 in alpha; zero for any other pattern. Each has a cell of the atlas's lower half, four by
+// two, that repeats every four tiles (tools/ground_textures.py). `dx` and `dy` are the point's derivatives.
+vec4 painted(float index, vec2 point, vec2 dx, vec2 dy) {
+	int cell = int(index * 255.0 + 0.5) - 7;
+	if (cell < 0) return vec4(0.0);
+	const float tiles = 4.0;
+	vec2 corner = vec2(float(cell % 4), float(2 + cell / 4));
+	vec2 uv = (corner + fract(point / tiles) * 0.94 + 0.03) * 0.25;
+	float scale = 0.94 * 0.25 / tiles;
+	return vec4(textureGrad(meadow, uv, dx * scale, dy * scale).rgb - 128.0 / 255.0, 1.0);
+}
+
 // Some grounds end in a crisp, slightly ragged line with a darker rim, as in the games (sand, a
 // pale path in the grass: ground_looks.json's "edges"). ground_edges (client/src/ground_edges.hpp)
 // has the line's shape: which two classes meet at a texel, the first one's share, and which line.
 // `base` holds the ground's blend already. Where it doesn't, the terrain has coloured the spot
 // itself (a cliff, a bank), and the line would be drawn over that: leave it.
-vec3 ground_edge(vec3 base, vec3 p, inout vec4 weights, inout vec4 patterns, inout vec2 more) {
+vec3 ground_edge(vec3 base, vec3 p, inout vec4 weights, inout vec4 patterns, inout vec2 more,
+		inout vec4 paint) {
+	vec2 dx = dFdx(p.xz), dy = dFdy(p.xz);   // before any return
 	ivec2 size = textureSize(ground_edges, 0);
 	vec2 at = ground_uv(p) * vec2(size) - 0.5;
 	float aa = max(0.12 * length(fwidth(at)), 0.02);   // before any return: derivatives need every pixel
@@ -102,6 +118,7 @@ vec3 ground_edge(vec3 base, vec3 p, inout vec4 weights, inout vec4 patterns, ino
 	vec4 back = texelFetch(ground_palette, ivec2(other, 0), 0);
 	patterns = mix(mix(pattern_weights(back.a), pattern_weights(front.a), inside), patterns, own);
 	more = mix(mix(more_weights(back.a), more_weights(front.a), inside), more, own);
+	paint = mix(mix(painted(back.a, fixed_p.xz, dx, dy), painted(front.a, fixed_p.xz, dx, dy), inside), paint, own);
 	vec3 colour = front.rgb;
 	if (over != other && number < 255) {
 		// the rim, and a softer band behind it
@@ -254,7 +271,9 @@ vec3 diamond_setts(vec3 base, vec2 point, float pixel, float diamonds, inout flo
 vec3 turf(vec2 point) {
 	const vec2 size = vec2(10.0, 5.0);
 	vec2 at = point / size;
-	float blade = textureGrad(meadow, fract(at) * 0.94 + 0.03, dFdx(at) * 0.94, dFdy(at) * 0.94).a - 0.5;
+	const vec2 half_height = vec2(1.0, 0.5);
+	float blade = textureGrad(meadow, (fract(at) * 0.94 + 0.03) * half_height, dFdx(at) * 0.94 * half_height,
+			dFdy(at) * 0.94 * half_height).a - 0.5;
 	return blade * vec3(0.40, 0.17, 0.27);
 }
 
@@ -265,12 +284,14 @@ vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
 	vec4 material = texelFetch(ground_colours, cell, 0);
 	vec4 patterns = pattern_weights(material.a);
 	vec2 more = more_weights(material.a);
-	base = ground_edge(base, p, weights, patterns, more);
+	vec2 ground_point = p.xz + world_offset.xz;
+	vec4 paint = painted(material.a, ground_point, dFdx(p.xz), dFdy(p.xz));
+	base = ground_edge(base, p, weights, patterns, more, paint);
 	// Coverage belongs to this map. Keep the pattern fixed across map transitions.
 	p += world_offset;
 	float pixel = length(fwidth(p.xz));
 	if (more.x > 0.0) base = diamond_setts(base, p.xz, pixel, more.x, weights.r);
-	base += more.y * turf(p.xz);
+	base += more.y * turf(p.xz) + paint.rgb;
 	if (patterns.x > 0.0) base += vec3(patterns.x * herringbone(p.xz, pixel));
 	if (patterns.y > 0.0) base += vec3(patterns.y * cobbles(p.xz, pixel));
 	if (patterns.z > 0.0) base += vec3(patterns.z * quay(p.xz, pixel));
@@ -301,7 +322,7 @@ vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
 	// the painted sand's light and dark patches and its pebbles, without its orange
 	vec3 sand_detail = vec3(dot(sand - vec3(0.97, 0.78, 0.46), vec3(0.3, 0.5, 0.2)) * 0.30);
 	// grass has its blades, and the mottle would only blotch it
-	float even = patterns.x + 0.75 * patterns.w + more.y + 2.0 * weights.r;
+	float even = patterns.x + 0.75 * patterns.w + more.y + 0.8 * paint.a + 2.0 * weights.r;
 	float mottle = mix(ground_mottle(p), 1.0, min(even, 1.0));
 	base = base * mottle + weights.r * grass_detail + weights.g * sand_detail;
 	return fallen_leaves(small_stones(base, p.xz, weights.a), p.xz, weights.b);

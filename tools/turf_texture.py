@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Puts a texture of short grass into the alpha of the ground's atlas, godot/assets/terrain/meadow.png,
+"""Puts a texture of short grass into the alpha of the upper half of the ground's atlas, godot/assets/terrain/meadow.png,
 where the 3D view's `turf` pattern reads it (ground.gdshaderinc).
 
     python3 tools/blender/interior/texgen.py $SCRATCH/turf.png "$PROMPT" --size 768x768 --tileable
@@ -54,11 +54,11 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("texture", type=Path, help="a square picture of grass that repeats")
     args = ap.parse_args()
-    atlas = Image.open(ATLAS).convert("RGB")
+    atlas = Image.open(ATLAS).convert("RGBA")
     square = blades(args.texture)
     side = square.shape[0]
-    # two of it side by side in the atlas, which is twice as wide as high
-    width, height = atlas.size
+    # two of it side by side in the atlas's upper half, which is twice as wide as high
+    width, height = atlas.width, atlas.width // 2
     u = ((np.arange(width) + 0.5) / width - GUTTER) / (1 - 2 * GUTTER) * 2
     v = ((np.arange(height) + 0.5) / height - GUTTER) / (1 - 2 * GUTTER)
     x, y = u * side - 0.5, v * side - 0.5
@@ -69,7 +69,9 @@ def main() -> None:
         for k in (0, 1)
     ]
     alpha = rows[0] * (1 - fy) + rows[1] * fy
-    atlas.putalpha(Image.fromarray(np.round(alpha * 255).astype(np.uint8)))
+    pixels = np.array(atlas)
+    pixels[:height, :, 3] = np.round(alpha * 255).astype(np.uint8)
+    atlas = Image.fromarray(pixels)
     atlas.save(ATLAS)
     print(f"wrote {ATLAS} ({ATLAS.stat().st_size // 1024} KiB)")
 
