@@ -22,10 +22,9 @@ namespace gba3d {
 /// Render layers that say which camera draws. The reflection's camera sees only people
 /// (People, which their models are on besides layer 1) and the shadowless sun on
 /// ReflectionSun, as the GBA reflects only sprites; only the view's own camera sees the sun on
-/// ViewSun. What is on MirrorOnly is seen in the reflection alone. ReflectionPass is on no node:
-/// the people's shader reads it from CAMERA_VISIBLE_LAYERS (assets/lighting/paint.gdshaderinc).
-inline constexpr uint32_t People = 1u << 1, ReflectionPass = 1u << 19, ReflectionSun = 1u << 18, ViewSun = 1u << 17,
-                          MirrorOnly = 1u << 16;
+/// ViewSun. ReflectionPass is on no node: the people's shader reads it from
+/// CAMERA_VISIBLE_LAYERS (assets/lighting/paint.gdshaderinc).
+inline constexpr uint32_t People = 1u << 1, ReflectionPass = 1u << 19, ReflectionSun = 1u << 18, ViewSun = 1u << 17;
 
 class WorldReflection {
 public:

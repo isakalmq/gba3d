@@ -76,7 +76,7 @@ void WorldView3D::_ready() {
     sun_->set_param(Light3D::PARAM_SHADOW_FADE_START, ShadowFade);
     sun_->set_layer_mask(ViewSun);
     add_child(sun_);
-    camera_->set_cull_mask(camera_->get_cull_mask() & ~(ReflectionPass | ReflectionSun | MirrorOnly));
+    camera_->set_cull_mask(camera_->get_cull_mask() & ~(ReflectionPass | ReflectionSun));
     reflection_.setup(this);
     env_.instantiate();
     env_->set_background(Environment::BG_COLOR);

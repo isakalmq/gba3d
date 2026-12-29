@@ -56,12 +56,6 @@ std::optional<CharacterLooks> CharacterLooks::parse(const std::string& text, std
         if (auto w = l.find("width"); w != l.end() && w->is_number()) look.width = w->get<float>();
         if (auto s = l.find("still"); s != l.end() && s->is_boolean()) look.still = s->get<bool>();
         if (auto t = l.find("turns"); t != l.end() && t->is_boolean()) look.turns = t->get<bool>();
-        if (auto r = l.find("reflection"); r != l.end()) {
-            using Reflection = CharacterLook::Reflection;
-            if (*r == "too") look.reflection = Reflection::Too;
-            else if (*r == "only") look.reflection = Reflection::Only;
-            else return error = gfx + ": reflection is neither too nor only", std::nullopt;
-        }
         if (auto m = l.find("mount"); m != l.end() && m->is_string()) look.mount = m->get<std::string>();
         out.by_gfx_[gfx] = std::move(look);
     }

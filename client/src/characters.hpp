@@ -21,18 +21,13 @@ namespace gba3d {
 /// (generated models carry their own colours), height in tiles, and a sideways stretch for
 /// heavier builds. A `still` look is a thing: a model under assets (or one mesh of it, "file#mesh")
 /// drawn at its own size and never animated. It keeps the way it was modelled unless it `turns` to
-/// face the way its sprite does (a Pokémon, a boat), and the water mirrors it only when `reflection`
-/// says so. `mount` is a model under assets that this person always rides (a cyclist's bike); what
-/// the player rides comes from the game.
+/// face the way its sprite does (a boat). `mount` is a model under assets that this person always
+/// rides (a cyclist's bike); what the player rides comes from the game.
 struct CharacterLook {
-    /// What the water's reflection shows of a thing: nothing, the thing like a person's, or a thing
-    /// that is seen nowhere else (someone unseen on a bridge, given away by the water below).
-    enum class Reflection { None, Too, Only };
     std::string model;
     std::map<std::string, godot::Color> colours;
     float height = 1.5f, width = 1.f;
     bool still = false, turns = false;
-    Reflection reflection = Reflection::None;
     std::string mount;
     bool operator==(const CharacterLook&) const = default;
 };

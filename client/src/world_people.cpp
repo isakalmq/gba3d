@@ -77,7 +77,7 @@ std::optional<CharacterLook> generated(const std::string& gfx, const CharacterLo
     return look;
 }
 
-/// Lets the reflection's camera see `root` and everything under it but `except`, and returns its paints.
+/// Lets the reflection's camera see everything under `root` but `except`, and returns its paints.
 std::vector<Ref<ShaderMaterial>> reflect(Node* root, const Node* except = nullptr) {
     std::vector<Ref<ShaderMaterial>> paints;
     std::vector<Node*> todo{root};
@@ -202,14 +202,8 @@ WorldPeople::Person WorldPeople::make_person(const std::optional<CharacterLook>&
             m->set_mesh(model->mesh);
             m->set_transform(model->local);
             p.thing = m;
-            const bool mirrored = look->reflection != CharacterLook::Reflection::None;
-            lighting_.shade(p.thing, false, mirrored);
+            lighting_.shade(p.thing);
             p.root->add_child(p.thing);
-            if (mirrored) p.paints = reflect(p.thing);
-            if (look->reflection == CharacterLook::Reflection::Only) {
-                m->set_layer_mask(MirrorOnly);
-                m->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
-            }
         }
     } else if (look) {
         auto* m = memnew(CharacterModel);
@@ -234,7 +228,7 @@ WorldPeople::Person WorldPeople::make_person(const std::optional<CharacterLook>&
         p.root->add_child(nose);
     }
     float top = p.model ? look->height : 1.0f;
-    // the reflection's camera sees the person (not their shadow or label)
+    // the reflection's camera sees the person (not their shadow or label), but no things
     if (!p.thing) p.paints = reflect(p.root, p.shadow);
     p.label = memnew(Label3D);
     p.label->set_position(Vector3(0, top + 0.3f, 0));

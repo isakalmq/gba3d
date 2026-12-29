@@ -1,7 +1,7 @@
 {
  "_doc": [
   "Which 3D character stands in for which of Emerald's sprites (docs/game-data.md). Hand-written.",
-  "looks: object graphics name (bpee.json object_gfx, OBJ_EVENT_GFX_ without the prefix) -> model (a path under assets without .glb, e.g. characters/generated/twin; a bare name is a file in assets/quaternius_characters), colours by material name (Quaternius models; generated ones carry their own) (hex, or a name from palette), height in tiles (default 1.5: the player, whose sprite is two tiles tall), width (a sideways stretch for heavier builds, default 1), still (true for a thing rather than a person: a model under assets drawn as it is, never animated, without height or width), turns (true for a still thing that faces the way its sprite does: a Pokémon, a boat), reflection (what still water shows of a still thing: too, the thing like a person's, or only, a thing seen nowhere but in the water; without it, nothing), mount (a model under assets that this person always rides, such as a cyclist's bike). note is for people. Sprites without a look stay capsules.",
+  "looks: object graphics name (bpee.json object_gfx, OBJ_EVENT_GFX_ without the prefix) -> model (a path under assets without .glb, e.g. characters/generated/twin; a bare name is a file in assets/quaternius_characters), colours by material name (Quaternius models; generated ones carry their own) (hex, or a name from palette), height in tiles (default 1.5: the player, whose sprite is two tiles tall), width (a sideways stretch for heavier builds, default 1), still (true for a thing rather than a person: a model under assets drawn as it is, never animated, without height or width), turns (true for a still thing that faces the way its sprite does, such as a boat), mount (a model under assets that this person always rides, such as a cyclist's bike). note is for people. Sprites without a look stay capsules.",
   "player: the player's look by gPlayerAvatar.gender (0, 1), as a name from looks.",
   "plants: a berry tree's model by how far it has grown (bpee.json plants.stages), {kind} standing for what grows on it (plants.images); #name is one mesh of the file.",
   "The pack's own Skin material is near-black in these exports, so every look sets it."
@@ -96,13 +96,6 @@
   "BIRCHS_BAG": {"note": "the bag Birch drops on Route 101, with the first Pokémon in it", "model": "overworld/birch_bag", "still": true},
   "FOSSIL": {"note": "the fossil left where the Mirage Tower stood", "model": "overworld/fossil", "still": true},
   "MR_BRINEYS_BOAT": {"note": "Mr. Briney's boat", "model": "overworld/briney_boat", "still": true, "turns": true},
-  "KECLEON": {"note": "the Pokémon the Devon Scope shows", "model": "overworld/kecleon", "still": true, "turns": true, "reflection": "too"},
-  "PIKACHU": {"note": "at the Day Care and in houses", "model": "overworld/pikachu", "still": true, "turns": true, "reflection": "too"},
-  "AZUMARILL": {"note": "at the Day Care, in shops and houses", "model": "overworld/azumarill", "still": true, "turns": true, "reflection": "too"},
-  "ZIGZAGOON_1": {"note": "the one that chases Birch on Route 101", "model": "overworld/zigzagoon", "still": true, "turns": true, "reflection": "too"},
-  "ZIGZAGOON_2": {"note": "at the Day Care, on Route 109 and in houses, in the olive its sprite has there", "model": "overworld/zigzagoon_olive", "still": true, "turns": true, "reflection": "too"},
-  "POOCHYENA": {"note": "on Route 114, and Team Aqua's and Magma's on Mt. Chimney", "model": "overworld/poochyena", "still": true, "turns": true, "reflection": "too"},
-  "KECLEON_BRIDGE_SHADOW": {"note": "the unseen Kecleon on Route 120's bridge, given away by the water", "model": "overworld/kecleon", "still": true, "turns": true, "reflection": "only"},
   "SIDNEY": {"note": "Sidney of the Elite Four: red mohawk, dark vest over a red shirt", "model": "characters/generated/sidney", "height": 1.75},
   "PHOEBE": {"note": "Phoebe of the Elite Four: big pink flowers in her hair, blue cloth skirt", "model": "characters/generated/phoebe", "height": 1.65},
   "GLACIA": {"note": "Glacia of the Elite Four: blonde ringlets, red dress with a ruff", "model": "characters/generated/glacia", "height": 1.7},
