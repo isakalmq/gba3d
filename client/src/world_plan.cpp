@@ -661,6 +661,9 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
                         rgba[4 * i + 1] = byte(c.g);
                         rgba[4 * i + 2] = byte(c.b);
                         rgba[4 * i + 3] = static_cast<uint8_t>(look.pattern);
+                        if (look.pattern == GroundLook::Pattern::Cobbles)
+                            rgba[4 * i + 3] = static_cast<uint8_t>(
+                                FirstGroundPiece + static_cast<int>(ground_piece(cells, qw, qh, qx, qy, classes)));
                         coverage[4 * i] = byte(look.lawn);
                         coverage[4 * i + 1] = byte(look.sand);
                         coverage[4 * i + 2] = byte(look.litter);

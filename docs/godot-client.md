@@ -539,6 +539,10 @@ light. Games without a height table default to daylight outside modelled rooms.
   of the same atlas, which has room for eight. Each repeats every four tiles and keeps only its light and
   dark around the class's colour (`painted` in `ground.gdshaderinc`). `tools/ground_textures.py` puts a
   generated picture in its cell; its docstring says how to add a ground.
+- The `cobbles` pattern (Slateport's streets) lays its stones as the artwork does, with a row of upright
+  ones along the lawn and a big one in each inside corner. `ground_pieces.cpp` picks each quarter tile's
+  piece by the tiles around it, and `tools/cobble_pieces.py` draws the pieces from the game's metatiles into
+  one cell of the atlas.
 - The sun has one shadow map, fitted to the ground in view (`WorldView3D::shadow_reach`): it
   reaches a little past the top of the view and no further, since everything in its reach is drawn
   a second time for it. In a browser it is 2048 px, else 4096.

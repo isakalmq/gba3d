@@ -5,7 +5,8 @@
     python3 tools/blender/interior/texgen.py $SCRATCH/ash.png "$PROMPT" --size 768x768 --tileable
     python3 tools/ground_textures.py ash $SCRATCH/ash.png
 
-The atlas's lower half has four by two cells, each a picture that repeats every four tiles. A cell keeps
+The atlas's lower half has four by two cells, each a picture that repeats every four tiles (the last one
+holds the cobbles' pieces, tools/cobble_pieces.py). A cell keeps
 only what differs from the picture's mean, around grey: the colour is the ground class's own
 (native/data/ground_looks.json). The atlas is used rather than textures of their own, as the water's shader,
 which draws the ground too, has few texture units left in a browser.
