@@ -802,4 +802,7 @@ TEST_CASE("ground looks are read by class name") {
     CHECK(g.ground_looks[index("sand.deep")].pattern == GroundLook::Pattern::Ripples);
     CHECK(static_cast<int>(GroundLook::Pattern::Ash) == 7); // the shader's first (`painted`)
     CHECK(static_cast<int>(GroundLook::Pattern::Ripples) == 10);
+    CHECK(g.ground_looks[index("earth.dug")].pattern == GroundLook::Pattern::DugSoil);
+    CHECK(g.ground_looks[index("path.dirt")].pattern == GroundLook::Pattern::DirtPath);
+    CHECK(static_cast<int>(GroundLook::Pattern::DirtPath) == 12);
 }
