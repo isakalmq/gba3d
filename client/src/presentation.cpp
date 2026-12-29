@@ -51,6 +51,13 @@ float Presentation::door_open(int x, int y, double frame) const {
     return 0;
 }
 
+float Presentation::scattered(int x, int y, double frame) const {
+    for (const auto& [slot, t] : tracks_)
+        if (t.unearthed && t.game_tile == TileVec(static_cast<float>(x), static_cast<float>(y)))
+            return 1 - t.sunk(frame);
+    return 0;
+}
+
 std::optional<std::pair<float, float>> Presentation::footing(double frame) const {
     if (!player_) return std::nullopt;
     const TileVec at = player_->at(frame);
@@ -124,6 +131,7 @@ void Presentation::sync(const Snapshot& s, bool snap) {
         if (o.buried) t.emerged.reset();
         else if (t.buried && !snap) t.emerged = s.frame;
         t.buried = o.buried;
+        t.unearthed = o.unearthed;
         if (t.game_tile != tile) {
             float dist = std::abs(tile.x - t.game_tile.x) + std::abs(tile.y - t.game_tile.y);
             TileVec was = t.game_tile;

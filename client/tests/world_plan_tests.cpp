@@ -207,6 +207,22 @@ TEST_CASE("long grass and grass under ash have models of their own") {
     for (const auto& b : p.batches) CHECK_FALSE(b.name.starts_with("overworld/tall_grass#tuft"));
 }
 
+TEST_CASE("a heap of ash stands apart from the batches, for the view to scatter") {
+    auto g = grid_of(4, 3, bpee().data.behavior("MB_NORMAL"));
+    for (const auto& [address, name] : bpee().data.tileset_names)
+        if (name == "gTileset_General") g.primary_tileset = address;
+        else if (name == "gTileset_Fallarbor") g.secondary_tileset = address;
+    g.blocks[static_cast<size_t>(1 + g.offset) * g.width + 2 + g.offset] = 0x229 | 3 << gen3::GridElevationShift;
+    WorldPlan p = gba3d::plan_world(g, bpee(), "NO_SUCH_MAP");
+    REQUIRE(p.heaps.size() == 1);
+    CHECK(p.heaps[0].x == 2);
+    CHECK(p.heaps[0].y == 1);
+    CHECK(p.heaps[0].model == "overworld/ash_heap");
+    CHECK(p.heaps[0].xf.origin[0] == doctest::Approx(2.5f));
+    CHECK(p.heaps[0].xf.origin[2] == doctest::Approx(1.5f));
+    CHECK(count(p, "overworld/ash_heap") == 0);
+}
+
 TEST_CASE("each clump of tall flowers sways as late as the game's metatile of it") {
     auto g = grid_of(4, 4);
     for (const auto& [addr, name] : bpee().data.tileset_names) {

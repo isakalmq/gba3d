@@ -2802,7 +2802,8 @@
   }
  },
  "buried": {
-  "movement_type": 63
+  "movement_type": 63,
+  "trainer_type": 3
  },
  "charmap": {
   "00": " ",

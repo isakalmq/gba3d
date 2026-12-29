@@ -682,9 +682,10 @@ def parse_plants(root: Path, syms: dict[str, list[tuple[int, int]]]) -> dict:
 
 
 def parse_buried(root: Path) -> dict:
-    """The people buried in ash: the movement type that marks one."""
-    types = parse_defines(root / "include/constants/event_object_movement.h", "MOVEMENT_TYPE_")
-    return {"movement_type": types["MOVEMENT_TYPE_BURIED"]}
+    """The trainers buried in ash: the movement type of one still in it, and the trainer type they keep."""
+    movement = parse_defines(root / "include/constants/event_object_movement.h", "MOVEMENT_TYPE_")
+    trainer = parse_defines(root / "include/constants/trainer_types.h", "TRAINER_TYPE_")
+    return {"movement_type": movement["MOVEMENT_TYPE_BURIED"], "trainer_type": trainer["TRAINER_TYPE_BURIED"]}
 
 
 def parse_hoenn_dex(root: Path) -> list[int]:

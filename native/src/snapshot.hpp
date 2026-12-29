@@ -51,6 +51,7 @@ struct ObjectInfo {
     bool mounting = false;
     /// Hidden in the ground (a heap of ash) up to the top of the head, until they jump out of it.
     bool buried = false;
+    bool unearthed = false;   // out of the ground they were buried in
     /// How many frames the step under way takes (from its movement action: 16 walking, 8
     /// running, 4 at a Mach Bike's top speed...), or 0 when it isn't taking a step.
     int step_frames = 0;

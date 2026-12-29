@@ -1996,6 +1996,7 @@ TEST_CASE("a trainer buried in Route 113's ash is hidden until they jump out") {
     };
     CHECK(boy().gfx == "NINJA_BOY");
     CHECK(boy().buried);
+    CHECK_FALSE(boy().unearthed);
     for (const auto& o : host.s().objects) CHECK((o.buried == (o.x == 29 && o.y == 6)));
     play.face(keys::Left);
     host.step(keys::A);
@@ -2003,7 +2004,12 @@ TEST_CASE("a trainer buried in Route 113's ash is hidden until they jump out") {
     for (int i = 0; i < 120 && boy().buried; i++, out++) host.step(0);
     // once the puff of ash is at its third picture, at 6 frames each
     CHECK(out >= 12);
-    CHECK_FALSE(boy().buried);
+    // and never back into it, though the movement type changes only after the jump
+    for (int i = 0; i < 60; i++) {
+        CHECK_FALSE(boy().buried);
+        CHECK(boy().unearthed);
+        host.step(0);
+    }
 }
 
 TEST_CASE("Pacifidlog's logs are the same logs while the game sinks them under the player") {

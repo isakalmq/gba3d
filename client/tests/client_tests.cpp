@@ -106,12 +106,19 @@ TEST_SUITE("client") {
         const auto& t = pres.tracks().at(1);
         CHECK(t.sunk(0) == 1.f);
         CHECK(t.hop(0) == 0.f);
+        CHECK(pres.scattered(6, 4, 0) == 0.f);
         s.frame = 10;
         s.objects[1].buried = false;
+        s.objects[1].unearthed = true;
         pres.update(s);
         CHECK(t.sunk(10) == 1.f);
         CHECK(t.sunk(14) == doctest::Approx(0.5f));
         CHECK(t.sunk(18) == 0.f);
+        // the heap goes as they come out of it, and only theirs
+        CHECK(pres.scattered(6, 4, 10) == 0.f);
+        CHECK(pres.scattered(6, 4, 14) == doctest::Approx(0.5f));
+        CHECK(pres.scattered(6, 4, 18) == 1.f);
+        CHECK(pres.scattered(7, 4, 18) == 0.f);
         CHECK(t.hop(10) == 0.f);
         CHECK(t.hop(10 + 7) == 1.f);   // sJumpY_High, an entry a frame
         CHECK(t.hop(10 + 16) == 0.f);
@@ -120,6 +127,7 @@ TEST_SUITE("client") {
         pres.reset(s);
         CHECK(pres.tracks().at(1).sunk(10) == 0.f);
         CHECK(pres.tracks().at(1).hop(14) == 0.f);
+        CHECK(pres.scattered(6, 4, 10) == 1.f);
     }
 
     TEST_CASE("the jump onto the surfing Pokémon hops one tile, whatever sprite the player changes to") {

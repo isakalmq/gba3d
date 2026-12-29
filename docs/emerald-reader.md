@@ -97,8 +97,9 @@ test jumps onto it in Petalburg's pond, swims out and back, and jumps off.
 
 A trainer with `MOVEMENT_TYPE_BURIED` (Route 113) is `buried` while their object event's `fixedPriority` flag is
 set: the game draws them behind the ground's top layer then. They jump out when they see the player or are
-spoken to (`JumpInPlaceBuriedTrainer`), which clears the flag as the jump starts. The movement type is `buried`
-in `bpee.json`.
+spoken to (`JumpInPlaceBuriedTrainer`), which clears the flag as the jump starts, and are `unearthed` from
+then on: they keep the trainer type `TRAINER_TYPE_BURIED`. They see one tile, so they never walk away from
+their heap, and the game leaves its metatile under them. Both types are `buried` in `bpee.json`.
 
 ## Doors
 

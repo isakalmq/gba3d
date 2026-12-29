@@ -807,6 +807,10 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
         if (m.height_jitter) xf = xf.scaled(1, 1.f + (wh(hx, hy, 5) - 0.5f) * m.height_jitter, 1);
         // a mirrored object (May's house is Brendan's) is its model mirrored; Godot flips culling for that
         if (o.mirrored) xf = xf.scaled_local(-1, 1, 1);
+        if (type->scatters) {
+            plan.heaps.push_back({o.x, o.y, m.props.front(), xf});
+            continue;
+        }
         if (m.cable)
             fastened[object] = {px + (o.mirrored ? -m.cable->x : m.cable->x), fh + m.cable->up, pz + m.cable->z};
         if (!m.props.empty()) {

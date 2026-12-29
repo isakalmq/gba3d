@@ -213,7 +213,7 @@ void WorldView3D::_process(double delta) {
                   this);
     reflection_.set_clouds(session->snapshot().clouds, static_cast<float>(frame - pres.frame()));
     doors_.update(pres, frame);
-    if (plan_) props_.update_floats(*plan_, pres, frame);
+    if (plan_) props_.update_floats(*plan_, pres, frame), props_.update_heaps(*plan_, pres, frame);
 
     if (const auto* pl = pres.player()) {
         TileVec pa = pl->at(frame);

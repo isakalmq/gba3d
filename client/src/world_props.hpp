@@ -1,5 +1,5 @@
 // Everything a plan puts on the ground: the batches of props and blocks (trees, grass, ledges,
-// marker boxes), whole models with parts of their own (buildings) and what floats.
+// marker boxes), whole models with parts of their own (buildings), what floats and what is scattered.
 #pragma once
 
 #include <map>
@@ -25,9 +25,11 @@ public:
     /// The nodes of a plan under `parent`, on a terrain already built.
     void build(const WorldPlan& plan, const WorldTerrain& terrain, godot::Node3D* parent);
     /// Before a rebuild: forgets the nodes, which their parent frees.
-    void clear() { floats_.clear(); }
+    void clear() { floats_.clear(), heaps_.clear(); }
     /// Lays the logs that float as they are at `frame` (Presentation::float_pose).
     void update_floats(const WorldPlan& plan, const Presentation& presentation, double frame);
+    /// Scatters the heaps someone has jumped out of (Presentation::scattered).
+    void update_heaps(const WorldPlan& plan, const Presentation& presentation, double frame);
 
 private:
     struct Look {
@@ -42,6 +44,7 @@ private:
     godot::Ref<godot::Mesh> painted(const WorldPlan::Batch& batch, const godot::Ref<godot::Mesh>& mesh,
                                     const godot::Ref<godot::ShaderMaterial>& ground);
     void build_floats(const WorldPlan& plan, const godot::Ref<godot::ShaderMaterial>& ground, godot::Node3D* parent);
+    void build_heaps(const WorldPlan& plan, const godot::Ref<godot::ShaderMaterial>& ground, godot::Node3D* parent);
     void build_batches(const WorldPlan& plan, const WorldTerrain& terrain,
                        const godot::Ref<godot::ShaderMaterial>& ground, godot::Node3D* parent);
 
@@ -55,6 +58,11 @@ private:
         godot::Node3D *trunk = nullptr, *foam = nullptr, *deep = nullptr;
     };
     std::vector<FloatNodes> floats_;
+    struct HeapNode {
+        godot::Node3D* node = nullptr;
+        godot::Transform3D whole;   // as it stands before anyone comes out of it
+    };
+    std::vector<HeapNode> heaps_;   // one for each of WorldPlan::heaps
 };
 
 }  // namespace gba3d

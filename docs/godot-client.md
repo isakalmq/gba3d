@@ -100,7 +100,8 @@ A ledge jump is the step an object takes while it reports `jumping`: it goes on 
 landing tile, a tile past the one the game moves it to first. The jump onto the Pokémon the player surfs on,
 or off it (`mounting`), looks the same but goes one tile.
 Someone `buried` (the Ninja Boys in Route 113's ash) stands sunk behind the crest of their heap, so only the
-top of the head shows, and comes out with a jump in place (`Track::sunk`).
+top of the head shows, and comes out with a jump in place (`Track::sunk`). The heap falls apart as they do and
+stays gone while they stand there `unearthed` (`Presentation::scattered`, `WorldProps::update_heaps`).
 Whether the player's step is a run comes from the snapshot's `PlayerInfo::running` (the game's
 `PLAYER_AVATAR_FLAG_DASH`), not from B being held: the game walks where running isn't
 allowed, indoors for one.

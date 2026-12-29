@@ -55,6 +55,7 @@ public:
         uint32_t start_frame = 0;
         int duration = 16;
         bool jump = false;
+        bool unearthed = false;                   // out of the ground they were buried in
         bool buried = false;                      // hidden in the ground up to the top of the head
         std::optional<uint32_t> emerged;          // the frame they began to jump out of it
 
@@ -78,6 +79,10 @@ public:
     /// How far open the door on tile (x, y) is at frame (fractional frames allowed), from 0
     /// (closed) to 1.
     float door_open(int x, int y, double frame) const;
+
+    /// How far the heap on tile (x, y) is scattered at frame, from 0 (whole) to 1 (gone): someone buried in
+    /// it who comes out takes it apart.
+    float scattered(int x, int y, double frame) const;
 
     /// What floats on this map and gives under people (floats.hpp). The bodies are the grid's:
     /// place them again whenever it changes.

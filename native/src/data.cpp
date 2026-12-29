@@ -103,6 +103,7 @@ Data Data::parse(std::string_view text) {
         for (auto& [kind, address] : p.at("images").items()) d.plants.kinds[address.get<uint32_t>()] = kind;
     }
     d.buried_movement_type = root.at("buried").at("movement_type").get<int>();
+    d.buried_trainer_type = root.at("buried").at("trainer_type").get<int>();
     for (auto& [name, v] : root.at("symbols").items()) {
         uint32_t addr = v.at("addr").get<uint32_t>();
         if (addr >= 0x08000000 && addr < 0x0A000000) d.code_names_.try_emplace(addr, name);

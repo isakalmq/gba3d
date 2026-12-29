@@ -253,7 +253,8 @@ public:
     CloudData clouds;
     SurfMountData surf_mount;
     PlantData plants;
-    int buried_movement_type = 0;   // of the people who hide in the ground until they see the player
+    int buried_movement_type = 0,
+        buried_trainer_type = 0;   // of the people who hide in the ground until they see the player
     /// Every symbol and constant the bridge reads (EMERALD_SYMBOLS, EMERALD_CONSTANTS).
     Symbols symbols;
     /// Their sizes in bytes (0 for code), for arrays whose length the bridge works out.
