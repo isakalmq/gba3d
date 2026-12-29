@@ -535,9 +535,9 @@ light. Games without a height table default to daylight outside modelled rooms.
   around the class's colour (`turf`). They are the alpha of the meadow atlas, `meadow.png`, which
   `tools/turf_texture.py` makes from a generated picture. The water's shader draws the ground too and
   a browser may have only 16 texture units, so the blades don't get a texture of their own.
-- The *painted* patterns (`ash`, `loose_cobbles`, `trodden_grass`, `ripples`) are pictures in the lower half
-  of the same atlas, which has room for eight. Each repeats every four tiles and keeps only its light and
-  dark around the class's colour (`painted` in `ground.gdshaderinc`). `tools/ground_textures.py` puts a
+- The *painted* patterns (`ash`, `loose_cobbles`, `trodden_grass`, `ripples`, `dug_soil`, `dirt_path`) are
+  pictures in the lower half of the same atlas, which has eight cells. Each repeats every four tiles and
+  keeps only its light and dark around the class's colour (`painted` in `ground.gdshaderinc`). `tools/ground_textures.py` puts a
   generated picture in its cell; its docstring says how to add a ground.
 - The `cobbles` pattern (Slateport's streets) lays its stones as the artwork does, with a row of upright
   ones along the lawn and a big one in each inside corner. `ground_pieces.cpp` picks each quarter tile's

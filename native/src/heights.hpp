@@ -83,6 +83,8 @@ struct GroundLook {
         LooseCobbles,
         TroddenGrass,
         Ripples,
+        DugSoil,
+        DirtPath,
     };
     Pattern pattern = Pattern::Plain;
     bool stone = false;  // continuous exposed rock on the ground and its cliffs

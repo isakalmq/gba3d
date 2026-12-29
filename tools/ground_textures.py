@@ -6,9 +6,8 @@
     python3 tools/ground_textures.py ash $SCRATCH/ash.png
 
 The atlas's lower half has four by two cells, each a picture that repeats every four tiles (the last one
-holds the cobbles' pieces, tools/cobble_pieces.py). A cell keeps
-only what differs from the picture's mean, around grey: the colour is the ground class's own
-(native/data/ground_looks.json). The atlas is used rather than textures of their own, as the water's shader,
+holds the cobbles' pieces, tools/cobble_pieces.py). A cell keeps only what differs from the picture's mean,
+around grey: the colour is the ground class's own (native/data/ground_looks.json). The atlas is used rather than textures of their own, as the water's shader,
 which draws the ground too, has few texture units left in a browser.
 
 To add a ground: a name at the end of CELLS, the same in GroundLook::Pattern (native/src/heights.hpp) and
@@ -41,6 +40,14 @@ and began with "Seamless tileable game ground texture":
         soft low ridge with a pale crest. Smooth fine sand between them. Only three close colours: sand
         #decd83, pale crests #eee6a4, slightly darker troughs #d5b46a. Low in contrast. No stones, no plants,
         no footprints, no dunes.
+    dug_soil: of freshly dug garden soil, seen straight from above. A smooth dark reddish brown surface
+        #835a5a. Scattered evenly over it, small loose crumbs and clods of earth with darker hollows #6a4152
+        beside them, and a few small pale crumbs #bd8b83. Calm and low in contrast. No plants, no stones, no
+        rows or furrows, no cracks.
+    dirt_path: of a sandy dirt path with tiny pebbles, seen straight from above. Smooth warm orange-tan earth
+        #eeb47b, with chunky small flat pebbles in pale cream #ffdea4 and a few in slightly darker tan
+        #dea46a, set flush in it, spread loosely and evenly with bare earth between them. Low in contrast. No
+        plants, no big stones, no cracks, no ripples, no footprints.
 
 Needs Pillow and numpy.
 """
@@ -65,6 +72,8 @@ CELLS = {
     "loose_cobbles": (14.0, 0, 1),
     "trodden_grass": (5.0, 24, 1),
     "ripples": (4.0, 0, 1),
+    "dug_soil": (4.0, 0, 1),
+    "dirt_path": (5.0, 24, 1),
 }
 
 
