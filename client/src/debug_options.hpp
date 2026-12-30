@@ -6,6 +6,8 @@
 #include <optional>
 #include <utility>
 
+#include "data.hpp"
+
 namespace gba3d {
 
 /// What the tile layer colours each tile by (tile_facts.hpp).
@@ -31,6 +33,8 @@ struct DebugOptions {
     /// How far the 3D camera is turned from the game's view: round the player, clockwise seen
     /// from above, and tilted up (towards looking straight down) or down, in degrees.
     float camera_turn = 0, camera_tilt = 0;
+    /// The weather the 3D view shows instead of the game's, to look at it anywhere.
+    std::optional<emerald::WeatherKind> weather;
     /// The tile the inspector shows (map coordinates), once one was picked.
     std::optional<std::pair<int, int>> picked;
 };

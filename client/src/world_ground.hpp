@@ -34,6 +34,10 @@ public:
     /// Whether tile (x, y) is drawn as water: surfable, or a puddle. The game also calls soggy ground a
     /// puddle (Route 120's marsh), which is drawn as grass. True of any tile where the map's ground isn't known.
     bool wet(const emerald::MapGrid& grid, int x, int y) const;
+    /// The same, but false where the map's ground isn't known.
+    bool water(const emerald::MapGrid& grid, int x, int y) const;
+    /// Whether what stands on tile (x, y) is stood on above its ground: a deck, a floating log.
+    bool raised(int x, int y) const { return plan_ && plan_->stand_heights.contains({x, y}); }
     /// The grid of the ground below the bridges people also pass under.
     const emerald::MapGrid& below(const emerald::MapGrid& grid) const {
         return plan_ && plan_->under_decks ? *plan_->under_decks : grid;

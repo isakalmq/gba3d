@@ -200,6 +200,11 @@ std::string snapshot_json(const Snapshot& s) {
                    {"repeatY", s.clouds.repeat_y},
                    {"speed", s.clouds.speed},
                    {"opacity", s.clouds.opacity}};
+    j["weather"] = {{"kind", weather_kind_name(s.weather.kind)},
+                    {"rain", s.weather.rain},
+                    {"dark", s.weather.dark},
+                    {"flash", s.weather.flash},
+                    {"glare", s.weather.glare}};
     j["doors"] = Json::array();
     for (auto& door : s.doors)
         j["doors"].push_back({{"x", door.x}, {"y", door.y}, {"open", door.open}, {"speed", door.speed}});

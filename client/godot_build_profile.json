@@ -57,6 +57,7 @@
 		"PanelContainer",
 		"PlaneMesh",
 		"ProjectSettings",
+		"QuadMesh",
 		"RenderingServer",
 		"ResourceLoader",
 		"RichTextLabel",

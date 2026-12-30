@@ -48,6 +48,7 @@ void DebugPanel::_bind_methods() {
     ClassDB::bind_method(D_METHOD("_reset_camera"), &DebugPanel::reset_camera);
     ClassDB::bind_method(D_METHOD("_open_states"), &DebugPanel::open_states);
     ClassDB::bind_method(D_METHOD("_next_layer"), &DebugPanel::next_layer);
+    ClassDB::bind_method(D_METHOD("_next_weather"), &DebugPanel::next_weather);
 }
 
 void DebugPanel::load_options(GameSession& session) {
@@ -129,6 +130,7 @@ void DebugPanel::_ready() {
     grid_ = add_check(rows, "Tile grid on the GBA screen");
     inspector_ = add_check(rows, "Tap a tile to inspect it");
     layer_ = add_button(rows, "", "_next_layer");
+    weather_ = add_button(rows, "", "_next_weather");
     orbit_ = add_check(rows, "Drag to turn the 3D camera");
     fast_ = add_check(rows, "Fast forward (4x)");
 
@@ -172,6 +174,8 @@ void DebugPanel::sync() {
     inspector_->set_pressed_no_signal(session->debug.inspector);
     orbit_->set_pressed_no_signal(session->debug.orbit);
     layer_->set_text(String("Tile colours: ") + layer_name(session->debug.layer));
+    const auto& weather = session->debug.weather;
+    weather_->set_text(String("Weather in 3D: ") + (weather ? emerald::weather_kind_name(*weather) : "the game's"));
     reset_camera_->set_disabled(session->debug.camera_turn == 0 && session->debug.camera_tilt == 0);
     fast_->set_pressed_no_signal(session->speed > 1);
     load_->set_disabled(!session->has_quick_state());
@@ -198,6 +202,14 @@ void DebugPanel::next_layer() {
     auto& layer = session->debug.layer;
     layer = static_cast<TileLayer>((static_cast<int>(layer) + 1) % TileLayerCount);
     save_options();
+}
+
+void DebugPanel::next_weather() {
+    // not kept for the next start: it would pass for the game's
+    auto& weather = session->debug.weather;
+    const auto* at = weather ? std::find(std::begin(DebugWeathers), std::end(DebugWeathers), *weather) + 1
+                             : std::begin(DebugWeathers);
+    weather = at < std::end(DebugWeathers) ? std::optional(*at) : std::nullopt;
 }
 
 void DebugPanel::reset_camera() { session->debug.camera_turn = session->debug.camera_tilt = 0; }
