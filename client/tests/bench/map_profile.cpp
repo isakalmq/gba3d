@@ -84,6 +84,7 @@ int main(int argc, char** argv) {
         std::printf("%s %dx%d %llx\n", name.c_str(), map->width, map->height, static_cast<unsigned long long>(hash));
         measure("fresh", 1, fresh);
         measure("repeat", 2, repeat);
+        if (plan.terrain_mesh) measure("mesh only", 1, [&] { return build_terrain(plan.terrain_input); });
         ++maps;
     }
     return maps == 3 ? 0 : fail("Missing benchmark map");

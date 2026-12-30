@@ -115,23 +115,23 @@ private:
     // Squared Euclidean distance, in samples, from each sample to the nearest one
     // that is set: down each column by scanning it, then along each row (Felzenszwalb
     // and Huttenlocher's transform).
-    std::vector<float> distance_to(const std::vector<uint8_t>& set) const {
+    void distance_to(const std::vector<uint8_t>& set, std::vector<float>& result) const {
         constexpr double Far = 1e10, Infinity = std::numeric_limits<double>::infinity();
         // The columns side by side, row by row: how far up, then down, the nearest set sample is.
-        constexpr int None = 1 << 20;   // in a column without one; far more than any map's height
-        std::vector<int> away(set.size());
+        constexpr float None = 1 << 20;   // in a column without one; far more than any map's height
+        // Whole column distances fit exactly in a float. After copying a row to f,
+        // overwrite that row with its squared distances.
+        result.resize(set.size());
         const size_t w = size_t(width);
-        for (size_t i = 0; i < w; ++i) away[i] = set[i] ? 0 : None;
-        for (size_t i = w; i < set.size(); ++i) away[i] = set[i] ? 0 : std::min(away[i - w] + 1, None);
-        for (size_t i = set.size() - w; i-- > 0;) away[i] = std::min(away[i], away[i + w] + 1);
+        for (size_t i = 0; i < w; ++i) result[i] = set[i] ? 0 : None;
+        for (size_t i = w; i < set.size(); ++i) result[i] = set[i] ? 0 : std::min(result[i - w] + 1, None);
+        for (size_t i = set.size() - w; i-- > 0;) result[i] = std::min(result[i], result[i + w] + 1);
 
         std::vector<double> f(w), z(w + 1);
         std::vector<int> v(w);
-        std::vector<float> result(set.size());
         for (int y = 0; y < height; ++y) {
-            const int* row = away.data() + size_t(y) * w;
             float* out = result.data() + size_t(y) * w;
-            for (int x = 0; x < width; ++x) f[x] = row[x] >= None ? Far : double(row[x]) * row[x];
+            for (int x = 0; x < width; ++x) f[x] = out[x] >= None ? Far : double(out[x]) * out[x];
             int k = 0;
             v[0] = 0, z[0] = -Infinity, z[1] = Infinity;
             for (int q = 1; q < width; ++q) {
@@ -148,7 +148,6 @@ private:
                 out[q] = float(dq * dq + f[v[k]]);
             }
         }
-        return result;
     }
 
     // The gentle coast: the land tiles opened (outer corners rounded) and spread into
@@ -185,10 +184,11 @@ private:
             return d2[k] <= tiles * tiles * s * s + 1e-3f;
         };
         // Outer corners: erode the land away from the sea, then grow it back past the tile edge.
-        auto from_sea = distance_to(sea);
-        for (size_t k = 0; k < count; ++k) mask[k] = land[k] && !within(from_sea, k, Convex);
-        auto from_core = distance_to(mask);
-        for (size_t k = 0; k < count; ++k) mask[k] = land[k] || (sea[k] == 1 && within(from_core, k, Convex + Spread));
+        std::vector<float> field;
+        distance_to(sea, field);
+        for (size_t k = 0; k < count; ++k) mask[k] = land[k] && !within(field, k, Convex);
+        distance_to(mask, field);
+        for (size_t k = 0; k < count; ++k) mask[k] = land[k] || (sea[k] == 1 && within(field, k, Convex + Spread));
         // Inner corners: where a water tile has land on two neighbouring sides, a
         // fillet tangent to both spread edges. Only there, so a channel stays open.
         auto is = [&](const std::vector<uint8_t>& tiles, int tx, int ty) {
@@ -240,27 +240,8 @@ private:
                 if (banked(tx, ty, 1, 0))
                     keep(ci, is(wet, tx, ty - 1) ? cj - h : cj, ci, is(wet, tx, ty + 1) ? cj + h : cj);
             }
-        // Signed distance, from the sample to the edge between land and water samples.
-        auto outside = distance_to(mask);
-        for (auto& m : mask) m = !m;
-        auto inside = distance_to(mask);
-        std::vector<float> field(count);
-        for (size_t k = 0; k < count; ++k)   // half a sample either way puts the edge between two samples
-            field[k] = outside[k] > 0 ? (std::sqrt(outside[k]) - 0.5f) / s : -(std::sqrt(inside[k]) - 0.5f) / s;
-        // Smooth away the samples' stair steps; a straight edge stays where it is.
-        for (int round = 0; round < 2; ++round) {
-            std::vector<float> line(count);
-            for (int j = 0; j < height; ++j)
-                for (int i = 0; i < width; ++i) {
-                    auto at = [&](int ii) { return field[size_t(j) * width + std::clamp(ii, 0, width - 1)]; };
-                    line[size_t(j) * width + i] = 0.25f * at(i - 1) + 0.5f * at(i) + 0.25f * at(i + 1);
-                }
-            for (int j = 0; j < height; ++j)
-                for (int i = 0; i < width; ++i) {
-                    auto at = [&](int jj) { return line[size_t(std::clamp(jj, 0, height - 1)) * width + i]; };
-                    field[size_t(j) * width + i] = 0.25f * at(j - 1) + 0.5f * at(j) + 0.25f * at(j + 1);
-                }
-        }
+        // Half a sample either way puts the edge between two samples.
+        smooth_distance(mask, field, 0.5f, 2);
         for (size_t k = 0; k < count; ++k) {
             pixels[2 * k] = std::min(pixels[2 * k], encode(field[k]));
             pixels[2 * k + 1] = std::min(pixels[2 * k + 1], encode_depth(field[k]));
@@ -282,23 +263,24 @@ private:
         if (!any) return;
         // Signed distance to the shallows' edge, softened so that their tile corners
         // don't show as steps in the colour.
-        auto outside = distance_to(set);
-        for (auto& v : set) v = !v;
-        auto inside = distance_to(set);
-        std::vector<float> field(outside.size());
-        for (size_t k = 0; k < field.size(); ++k)
-            field[k] = (outside[k] > 0 ? std::sqrt(outside[k]) : -std::sqrt(inside[k])) / Samples;
-        smooth(field, ShallowSoften);
+        std::vector<float> field;
+        const int rounds = std::max(1, int(std::lround(2 * ShallowSoften * ShallowSoften * Samples * Samples)));
+        smooth_distance(set, field, 0.f, rounds);
         for (size_t k = 0; k < field.size(); ++k) {
             float depth = ShallowDepth + ShallowSlope * std::max(field[k], 0.f);
             pixels[2 * k + 1] = std::min(pixels[2 * k + 1], encode_depth(depth));
         }
     }
 
-    // A few rounds of a [1 2 1] blur each way: about Gaussian, `tiles` wide (one sigma).
-    void smooth(std::vector<float>& field, float tiles) const {
-        const int rounds = std::max(1, int(std::lround(2 * tiles * tiles * Samples * Samples)));
-        std::vector<float> line(field.size());
+    // Turn the mask into a signed distance field. The inverted mask is consumed,
+    // and its distance buffer becomes scratch for the separable [1 2 1] blur.
+    void smooth_distance(std::vector<uint8_t>& mask, std::vector<float>& field, float inset, int rounds) const {
+        distance_to(mask, field);
+        for (auto& m : mask) m = !m;
+        std::vector<float> line;
+        distance_to(mask, line);
+        for (size_t k = 0; k < field.size(); ++k)
+            field[k] = field[k] > 0 ? (std::sqrt(field[k]) - inset) / Samples : -(std::sqrt(line[k]) - inset) / Samples;
         for (int round = 0; round < rounds; ++round) {
             for (int j = 0; j < height; ++j)
                 for (int i = 0; i < width; ++i) {

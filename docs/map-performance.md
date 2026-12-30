@@ -21,6 +21,7 @@ The counter is linked only into this single-threaded executable.
 - **Forced refresh** invalidates the last sample and decodes the grid 500 times per batch.
 - **Fresh** builds and destroys one world plan per batch from an already loaded ROM map.
 - **Repeat** builds and destroys two plans per batch, each given the original plan for reuse.
+- **Mesh only** builds and destroys one terrain mesh per batch from the original terrain input.
 
 The checksum covers the ground and shore colours, coverage, palette, edge maps
 and shoreline bytes. The profiler checks fresh and repeated output against each
@@ -49,3 +50,33 @@ Timing varies on the shared machine. Fresh Route 119 plans took 378–527 ms
 before and 398–468 ms after, so the small median difference is inconclusive.
 A useful next measurement is the split between terrain mesh generation and
 shoreline construction on that map. The allocation counts were stable.
+
+## Terrain follow-up against 47eaf26
+
+A separate run compared the first PR revision with the terrain changes. Temporary
+timers surrounded mesh construction and the shoreline constructor in fresh plans.
+As above, the two releases alternated three times on one core with 11 samples per
+run. Compare within this table because the host speed varies between sessions.
+The permanent **Mesh only** row also includes mesh destruction.
+
+| Route 119 | Before | After |
+| --- | ---: | ---: |
+| Mesh construction | 361.49 ms | 233.92 ms |
+| Shoreline construction | 46.36 ms | 48.19 ms |
+| Fresh plan | 456.76 ms | 349.25 ms |
+| Fresh plan allocations | 242,691 | 111,340 |
+| Fresh plan requested bytes | 109,970,536 | 91,036,052 |
+
+The mesh builder groups normals by quantized position in contiguous storage.
+Shared vertices now look up their sum by index during shading. Mesh construction
+alone requested about 0.64 MB more storage on Route 119 while eliminating
+131,342 allocations. Reusing the shoreline distance and blur buffers saved
+about 19.58 MB of allocation requests, with a small increase in shoreline time.
+These byte totals measure cumulative requests, not peak memory.
+
+The previous normal lookup treated a spatial hash as a unique position. In
+Route 119 the points (-5, 9, -13) and (5, 9, 13) shared a normal despite lying
+on separate surfaces. Comparing all three quantized coordinates corrected 66
+vertex normals on Route 119 and five in Slateport. All three maps matched a
+separate reference using an ordered map keyed by coordinate triples. Ground
+and shoreline checksums stayed the same.
