@@ -295,23 +295,21 @@ TEST_SUITE("rom") {
     TEST_CASE("the grid reader sees when the map buffer changes, and only then") {
         auto hp = open(State::RunningShoes);
         GridReader reader(hp->data());
-        auto first = reader.read(hp->core());
+        auto first = reader.read_if_changed(hp->core());
         REQUIRE(first);
-        CHECK_FALSE(reader.changed(hp->core()));
+        CHECK_FALSE(reader.read_if_changed(hp->core()));
         for (int i = 0; i < 30; i++) hp->host().step();   // standing still: the same buffer
-        CHECK_FALSE(reader.changed(hp->core()));
+        CHECK_FALSE(reader.read_if_changed(hp->core()));
         reader.forget();
-        CHECK(reader.changed(hp->core()));
-        reader.read(hp->core());
+        REQUIRE(reader.read_if_changed(hp->core()));
         // across the connection into Route 101 the buffer holds another map
         RomPlay(*hp).walk_to(10, 0);
         std::vector<FrameResult> seen;
         until(*hp, keys::Up, [](auto& s) { return s.map_name == "ROUTE101"; }, seen);
-        CHECK(reader.changed(hp->core()));
-        auto route = reader.read(hp->core());
+        auto route = reader.read_if_changed(hp->core());
         REQUIRE(route);
         CHECK(route->blocks != first->blocks);
-        CHECK_FALSE(reader.changed(hp->core()));
+        CHECK_FALSE(reader.read_if_changed(hp->core()));
     }
 
     TEST_CASE("the host widens the grid it reads by the margin a view asks for") {

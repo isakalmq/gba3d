@@ -168,8 +168,9 @@ Other reasons: `script`, `screen:BattleMainCB2`, `transition` (the game took con
 ## Map grid
 
 `native/src/map_grid.cpp` reads `gBackupMapLayout`, the current map plus a 7-tile margin that
-holds the connected maps. The host compares the buffer's raw bytes every frame the map is
-loaded (`GridReader::changed`) and decodes it only when they changed. For each tile it gives the collision bits,
+holds the connected maps. On each loaded frame, `GridReader::read_if_changed` samples the
+buffer once into reusable storage. It compares the bytes and layout with the last successful
+decode and decodes that sample only on a change. For each tile it gives the collision bits,
 elevation and metatile behavior (grass, water, ledge, door…), which the views use to
 build their world. Runtime changes (opened doors, cut trees, `setmetatile`) are always
 current, and `Host::grid_version()` changes whenever the grid does. It also carries

@@ -115,9 +115,12 @@ with its transform (`Xform`, as Godot's `Transform3D`), the contact shade and wh
 stand higher. What each tile's surface is (level floor, slope, bank, rock in the sea, water)
 is the bridge's to decide: `plan_world` collects what the grid, the objects and the heights
 say of every tile (`TerrainFacts`) and `emerald::classify_terrain` answers once for all that
-follows ([height-solver.md](height-solver.md)). `WorldTerrain::build` and `WorldProps::build` then
-only turns the plan into MultiMeshes, materials and textures. `make client-test` checks plans
-on hand-made grids.
+follows ([height-solver.md](height-solver.md)). `ground_materials.cpp` encodes the quarter tiles
+for the terrain mesh and shaders. Once the mesh is chosen, it prepares the edge textures,
+reusing them when both the mesh and the corresponding class grid match.
+`WorldTerrain::build` and `WorldProps::build` turn the plan into MultiMeshes, materials and
+textures. `make client-test` checks plans on hand-made grids. The
+[map profiler](map-performance.md) measures planning on maps loaded from the ROM.
 
 The game changes metatiles while a map is loaded (ash on Route 113, Pacifidlog's bridges,
 `setmetatile` in scripts), and each change bumps the grid's version, so the view rebuilds.

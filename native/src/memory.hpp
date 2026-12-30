@@ -26,6 +26,9 @@ public:
     const std::string& error() const { return error_; }
     void clear_error() { error_.clear(); }
 
+    /// read(), or zeros and a noted error.
+    void read_checked(uint32_t address, void* dst, size_t n);
+
     std::vector<uint8_t> bytes(uint32_t address, size_t n);
     uint8_t u8(uint32_t address);
     uint16_t u16(uint32_t address);
@@ -39,9 +42,6 @@ protected:
     }
 
 private:
-    /// read(), or zeros and a noted error.
-    void read_checked(uint32_t address, void* dst, size_t n);
-
     std::string error_;
 };
 

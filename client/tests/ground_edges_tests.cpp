@@ -66,6 +66,23 @@ TEST_CASE("a tile's outline moves the line to where the artwork has it") {
     CHECK(at(e, 9, 4).share + at(e, 10, 4).share == doctest::Approx(255).epsilon(0.01));
 }
 
+TEST_CASE("a three-way outline breaks equal shares by class and clears them for the next filter") {
+    GroundOutline o;
+    o.classes.fill(Stone);
+    // The filter centred at (7, 7) sees sand first, then grass at the same distance.
+    o.classes[6 * 16 + 6] = Sand;
+    o.classes[6 * 16 + 7] = Grass;
+    auto e = gba3d::ground_edges(1, 1, {Stone, Stone, Stone, Stone}, {0}, [&](int, int) { return &o; }, looks());
+    const auto middle = at(e, 3, 3);
+    CHECK(middle.line == GroundEdges::Plain);
+    CHECK(middle.over == Grass);
+    CHECK(middle.other == Stone);
+    const auto corner = at(e, 7, 7);
+    CHECK(corner.over == Stone);
+    CHECK(corner.other == Stone);
+    CHECK(corner.share == 255);
+}
+
 TEST_CASE("grounds without a line between them, or on other levels, keep the blend") {
     auto stone = gba3d::ground_edges(2, 1, two_tiles(Stone, Sand), {0, 0}, no_outline, looks());
     for (int x = 0; x < stone.width; x++) CHECK(at(stone, x, 4).line == GroundEdges::Blended);
