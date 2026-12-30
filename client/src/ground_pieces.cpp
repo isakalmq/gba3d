@@ -14,6 +14,7 @@ GroundPiece ground_piece(const std::vector<int>& cells, int w, int h, int qx, in
         return name.substr(0, name.find('.'));
     };
     const int own = cell(qx, qy);
+    if (own < 0) return GroundPiece::Middle;
     auto ends = [&](int x, int y) {
         const int other = cell(x, y);
         return other >= 0 && other != own && family(other) != family(own);

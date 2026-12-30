@@ -1110,3 +1110,20 @@ TEST_CASE("a bridge's planks turn to lie across a bridge running north to south"
     CHECK(count(p, "overworld/bridge#planks_n") == 0);
     CHECK(count(p, "overworld/bridge#ripples_n") == 0);
 }
+
+TEST_CASE("Slateport encodes the paving atlas index in each quarter's alpha") {
+    auto grid = grid_of(40, 60);
+    auto plan = gba3d::plan_world(grid, bpee(), "SLATEPORT_CITY");
+    REQUIRE(plan.ground_textures);
+    const int margin = grid.offset + gba3d::BorderMargin;
+    auto alpha = [&](int x, int y, int quarter) {
+        const int row = 2 * (y + margin) + quarter / 2;
+        const int col = 2 * (x + margin) + quarter % 2;
+        return plan.ground_rgba.at(4 * (row * 2 * plan.terrain_input.width + col) + 3);
+    };
+    // Shader PIECES starts at 32. Atlas order is tools/cobble_pieces.py's PIECES.
+    CHECK(alpha(17, 10, 0) == 37); // metatile 0x208, northwest
+    CHECK(alpha(18, 10, 0) == 33); // 0x209, north
+    CHECK(alpha(18, 10, 2) == 32); // middle
+    CHECK(alpha(19, 39, 1) == 45); // 0x277, seam against the quay
+}

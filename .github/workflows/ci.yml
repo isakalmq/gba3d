@@ -237,6 +237,8 @@ jobs:
         run: make desktop GODOT=godot
       - name: Test launcher imports and recovery
         run: bash tools/test_launcher.sh
+      - name: Test render output and failure reporting
+        run: xvfb-run -a bash tools/test_render_output.sh
 
       # The smoke run starts from the RunningShoes savestate. While the test job is still making
       # the savestates (their routes just changed), a test that opens it makes it here too.
@@ -550,10 +552,11 @@ jobs:
   # Main when its files didn't pass on a PR: once every check has passed here.
   pages-checked:
     name: Deploy to GitHub Pages after the checks
-    needs: [already, test, data, sanitize, desktop, web]
+    needs: [already, lint, models, test, data, sanitize, desktop, web]
     if: >-
       !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
       needs.already.outputs.passed != 'true' &&
+      needs.lint.result == 'success' && needs.models.result == 'success' &&
       needs.test.result == 'success' && needs.data.result == 'success' &&
       needs.sanitize.result == 'success' && needs.desktop.result == 'success' &&
       needs.web.result == 'success'
@@ -586,9 +589,10 @@ jobs:
     # spelled out: `already` is skipped for a tag, which would skip this too
     if: >-
       !cancelled() && startsWith(github.ref, 'refs/tags/v') &&
+      needs.lint.result == 'success' && needs.models.result == 'success' &&
       needs.test.result == 'success' && needs.data.result == 'success' &&
       needs.sanitize.result == 'success' && needs.desktop.result == 'success' && needs.web.result == 'success'
-    needs: [test, data, sanitize, desktop, web]
+    needs: [lint, models, test, data, sanitize, desktop, web]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

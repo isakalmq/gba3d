@@ -34,6 +34,13 @@ deploy run. When the push changed C or C++, the other jobs run too, without hold
 deploy, because they fill the compiler caches new PRs start from. A PR merged after main moved
 is tested on main as before.
 
+The PR pass record, a fresh main deployment and a tagged release all require lint, model checks,
+bridge and client tests, data checks, sanitizers and both builds to succeed. The desktop job
+also runs `xvfb-run -a bash tools/test_render_output.sh` after import. It checks a successful
+map render and deliberately blocks a PNG, a JSON sidecar and a screenshot to verify each
+write failure reaches the calling process. The comparison job checks every requested map
+and view, including output from an older base renderer.
+
 To release, tag main and push the tag: `git tag v0.1.0 && git push origin v0.1.0`.
 
 ## The site and PR previews
