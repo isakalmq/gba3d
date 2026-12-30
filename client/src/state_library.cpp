@@ -65,14 +65,17 @@ bool StateLibrary::remove(const SavedState& state) const {
     if (state.checkpoint) return false;
     std::error_code ec;
     bool removed = fs::remove(state.path, ec) && !ec;
-    if (!state.picture.empty()) fs::remove(state.picture, ec);
+    if (removed && !state.picture.empty()) fs::remove(state.picture, ec);
     return removed;
 }
 
 std::string StateLibrary::unused_name(const std::string& base) const {
     std::string name = clean(base);
     std::error_code ec;
-    for (int n = 2; fs::exists(path_of(name), ec); ++n) name = clean(base) + " " + std::to_string(n);
+    for (int n = 2; fs::exists(path_of(name), ec); ++n) {
+        auto suffix = " " + std::to_string(n);
+        name = clean(clean(base).substr(0, MaxName - suffix.size())) + suffix;
+    }
     return name;
 }
 

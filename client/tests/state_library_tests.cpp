@@ -5,37 +5,18 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
-#include <random>
 #include <string>
 #include <vector>
 
 #include "doctest/doctest.h"
 #include "state_library.hpp"
+#include "temp_dir.hpp"
 
 using gba3d::SavedState;
 using gba3d::StateLibrary;
 namespace fs = std::filesystem;
 
 namespace {
-
-/// A new empty folder, removed when the test ends (the tests run in parallel processes).
-struct TempDir {
-    fs::path path;
-    TempDir() {
-        std::random_device seed;
-        path = fs::temp_directory_path() / ("gba3d-states-" + std::to_string(seed()) + std::to_string(seed()));
-        fs::create_directories(path);
-    }
-    ~TempDir() {
-        std::error_code ec;
-        fs::remove_all(path, ec);
-    }
-};
-
-void write(const fs::path& p, const std::string& bytes) {
-    fs::create_directories(p.parent_path());
-    std::ofstream(p, std::ios::binary) << bytes;
-}
 
 std::vector<std::string> names(const std::vector<SavedState>& states) {
     std::vector<std::string> out;
@@ -107,4 +88,16 @@ TEST_CASE("a new state gets a name no state has yet") {
     CHECK(library.unused_name("Littleroot Town") == "Littleroot Town 2");
     write(library.path_of("Littleroot Town 2"), "1");
     CHECK(library.unused_name("Littleroot Town") == "Littleroot Town 3");
+}
+
+TEST_CASE("automatic names keep the suffix even at the length limit") {
+    TempDir dir;
+    StateLibrary lib((dir.path / "quick.ss1").string(), "");
+    std::string base(40, 'a');
+    write(lib.path_of(base), "first");
+    auto next = lib.unused_name(base);
+    CHECK(StateLibrary::clean(next) == next);
+    CHECK(next != base);
+    write(lib.path_of(next), "second");
+    CHECK(lib.unused_name(base) != next);
 }
