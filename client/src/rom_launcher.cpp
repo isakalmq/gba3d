@@ -82,6 +82,8 @@ void RomLauncher::sync_storage() {
 }
 
 void RomLauncher::_bind_methods() {
+    ClassDB::bind_method(D_METHOD("_recover", "imported"), &RomLauncher::recover);
+    ClassDB::bind_method(D_METHOD("_cancel_import"), &RomLauncher::cancel_import);
     ClassDB::bind_method(D_METHOD("_open_dialog"), &RomLauncher::open_dialog);
     ClassDB::bind_method(D_METHOD("_open_save_dialog"), &RomLauncher::open_save_dialog);
     ClassDB::bind_method(D_METHOD("_download_save"), &RomLauncher::download_save);
@@ -139,7 +141,22 @@ void RomLauncher::_ready() {
     status_->set_horizontal_alignment(HORIZONTAL_ALIGNMENT_CENTER);
     status_->set_autowrap_mode(TextServer::AUTOWRAP_WORD_SMART);
     add_child(status_);
-    if (!loaded) status_->set_text("Could not read the stored ROM selection.");
+    cancel_ = memnew(Button);
+    cancel_->set_text("Cancel save import");
+    cancel_->connect("pressed", Callable(this, "_cancel_import"));
+    cancel_->hide();
+    add_child(cancel_);
+    for (int i = 0; i < 2; ++i) {
+        auto* button = memnew(Button);
+        button->set_text(i ? "Recover import.sav" : "Recover rom.sav");
+        button->connect("pressed", Callable(this, "_recover").bind(i != 0));
+        button->hide();
+        add_child(button);
+        recover_buttons_[i] = button;
+    }
+    if (slots_.needs_recovery()) show_recovery(slots_);
+    else if (!loaded)
+        status_->set_text("Could not read the last ROM selection. Open your ROM again to find its saves.");
 
     get_window()->connect("files_dropped", Callable(this, "_on_files_dropped"));
     if (web_) {
@@ -227,8 +244,8 @@ void RomLauncher::on_files_dropped(const PackedStringArray& files) {
     for (const String& file : files) {
         auto& selected = is_save_name(file) ? save : rom;
         if (!selected.is_empty()) {
-            pending_save_.clear();
-            status_->set_text("Drop at most one ROM and one save file.");
+            if (is_save_name(file)) cancel_import();
+            show_error("Drop at most one ROM and one save file.");
             return;
         }
         selected = file;
@@ -239,7 +256,7 @@ void RomLauncher::on_files_dropped(const PackedStringArray& files) {
 
 bool RomLauncher::use_save(const PackedByteArray& bytes, const String& name) {
     if (started_) return false;
-    pending_save_.clear();
+    cancel_import();
     std::string file = name.utf8().get_data();
     if (!plausible_save_size(bytes.size())) {
         status_->set_text(String::utf8(
@@ -247,10 +264,13 @@ bool RomLauncher::use_save(const PackedByteArray& bytes, const String& name) {
         return false;
     }
     pending_save_ = bytes;
+    cancel_->show();
+    for (auto* button : recover_buttons_) button->hide();
     std::string text = "The save \"" + file + "\" will replace any save for the ROM you open.";
-    text += FileAccess::file_exists(local_path(slots_.rom_path()))
-                ? " Now open the ROM, or continue with the one from last time."
-                : " Now open the ROM.";
+    text +=
+        web_ ? " Download your current save first to keep a copy." : " Export your current save first to keep a copy.";
+    text +=
+        continue_->is_visible() ? " Now open the ROM, or continue with the one from last time." : " Now open the ROM.";
     status_->set_text(String::utf8(text.c_str()));
     return true;
 }
@@ -295,11 +315,15 @@ void RomLauncher::use_rom(const PackedByteArray& bytes, const String& name) {
     // The cartridge header's game code (0xAC, 4 bytes) is the same place on every GBA ROM.
     // Checked here so the player hears before the game starts (the host would refuse it too).
     std::string code = bytes.size() >= 0xB0 ? std::string(reinterpret_cast<const char*>(bytes.ptr()) + 0xAC, 4) : "";
+    // A wrong file can put arbitrary binary data where a ROM has its printable game code.
+    if (code.empty() || !std::all_of(code.begin(), code.end(), [](unsigned char c) { return c >= 32 && c <= 126; })) {
+        show_error("That file has no readable GBA game code. Choose a supported ROM.");
+        return;
+    }
     if (!emerald::Game::find(code)) {
-        pending_save_.clear();
-        status_->set_text(String::utf8(("\"" + std::string(name.utf8().get_data()) +
-                                        "\" is not a ROM gba3d can play: " + GameSession::unsupported_game(code) + ".")
-                                           .c_str()));
+        show_error(String::utf8(("\"" + std::string(name.utf8().get_data()) +
+                                 "\" is not a ROM gba3d can play: " + GameSession::unsupported_game(code) + ".")
+                                    .c_str()));
         return;
     }
     start(bytes, name);
@@ -307,20 +331,60 @@ void RomLauncher::use_rom(const PackedByteArray& bytes, const String& name) {
 
 void RomLauncher::start(const PackedByteArray& rom, const String& name) {
     if (started_) return;
+    for (auto* button : recover_buttons_) button->hide();
     RomSlots candidate;
-    if (!candidate.load(global("user://"))) {
-        pending_save_.clear();
-        status_->set_text("Could not read the stored ROM selection.");
+    if (!candidate.load(global("user://")) && rom.is_empty()) {
+        if (candidate.needs_recovery()) show_recovery(candidate);
+        else show_error("Open the ROM again to find its saves.");
         return;
     }
     auto error = candidate.prepare({rom.ptr(), static_cast<size_t>(rom.size())}, name.utf8().get_data(),
                                    {pending_save_.ptr(), static_cast<size_t>(pending_save_.size())});
-    if (error.empty()) error = on_ready(candidate);
+    if (candidate.needs_recovery()) show_recovery(candidate);
+    else if (!error.empty()) show_error(String::utf8(error.c_str()));
+    else launch(candidate);
+}
+
+void RomLauncher::cancel_import() {
     pending_save_.clear();
-    if (!error.empty()) {
-        status_->set_text(String::utf8(error.c_str()));
+    cancel_->hide();
+    status_->set_text("Save import cancelled.");
+}
+
+void RomLauncher::show_error(const String& message) {
+    status_->set_text(pending_save_.is_empty() ? message
+                                               : message + String(" Your selected save is still ready to import."));
+}
+
+void RomLauncher::show_recovery(const RomSlots& candidate) {
+    recovery_ = candidate;
+    if (!pending_save_.is_empty()) {
+        show_error("The active save is unknown. Cancel the import and reopen this ROM to recover a save first.");
         return;
     }
+    bool found = false;
+    for (int i = 0; i < 2; ++i) {
+        bool available = FileAccess::file_exists(local_path(candidate.battery(i != 0)));
+        recover_buttons_[i]->set_visible(available);
+        found |= available;
+    }
+    status_->set_text(found ? "The active save is unknown. Choose a file to open. Existing files will be kept."
+                            : "The active save is missing. Open another ROM or restore your save files.");
+}
+
+void RomLauncher::recover(bool imported) {
+    if (started_ || !pending_save_.is_empty()) return;
+    auto candidate = recovery_;
+    if (candidate.recover(imported)) launch(candidate);
+    else show_error("Could not open that save.");
+}
+
+void RomLauncher::launch(const RomSlots& candidate) {
+    if (auto error = on_ready(candidate); !error.empty()) {
+        show_error(String::utf8(error.c_str()));
+        return;
+    }
+    pending_save_.clear();
     slots_ = candidate;
     sync_storage();
     started_ = true;

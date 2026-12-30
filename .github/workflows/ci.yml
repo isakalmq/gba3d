@@ -235,6 +235,8 @@ jobs:
       # The client with mGBA built in, the asset import, and Godot's Linux export into build/linux.
       - name: Build the desktop release
         run: make desktop GODOT=godot
+      - name: Test launcher imports and recovery
+        run: bash tools/test_launcher.sh
 
       # The smoke run starts from the RunningShoes savestate. While the test job is still making
       # the savestates (their routes just changed), a test that opens it makes it here too.

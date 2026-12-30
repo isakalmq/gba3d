@@ -80,8 +80,9 @@ protected:
     static void _bind_methods();
 
 private:
-    /// Opens the game from the command line's options (or the web launcher's ROM) and builds the UI.
+    /// Opens the emulator before committing a launcher selection.
     std::string open_session(const std::map<std::string, std::string>& args);
+    /// Builds the UI for the open session and starts processing frames.
     void start(std::map<std::string, std::string> args);
     /// The next scripted step (--intents); empty, or what was wrong with it.
     std::string run_script();

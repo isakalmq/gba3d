@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <fstream>
 
 namespace fs = std::filesystem;
@@ -41,24 +42,84 @@ bool plausible_save_size(int64_t size) {
 
 fs::path RomSlots::folder() const { return current_ == 0 ? root_ : root_ / ("rom-" + std::to_string(current_)); }
 
-fs::path RomSlots::save_path() const { return folder() / (alternate_.contains(current_) ? "import.sav" : "rom.sav"); }
+fs::path RomSlots::battery(bool imported) const { return folder() / (imported ? "import.sav" : "rom.sav"); }
+fs::path RomSlots::save_path() const { return battery(imported_); }
 
-// The first number selects the ROM. The remaining numbers list slots using import.sav.
-bool RomSlots::load(const fs::path& root) {
-    root_ = root;
-    current_ = 0;
-    alternate_.clear();
-    std::error_code ec;
-    auto path = root_ / "rom.slots";
-    if (!fs::exists(path, ec)) return !ec;
-    std::ifstream in(path);
-    if (!(in >> current_)) return false;
-    while (in >> std::ws && !in.eof()) {
-        unsigned slot;
-        if (!(in >> slot)) return false;
-        alternate_.insert(slot);
+static bool number(std::string_view text, unsigned& value) {
+    auto end = text.data() + text.size();
+    auto result = std::from_chars(text.data(), end, value);
+    return result.ec == std::errc{} && result.ptr == end;
+}
+
+// Earlier previews kept the last ROM and every imported save selection together.
+// Read that index only for folders that haven't acquired their own marker yet.
+static std::optional<unsigned> legacy(const fs::path& root, unsigned slot, bool& imported) {
+    std::ifstream in(root / "rom.slots");
+    unsigned last, id;
+    std::string line;
+    if (!std::getline(in, line) || !number(line, last)) return {};
+    imported = false;
+    while (std::getline(in, line)) {
+        if (!number(line, id)) return {};
+        if (id == slot) imported = true;
     }
-    return in.eof() && !in.bad();
+    if (in.bad()) return {};
+    return last;
+}
+
+bool RomSlots::load(const fs::path& root) {
+    *this = RomSlots{};
+    root_ = root;
+    std::error_code ec;
+    if (fs::exists(root / "last_rom", ec)) {
+        std::ifstream in(root / "last_rom");
+        std::string line;
+        if (!std::getline(in, line) || !number(line, current_) || in.peek() != EOF || in.bad()) return false;
+    } else {
+        if (ec) return false;
+        if (fs::exists(root / "rom.slots", ec)) {
+            auto last = legacy(root, 0, imported_);
+            if (!last) return false;
+            current_ = *last;
+        }
+        if (ec) return false;
+    }
+    last_ = current_;
+    return select_save();
+}
+
+bool RomSlots::select_save() {
+    recovery_ = false;
+    imported_ = false;
+    std::error_code ec;
+    const bool original = fs::exists(battery(false), ec);
+    if (!ec) {
+        const bool imported = fs::exists(battery(true), ec);
+        if (!ec && !original && !imported) return true;
+        auto marker = folder() / "active_save";
+        if (!ec && fs::exists(marker, ec)) {
+            auto bytes = read_exact(marker, 1);
+            // '-' means there was no battery file before staging a first import.
+            if (bytes && ((*bytes)[0] == '-' || ((*bytes)[0] == '0' && original))) return true;
+            if (bytes && (*bytes)[0] == '1' && imported) {
+                imported_ = true;
+                return true;
+            }
+        } else if (!ec) {
+            if (!imported) return true;
+            if (legacy(root_, current_, imported_) && (imported_ || original)) return true;
+        }
+    }
+    recovery_ = true;
+    return false;
+}
+
+bool RomSlots::recover(bool imported) {
+    std::error_code ec;
+    if (!recovery_ || !fs::is_regular_file(battery(imported), ec)) return false;
+    imported_ = imported;
+    recovery_ = false;
+    return true;
 }
 
 static bool write_text(const fs::path& path, std::string_view text) {
@@ -66,9 +127,17 @@ static bool write_text(const fs::path& path, std::string_view text) {
 }
 
 bool RomSlots::commit() const {
-    std::string text = std::to_string(current_) + "\n";
-    for (auto slot : alternate_) text += std::to_string(slot) + "\n";
-    return write_text(root_ / "rom.slots", text);
+    if (recovery_) return false;
+    auto last = root_ / "last_rom";
+    if (!write_text(last, std::to_string(current_))) return false;
+    if (write_text(folder() / "active_save", imported_ ? "1" : "0")) return true;
+    // Keep Continue on the previous ROM if publishing the battery selection failed.
+    if (last_) write_text(last, std::to_string(*last_));
+    else {
+        std::error_code ec;
+        fs::remove(last, ec);
+    }
+    return false;
 }
 
 // Compare in chunks so a second complete ROM needn't fit in the browser heap.
@@ -107,10 +176,16 @@ std::string RomSlots::prepare(std::span<const uint8_t> rom, std::string_view nam
             if (!same) return "Could not read the stored ROM.";
             if (*same) break;
         }
+        if (!select_save()) return "Choose the save to recover for this ROM.";
         if (!write_text(name_path(), name)) return "Could not store the ROM name.";
     }
+    if (recovery_) return "Choose the save to recover for this ROM.";
     if (!save.empty()) {
-        if (!alternate_.erase(current_)) alternate_.insert(current_);
+        // Pin the original selection before staging a second file, even on first import.
+        std::error_code ec;
+        auto previous = fs::exists(save_path(), ec) ? (imported_ ? "1" : "0") : "-";
+        if (ec || !write_text(folder() / "active_save", previous)) return "Could not preserve the current save.";
+        imported_ = !imported_;
         if (!replace_file(save_path(), save)) return "Could not store the save file.";
     }
     return "";

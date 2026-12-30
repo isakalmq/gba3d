@@ -4,7 +4,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
-#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -21,9 +20,13 @@ bool plausible_save_size(int64_t size);
 /// files so the emulator can open the candidate before we commit the selection.
 class RomSlots {
 public:
+    /// False disables Continue. An explicit ROM can still be prepared.
     bool load(const std::filesystem::path& root);
     std::string prepare(std::span<const uint8_t> rom, std::string_view name, std::span<const uint8_t> save);
     bool commit() const;
+    bool needs_recovery() const { return recovery_; }
+    bool recover(bool imported);
+    std::filesystem::path battery(bool imported) const;
 
     std::filesystem::path rom_path() const { return folder() / "rom.gba"; }
     std::filesystem::path name_path() const { return folder() / "rom.name"; }
@@ -33,7 +36,9 @@ private:
     std::filesystem::path folder() const;
     std::filesystem::path root_;
     unsigned current_ = 0;
-    std::set<unsigned> alternate_;
+    bool select_save();
+    bool imported_ = false, recovery_ = false;
+    std::optional<unsigned> last_;
 };
 
 }  // namespace gba3d

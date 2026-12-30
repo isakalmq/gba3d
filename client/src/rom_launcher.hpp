@@ -61,7 +61,14 @@ private:
     bool use_save(const godot::PackedByteArray& bytes, const godot::String& name);
     godot::String save_download_name() const;
     void start(const godot::PackedByteArray& rom = {}, const godot::String& name = {});
-    RomSlots slots_;
+    void launch(const RomSlots& candidate);
+    void show_recovery(const RomSlots& candidate);
+    void recover(bool imported);
+    void cancel_import();
+    void show_error(const godot::String& message);
+    RomSlots slots_, recovery_;
+    godot::Button* recover_buttons_[2]{};
+    godot::Button* cancel_ = nullptr;
 
     godot::Label* status_ = nullptr;
     godot::Button* continue_ = nullptr;
