@@ -555,10 +555,9 @@ light. Games without a height table default to daylight outside modelled rooms.
   sand and soil more than paving. The overlap moves the class colour, texture and
   normal together, leaving the rim at the roots. Blade detail fades with distance.
   Connected world coordinates keep the fringe in place across map changes.
-  A ground with an edge against
-  anything (sand) ends in such a line at a wall's foot too: `TerrainMesh::crisp` carries its share
-  of the colour there and `terrain.gdshader` draws the line. Other ground classes blend
-  into each other.
+  An edge against `rock` (grass) or `*` (sand) also follows the foot of a cliff or boulder.
+  `TerrainMesh::crisp` carries the floor's share of the colour there. `terrain.gdshader`
+  draws the line and turns grass blades along the wall using its surface normal.
 - A ground class with `litter` in its look (Fortree's ground) has fallen leaves on it:
   `fallen_leaves` in `ground.gdshaderinc` strews them over three turned grids, fewer where the
   litter ends. Seen from too far away for single leaves they become a tint.
