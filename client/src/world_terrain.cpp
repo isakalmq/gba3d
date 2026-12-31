@@ -4,6 +4,7 @@
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
+#include <godot_cpp/classes/packed_scene.hpp>
 #include <godot_cpp/classes/shader.hpp>
 
 #include "shoreline.hpp"
@@ -25,6 +26,45 @@ const char* GroundShader = "res://assets/terrain/ground.gdshader";
 void WorldTerrain::clear(bool keep_node) {
     water_.unref();
     if (!keep_node) node_ = nullptr;
+}
+
+void WorldTerrain::landscape(const MapGrid& grid, const std::string& map, Node3D* parent, bool enabled) {
+    if (!node_ || terrain_.is_null()) return;
+    terrain_->set_shader_parameter("landscape_rect", Vector4());
+    terrain_->set_shader_parameter("landscape_map", Variant());
+    if (!enabled) return;
+    auto* loader = ResourceLoader::get_singleton();
+    auto place = [&](const std::string& name, int x, int z, int w, int h) {
+        String path = String("res://assets/landscape/") + gstr(name);
+        if (!loader->exists(path + ".tscn") || !loader->exists(path + ".png")) return false;
+        Ref<PackedScene> scene = loader->load(path + ".tscn");
+        if (scene.is_null()) return false;
+        Node* root = scene->instantiate();
+        auto* art = Object::cast_to<Node3D>(root);
+        if (!art) {
+            if (root) root->queue_free();
+            return false;
+        }
+        art->set_position(Vector3(float(x), 0, float(z)));
+        parent->add_child(art);
+        terrain_->set_shader_parameter("landscape_map", loader->load(path + ".png"));
+        terrain_->set_shader_parameter("landscape_rect", Vector4(float(x), float(z), float(w), float(h)));
+        return true;
+    };
+    // Keep a town visible from the adjoining route. One painting per terrain material.
+    auto [width, height] = grid.map_bounds();
+    if (place(map, 0, 0, width, height)) return;
+    for (const auto& link : grid.links) {
+        int x = link.offset, z = link.offset;
+        switch (link.direction) {
+            case Dir::North: z = -link.height; break;
+            case Dir::South: z = height; break;
+            case Dir::West: x = -link.width; break;
+            case Dir::East: x = width; break;
+            default: continue;
+        }
+        if (place(grid.data->map_name(link.group, link.num), x, z, link.width, link.height)) return;
+    }
 }
 
 void WorldTerrain::build(const WorldPlan& plan, const MapGrid& grid, Vector3 world_offset,

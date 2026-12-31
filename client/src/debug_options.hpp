@@ -23,6 +23,8 @@ struct DebugOptions {
     bool npc_ids = false;
     /// The metatile grid over the GBA screen.
     bool grid = false;
+    /// Optional landscape art on maps that provide it.
+    bool scenery = true;
     /// A tap or click on a tile (GBA screen, 2D view, 3D view) shows what is known about it
     /// (TileInspector) instead of going to the game.
     bool inspector = false;

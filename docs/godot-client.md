@@ -389,6 +389,26 @@ toward the facing direction. The status panel shows the player's animation (`ani
 
 `--player-model NAME` forces another model from that folder for the player.
 
+## Enhanced scenery
+
+Open **F1** or tap **DBG** and switch **Enhanced scenery** off to use the original
+ground and skip the additional mesh on slower devices. The choice takes effect in
+the current view and is saved with the panel settings. It defaults to on.
+
+Littleroot uses one batched garden mesh and a ground painting. Both are visual only.
+The ROM still determines tile behaviour, movement, door animations and interactions.
+The paired resources in `godot/assets/landscape/` use the map name as their stem.
+`WorldTerrain::landscape` prefers the current map and otherwise checks its neighbours
+so the town remains visible from Route 101. It supports one painting at a time,
+on level ground at height zero. The terrain shader fades the edges over 1.5 tiles.
+
+- Run `python3 tools/littleroot_meadow.py` with NumPy and Pillow to regenerate the lawn,
+  then reimport the texture with mipmaps and no size limit.
+- `littleroot.gd` builds the decorations in tile coordinates when the scene first loads.
+  `garden.gdshader` reads wind weights and the phase of falling leaves from the UVs.
+  Keep both sides of the Route 101 transition and the three thresholds visible when
+  reviewing changes.
+
 ## Nature props
 
 Trees, flower beds, signs, stairs and buildings are *objects*: `emerald::ObjectMap` (bridge) finds

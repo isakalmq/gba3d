@@ -6,6 +6,10 @@
 // share of a ground that ends in a line there (TerrainMesh::crisp), zero elsewhere.
 shader_type spatial;
 
+// Optional sRGB ground painting. Feather into neighbouring maps at the perimeter.
+uniform sampler2D landscape_map : filter_linear_mipmap, repeat_disable;
+uniform vec4 landscape_rect = vec4(0.0);
+
 varying vec3 world_pos;
 varying vec3 world_normal;
 varying vec4 attrs;
@@ -114,6 +118,17 @@ void fragment() {
 		// smooth: streaks falling down it (a waterfall)
 		float s = fbm(vec3(p.x * 5.0, p.y * 1.2 + TIME * 2.0, p.z * 5.0));
 		k = mix(1.0, 0.8 + 0.4 * s, rock);
+	}
+	if (landscape_rect.z > 0.0) {
+		vec2 local = world_pos.xz - landscape_rect.xy;
+		vec2 edge = min(local, landscape_rect.zw - local);
+		float weight = smoothstep(0.0, 1.5, min(edge.x, edge.y));
+		vec3 lawn = texture(landscape_map, local / landscape_rect.zw).rgb;
+		// Moving patches of cool shade under the outer canopy.
+		float shade = 1.0 - smoothstep(2.0, 5.3, min(edge.x, edge.y));
+		float dapple = vnoise(vec3(local * 1.6, TIME * 0.23));
+		lawn *= 1.0 - shade * smoothstep(0.35, 0.78, dapple) * vec3(0.072, 0.042, 0.018);
+		base = mix(base, lawn, weight);
 	}
 	// Vertex alpha is the fraction of daylight reaching the passage. Its end is the game's dark
 	// grey, not black: a cave goes on in there.

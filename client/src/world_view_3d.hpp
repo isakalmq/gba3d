@@ -108,6 +108,7 @@ private:
     WorldModels models_;
     WorldDoors doors_;
     WorldTerrain terrain_;
+    bool scenery_enabled_ = true;
     WorldProps props_{models_, lighting_, doors_};
     WorldPeople people_{models_, lighting_};
     WorldMarks marks_;

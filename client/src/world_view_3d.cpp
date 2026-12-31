@@ -151,6 +151,7 @@ std::vector<float> WorldView3D::map_ground() const {
 }
 
 void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
+    scenery_enabled_ = !session || session->debug.scenery;
     // the game the grid is from: its tables, heights and ground looks
     game_ = &Game::of(*grid.data);
     // a modelled room replaces the tiles; around it is the dark of the indoor border
@@ -181,6 +182,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     terrain_.build(*plan_, grid, world_offset, reflection_.texture(), tiles_);
     if (plan_->water) reflection_.set_water(terrain_.water(), plan_->reflections);
     props_.build(*plan_, terrain_, tiles_);
+    terrain_.landscape(grid, map_name, tiles_, scenery_enabled_ && !indoors_);
 }
 
 void WorldView3D::clear_tiles(bool keep_terrain) {
@@ -211,6 +213,7 @@ void WorldView3D::_process(double delta) {
         built_grid_ = *wide;
         built_version_ = session->grid_version();
     }
+    if (built_grid_ && !indoors_ && scenery_enabled_ != session->debug.scenery) rebuild(*built_grid_, built_map_name_);
     const auto& pres = session->presentation();
     double frame = session->render_frame();
     people_.update(*session, grid, ground_, frame, delta, this);
