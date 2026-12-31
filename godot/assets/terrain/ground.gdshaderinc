@@ -21,6 +21,7 @@ uniform sampler2D meadow : filter_linear_mipmap, repeat_disable;
 
 uniform sampler2D contact_shade : hint_default_black, filter_linear_mipmap, repeat_disable;
 uniform bool enhanced_shade = false;
+uniform sampler2D grass_growth : filter_linear, repeat_disable;
 uniform sampler2D coverage : filter_linear, repeat_disable;
 // eight texels a tile: the lines between grounds (ground_edge). No line without the texture.
 uniform sampler2D ground_edges : hint_default_transparent, filter_nearest, repeat_disable;
@@ -340,6 +341,32 @@ vec3 turf(vec2 point) {
 	return blade * vec3(0.40, 0.17, 0.27);
 }
 
+// A small fan of tapered strokes in the lawn's painted style. The whole
+// fan fits in one jittered cell. Fade it before its tips alias at distance.
+vec3 lawn_blades(vec2 point, float growth, float pixel) {
+	vec2 cluster = vec2(point.x + 0.21 * point.y, point.y - 0.21 * point.x) * 3.6;
+	// Bend the rows in two directions and leave gaps between clumps.
+	cluster += 1.25 * vec2(vnoise(vec3(point * 1.54, 2.4)), vnoise(vec3(point * 1.31, 5.2)));
+	vec2 cell = floor(cluster);
+	float seed = hash(vec3(cell, 2.7));
+	float density = hash(vec3(cell, 7.3));
+	float lean = hash(vec3(cell, 8.2)) - 0.5;
+	vec2 q = fract(cluster) - vec2(0.5 + 0.46 * lean, 0.68 + 0.23 * seed);
+	float height = (0.16 + 0.54 * growth) * (0.58 + 0.42 * seed);
+	float t = clamp(-q.y / height, 0.0, 1.0);
+	float aa = max(pixel * 2.1, 0.015);
+	// A centre blade and a shorter one leaning out on each side.
+	float x = q.x - lean * t * 0.18;
+	float centre = abs(x) - 0.083 * (1.0 - t);
+	float sides = abs(abs(x) - 0.05 - 0.18 * t) - 0.065 * (1.0 - t);
+	float edge = min(max(centre, -q.y - height), max(sides, -q.y - 0.72 * height));
+	float ink = 1.0 - smoothstep(-aa, aa, max(edge, q.y));
+	vec3 tip = mix(vec3(0.13, 0.16, 0.05), vec3(0.25, 0.21, 0.015), seed);
+	vec3 colour = mix(vec3(-0.119, -0.107, -0.076), tip, smoothstep(0.18, 0.94, t));
+	float fade = smoothstep(0.1, 0.62, density) * (1.0 - smoothstep(0.025, 0.078, pixel));
+	return ink * colour * smoothstep(0.2, 0.9, growth) * fade;
+}
+
 vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation, out float lawn_cover) {
 	vec4 weights = texture(coverage, ground_uv(p));
 	ivec2 size = textureSize(ground_colours, 0);
@@ -375,12 +402,25 @@ vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation, out
 	vec2 slope = vec2(dot(lawn_sample(p.xz - dx, du, dv) - lawn_sample(p.xz + dx, du, dv), luma),
 	                  dot(lawn_sample(p.xz - dx.yx, du, dv) - lawn_sample(p.xz + dx.yx, du, dv), luma));
 	// Mint paths carry 155/255 grass coverage. Leave them almost flat.
-	float amount = grass_normal_strength * pow(weights.r, 4.0);
+	float growth = 0.42;
+	if (weights.r > 0.0) {
+		growth = textureLod(grass_growth, ground_uv(p - world_offset), 0.0).r;
+		// Connected coordinates keep patches still across map boundaries.
+		// Noise vanishes at both extremes, preserving the forest plateau.
+		float patchiness = vnoise(vec3(p.xz * 0.78, 3.9)) - 0.5;
+		growth += patchiness * growth * (1.0 - growth) * 1.3;
+	}
+	float amount = grass_normal_strength * pow(weights.r, 4.0) * (0.52 + growth);
 	normal = normalize(normal + view_rotation * vec3(slope.x, 0.0, slope.y) * amount);
 	// The paint supplies the variation around the class colour. Long grass
 	// keeps its darker tint and the same coverage leaves paving stones clear.
 	vec3 grass_detail = lawn - vec3(158.0, 200.0, 165.0) / 255.0;
+	// Worn grass is warm and low contrast. Longer grass cools and deepens.
+	grass_detail *= 0.57 + growth;
+	grass_detail += max(0.42 - growth, 0.0) * vec3(0.27, 0.10, -0.12);
+	grass_detail -= max(growth - 0.42, 0.0) * vec3(0.19, 0.095, 0.055);
 	if (enhanced_shade && weights.r > 0.0) {
+		grass_detail += lawn_blades(p.xz, growth, pixel);
 		// The footprint mask is map-local. Wind and blades stay fixed across connections.
 		float shade = textureLod(contact_shade, ground_uv(p - world_offset), 3.0).r;
 		float dapple = vnoise(vec3(p.xz * 1.6, TIME * 0.23));
