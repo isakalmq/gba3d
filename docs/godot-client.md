@@ -549,7 +549,13 @@ light. Games without a height table default to daylight outside modelled rooms.
   sand against anything, the pale paths against grass), the two meet in a crisp, slightly
   ragged line with a darker or lighter rim, in the shape the artwork gives it
   ([ground outlines](height-solver.md#ground-outlines)). `ground_edges.cpp` works out that shape
-  as a texture and `ground_edge` in `ground.gdshaderinc` draws it. A ground with an edge against
+  as a texture and `ground_edge` in `ground.gdshaderinc` draws it.
+  At an edge with lawn on just one side, `grass_fringe` uses the gradient of the four
+  nearby samples to turn small tufts around the outline. Their tips overlap loose
+  sand and soil more than paving. The overlap moves the class colour, texture and
+  normal together, leaving the rim at the roots. Blade detail fades with distance.
+  Connected world coordinates keep the fringe in place across map changes.
+  A ground with an edge against
   anything (sand) ends in such a line at a wall's foot too: `TerrainMesh::crisp` carries its share
   of the colour there and `terrain.gdshader` draws the line. Other ground classes blend
   into each other.
