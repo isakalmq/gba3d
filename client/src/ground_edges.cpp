@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <optional>
+#include <span>
 #include <utility>
 
 namespace gba3d {
@@ -101,21 +102,26 @@ GroundEdges ground_edges(int width, int height, const std::vector<int>& quarters
         return quarter(px / Half, py / Half);
     };
 
-    // the classes in each quarter: only a quarter that has a line in it or beside it (the
-    // terrain blends a quarter with the ones around it) needs its texels worked out
-    std::vector<std::vector<int>> found(quarters.size());
+    // Only quarters near a line need filtering. Store their class lists contiguously
+    // because most quarters have just one class.
+    std::vector<int> found;
+    found.reserve(quarters.size());
+    std::vector<size_t> offsets;
+    offsets.reserve(quarters.size() + 1);
     for (int qy = 0; qy < 2 * height; qy++)
         for (int qx = 0; qx < 2 * width; qx++) {
-            auto& classes = found[static_cast<size_t>(qy) * 2 * width + qx];
+            offsets.push_back(found.size());
             // the terrain's blend has the quarter's own class in it, whatever its outline shows
-            if (int c = quarter(qx, qy); c >= 0) classes.push_back(c);
+            if (int c = quarter(qx, qy); c >= 0) found.push_back(c);
             if (!outlines[tile(qx / 2, qy / 2)]) continue;
             for (int y = 0; y < Half; y++)
-                for (int x = 0; x < Half; x++)
-                    if (int c = pixel(qx * Half + x, qy * Half + y);
-                        std::find(classes.begin(), classes.end(), c) == classes.end())
-                        classes.push_back(c);
+                for (int x = 0; x < Half; x++) {
+                    const int c = pixel(qx * Half + x, qy * Half + y);
+                    const auto classes = std::span(found).subspan(offsets.back());
+                    if (std::find(classes.begin(), classes.end(), c) == classes.end()) found.push_back(c);
+                }
         }
+    offsets.push_back(found.size());
     std::vector<int> near;
     auto line_near = [&](int qx, int qy) {
         near.clear();
@@ -123,8 +129,11 @@ GroundEdges ground_edges(int width, int height, const std::vector<int>& quarters
         for (int y = std::max(0, qy - 1); y <= std::min(2 * height - 1, qy + 1); y++)
             for (int x = std::max(0, qx - 1); x <= std::min(2 * width - 1, qx + 1); x++) {
                 if (levels[tile(x / 2, y / 2)] != level) continue;
-                for (int c : found[static_cast<size_t>(y) * 2 * width + x])
+                const size_t q = static_cast<size_t>(y) * 2 * width + x;
+                for (size_t i = offsets[q]; i < offsets[q + 1]; ++i) {
+                    const int c = found[i];
                     if (std::find(near.begin(), near.end(), c) == near.end()) near.push_back(c);
+                }
             }
         for (int a : near)
             for (int b : near)
@@ -133,33 +142,46 @@ GroundEdges ground_edges(int width, int height, const std::vector<int>& quarters
     };
 
     const auto weight = weights();
-    std::vector<std::pair<int, float>> shares;   // (class, how much of it)
     constexpr int PerQuarter = GroundEdges::Samples / 2;
+    constexpr int Span = (PerQuarter - 1) * Step + 2 * Reach;
+    std::array<int, Span * Span> window{};
+    std::vector<float> totals(looks.size());
+    std::vector<int> touched;
     for (int qy = 0; qy < 2 * height; qy++)
         for (int qx = 0; qx < 2 * width; qx++) {
             if (quarter(qx, qy) < 0 || !line_near(qx, qy)) continue;
             const float level = levels[tile(qx / 2, qy / 2)];
-            for (int ty = qy * PerQuarter; ty < (qy + 1) * PerQuarter; ty++)
-                for (int tx = qx * PerQuarter; tx < (qx + 1) * PerQuarter; tx++) {
-                    shares.clear();
+            // The 16 overlapping filters in this quarter sample only 14 x 14 distinct pixels.
+            // Resolve outlines, bounds and height once per pixel, keeping the filter order intact.
+            for (int y = 0; y < Span; ++y) {
+                const int py = qy * Half + 1 - Reach + y;
+                for (int x = 0; x < Span; ++x) {
+                    const int px = qx * Half + 1 - Reach + x;
+                    const bool valid = px >= 0 && py >= 0 && px < width * Pixels && py < height * Pixels &&
+                                       levels[tile(px / Pixels, py / Pixels)] == level;
+                    window[static_cast<size_t>(y * Span + x)] = valid ? pixel(px, py) : -1;
+                }
+            }
+            for (int y = 0; y < PerQuarter; ++y)
+                for (int x = 0; x < PerQuarter; ++x) {
+                    const int ty = qy * PerQuarter + y, tx = qx * PerQuarter + x;
+                    touched.clear();
                     for (int j = 0; j < 2 * Reach; j++)
                         for (int i = 0; i < 2 * Reach; i++) {
-                            const int px = tx * Step + 1 - Reach + i, py = ty * Step + 1 - Reach + j;
-                            if (px < 0 || py < 0 || px >= width * Pixels || py >= height * Pixels) continue;
-                            if (levels[tile(px / Pixels, py / Pixels)] != level) continue;
-                            const int c = pixel(px, py);
+                            const int c = window[static_cast<size_t>((y * Step + j) * Span + x * Step + i)];
                             if (c < 0) continue;
-                            const float w = weight[static_cast<size_t>(i)] * weight[static_cast<size_t>(j)];
-                            auto it = std::find_if(shares.begin(), shares.end(), [&](auto& s) { return s.first == c; });
-                            if (it == shares.end()) shares.push_back({c, w});
-                            else it->second += w;
+                            auto& total = totals[static_cast<size_t>(c)];
+                            if (total == 0) touched.push_back(c);
+                            total += weight[static_cast<size_t>(i)] * weight[static_cast<size_t>(j)];
                         }
-                    // the two classes there is most of
-                    std::sort(shares.begin(), shares.end(), [](auto& a, auto& b) {
-                        return a.second != b.second ? a.second > b.second : a.first < b.first;
+                    // Keep the two largest shares, breaking ties by class number.
+                    std::sort(touched.begin(), touched.end(), [&](int a, int b) {
+                        const float left = totals[static_cast<size_t>(a)], right = totals[static_cast<size_t>(b)];
+                        return left != right ? left > right : a < b;
                     });
-                    auto [a, of_a] = shares[0];
-                    auto [b, of_b] = shares.size() > 1 ? shares[1] : std::pair{a, 0.f};
+                    int a = touched.front(), b = touched.size() > 1 ? touched[1] : a;
+                    float of_a = totals[static_cast<size_t>(a)], of_b = b == a ? 0.f : totals[static_cast<size_t>(b)];
+                    for (int c : touched) totals[static_cast<size_t>(c)] = 0;
                     uint8_t number = GroundEdges::Plain;
                     if (a != b) {
                         const auto& line = lines[static_cast<size_t>(a) * n + b];
