@@ -392,6 +392,29 @@ toward the facing direction. The status panel shows the player's animation (`ani
 
 `--player-model NAME` forces another model from that folder for the player.
 
+## Enhanced scenery
+
+Littleroot’s grass is the default lawn across the world. The `lawn` weight in
+`native/data/ground_looks.json` controls how much detail each ground class receives.
+The class supplies its colour, so long grass stays darker and Fortree keeps its leaf
+litter. Sand at doorsteps, worn paths, ash and thick turf use their own looks.
+
+Open **F1** or tap **DBG** and switch **Enhanced scenery** off to skip the wider
+moving shade around trees and buildings and the optional decorative meshes.
+The grass texture stays on. The choice takes effect immediately and is saved.
+
+- Run `python3 tools/lawn_texture.py` with NumPy and Pillow to regenerate the lawn
+  in the upper left RGB cell of `meadow.png`. Reimport the atlas with mipmaps.
+  The terrain, grass-topped ledges and water banks share this texture and use
+  connected world coordinates. Coarser levels of the contact mask shade the grass.
+- `WorldTerrain::landscape` loads optional scenes from `godot/assets/landscape/`
+  by map name, including neighbouring maps so the town stays visible from Route 101.
+  These level-ground decorations have no effect on collision or interactions.
+- `littleroot.gd` builds the decorations in tile coordinates when the scene first loads.
+  `garden.gdshader` reads wind weights and the phase of falling leaves from the UVs.
+  Keep both sides of the Route 101 transition and the three thresholds visible when
+  reviewing changes.
+
 ## Nature props
 
 Trees, flower beds, signs, stairs and buildings are *objects*: `emerald::ObjectMap` (bridge) finds
@@ -529,7 +552,13 @@ light. Games without a height table default to daylight outside modelled rooms.
   sand against anything, the pale paths against grass), the two meet in a crisp, slightly
   ragged line with a darker or lighter rim, in the shape the artwork gives it
   ([ground outlines](height-solver.md#ground-outlines)). `ground_edges.cpp` works out that shape
-  as a texture and `ground_edge` in `ground.gdshaderinc` draws it. A ground with an edge against
+  as a texture and `ground_edge` in `ground.gdshaderinc` draws it.
+  At an edge with lawn on just one side, `grass_fringe` uses the gradient of the four
+  nearby samples to turn small tufts around the outline. Their tips overlap loose
+  sand and soil more than paving. The overlap moves the class colour, texture and
+  normal together, leaving the rim at the roots. Blade detail fades with distance.
+  Connected world coordinates keep the fringe in place across map changes.
+  A ground with an edge against
   anything (sand) ends in such a line at a wall's foot too: `TerrainMesh::crisp` carries its share
   of the colour there and `terrain.gdshader` draws the line. Other ground classes blend
   into each other.

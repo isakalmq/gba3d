@@ -73,7 +73,7 @@ private:
     godot::Button* add_button(godot::Node* parent, const char* text, const char* method);
 
     godot::CheckButton *stats_ = nullptr, *status_ = nullptr, *ids_ = nullptr, *grid_ = nullptr, *inspector_ = nullptr,
-                       *orbit_ = nullptr, *fast_ = nullptr;
+                       *scenery_ = nullptr, *orbit_ = nullptr, *fast_ = nullptr;
     godot::Button *load_ = nullptr, *reset_camera_ = nullptr, *layer_ = nullptr, *weather_ = nullptr;
     godot::Label* message_ = nullptr;
     godot::VBoxContainer* options_ = nullptr;

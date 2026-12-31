@@ -19,7 +19,8 @@ uniform vec2 ground_origin;   // world X and Z of the region's north-west corner
 uniform vec2 ground_size;     // the region's size, in tiles
 uniform sampler2D meadow : filter_linear_mipmap, repeat_disable;
 
-uniform sampler2D contact_shade : hint_default_black, filter_linear, repeat_disable;
+uniform sampler2D contact_shade : hint_default_black, filter_linear_mipmap, repeat_disable;
+uniform bool enhanced_shade = false;
 uniform sampler2D coverage : filter_linear, repeat_disable;
 // eight texels a tile: the lines between grounds (ground_edge). No line without the texture.
 uniform sampler2D ground_edges : hint_default_transparent, filter_nearest, repeat_disable;
@@ -33,22 +34,23 @@ vec2 ground_uv(vec3 p) {
 
 // Shade the ground at the footprint, with a little cool skylight left in it.
 vec3 contact(vec3 p) {
-	return vec3(1.0) - texture(contact_shade, ground_uv(p)).r * vec3(0.46, 0.40, 0.30);
+	return vec3(1.0) - textureLod(contact_shade, ground_uv(p), 0.0).r * vec3(0.46, 0.40, 0.30);
 }
 
 // The atlas's upper half holds grass and sand side by side, and turf in its alpha; its lower half the
 // painted grounds. Keep a gutter for mip filtering.
-vec2 meadow_uv(vec2 point) {
+vec2 sand_uv(vec2 point) {
 	vec2 uv = abs(fract((point + vec2(1.7, 3.2)) / 12.0) * 2.0 - 1.0);
 	return (uv * 0.94 + 0.03) * 0.5;
 }
 
 uniform float grass_normal_strength : hint_range(0.0, 2.0, 0.05) = 0.55;
 
-// Derive a smooth normal from the painted grass. Sample in world space so
-// the gradient follows the mirrored atlas, even on meshes without tangents.
-float grass_height(vec2 point) {
-	return dot(texture(meadow, meadow_uv(point), 1.5).rgb, vec3(0.55, 0.35, 0.10));
+// Keep the derivatives continuous at the atlas join. The gutter holds
+// wrapped pixels, so neighbouring samples also agree along the seam.
+vec3 lawn_sample(vec2 point, vec2 dx, vec2 dy) {
+	vec2 uv = fract(point / 13.0) * 0.47 + 0.015;
+	return textureGrad(meadow, uv, dx, dy).rgb;
 }
 
 // GroundLook::Pattern is categorical. Decode before interpolating at an outline: herringbone, diamond
@@ -92,6 +94,24 @@ vec4 painted(float index, vec2 point, vec2 dx, vec2 dy) {
 	return vec4(textureGrad(meadow, uv, dx * scale, dy * scale).rgb - 128.0 / 255.0, 1.0);
 }
 
+// The outline's share changes from 0 to 1 in roughly a quarter tile. Extend
+// the lawn a little past its midpoint, in uneven groups of pointed blades.
+// The four shares already fetched for the outline give its gradient, so
+// blades follow bends without picking a different axis at every corner.
+float grass_fringe(vec2 p, vec2 gradient, float pixel, float ragged) {
+	float clump = smoothstep(0.18, 0.8, vnoise(vec3(p * 2.8, 4.1)));
+	vec2 across = vec2(p.x + 0.19 * p.y, p.y - 0.24 * p.x);
+	vec2 phase = across * 7.0 + 0.75 * ragged + clump;
+	// Random lengths along each axis meet at the base of each blade.
+	vec2 height = vec2(hash(vec3(floor(phase.x), 5.0, 7.0)), hash(vec3(floor(phase.y), 3.0, 9.0)));
+	vec2 blades = (1.0 - abs(fract(phase) * 2.0 - 1.0)) * (0.25 + 0.75 * height);
+	float along_x = smoothstep(0.15, 0.85, abs(gradient.y) / max(0.001, abs(gradient.x) + abs(gradient.y)));
+	float blade = mix(blades.y, blades.x, along_x);
+	// Resolve to the average length when a blade gets smaller than a pixel.
+	blade = mix(blade, 0.31, smoothstep(0.025, 0.08, pixel));
+	return (0.04 + 0.12 * clump) + (0.22 + 0.25 * clump) * blade;
+}
+
 // Some grounds end in a crisp, slightly ragged line with a darker rim, as in the games (sand, a
 // pale path in the grass: ground_looks.json's "edges"). ground_edges (client/src/ground_edges.hpp)
 // has the line's shape: which two classes meet at a texel, the first one's share, and which line.
@@ -119,19 +139,50 @@ vec3 ground_edge(vec3 base, vec3 p, inout vec4 weights, inout vec4 patterns, ino
 	if (here.a == 0.0) return base;
 	float own = smoothstep(0.05, 0.10, distance(base, texture(ground_colours, ground_uv(p)).rgb));
 	if (own > 0.99) return base;
+	vec4 side = vec4(0.0);
 	float line = 0.0, total = 0.0;
 	for (int i = 0; i < 4; i++) {
 		if (near[i].a == 0.0) continue;
-		line += share[i] * (near[i].r == here.r ? near[i].b : near[i].g == here.r ? 1.0 - near[i].b : 0.0);
+		side[i] = near[i].r == here.r ? near[i].b : near[i].g == here.r ? 1.0 - near[i].b : 0.0;
+		line += share[i] * side[i];
 		total += share[i];
 	}
 	line /= total;
 	vec3 fixed_p = p + world_offset;
 	float ragged = vnoise(vec3(fixed_p.x * 8.0, 0.0, fixed_p.z * 8.0)) - 0.5;
-	float inside = smoothstep(0.5 - aa, 0.5 + aa, line + 0.16 * ragged);
 	int over = int(here.r * 255.0 + 0.5), other = int(here.g * 255.0 + 0.5), number = int(here.a * 255.0 + 0.5);
 	vec4 front = texelFetch(ground_palette, ivec2(over, 0), 0);
 	vec4 back = texelFetch(ground_palette, ivec2(other, 0), 0);
+	vec4 front_look = texelFetch(ground_palette, ivec2(over, 1), 0);
+	vec4 back_look = texelFetch(ground_palette, ivec2(other, 1), 0);
+	float boundary = line + 0.16 * ragged;
+	float rim_line = boundary;
+	vec3 tint = vec3(1.0);
+	// A turf-to-lawn change is grass on both sides. A numbered edge
+	// with lawn on just one side can grow out over the other material.
+	float lawns = front_look.r + turf_weight(front.a) - back_look.r - turf_weight(back.a);
+	if (number < 255 && abs(lawns) > 0.5 && line > 0.0 && line < 1.0) {
+		vec2 gradient = vec2(mix(side.y - side.x, side.w - side.z, f.y),
+		                     mix(side.z - side.x, side.w - side.y, f.x));
+		float pixel = max(length(dx), length(dy));
+		// In GroundLook::Pattern the painted surfaces from TroddenGrass
+		// through DirtPath take the same longer blades as loose sand.
+		int path = int((lawns > 0.0 ? back.a : front.a) * 255.0 + 0.5);
+		bool soft = front_look.g + back_look.g > 0.0 || (path >= 9 && path <= 12);
+		float spread = grass_fringe(fixed_p.xz, gradient, pixel, ragged) * (soft ? 1.0 : 0.5);
+		// Keep the rim at the roots. Fade out at the extent of the outline
+		// so even the longest blades cast no rectangular mark on the path.
+		float fade = 1.0 - smoothstep(0.35, 0.5, abs(line - 0.5));
+		float direction = sign(lawns);
+		boundary += spread * direction * fade;
+		rim_line += 0.04 * direction * fade;
+		aa = max(aa, min(pixel * 2.0, 0.14));
+		float tip = direction * (boundary - 0.5);
+		float shade = 1.0 - smoothstep(0.0, 0.115 + aa, abs(tip + 0.07));
+		float light = smoothstep(0.055, 0.26, spread) * (1.0 - smoothstep(0.02, 0.19, abs(tip - 0.09)));
+		tint += fade * (light * vec3(0.086, 0.054, -0.035) - shade * vec3(0.105, 0.075, 0.06));
+	}
+	float inside = smoothstep(0.5 - aa, 0.5 + aa, boundary);
 	patterns = mix(mix(pattern_weights(back.a), pattern_weights(front.a), inside), patterns, own);
 	grass = mix(mix(turf_weight(back.a), turf_weight(front.a), inside), grass, own);
 	// the paving's piece is its quarter tile's own
@@ -145,11 +196,11 @@ vec3 ground_edge(vec3 base, vec3 p, inout vec4 weights, inout vec4 patterns, ino
 		vec4 rim_texel = texelFetch(ground_palette, ivec2(number - 1, 2), 0);
 		vec4 band_texel = texelFetch(ground_palette, ivec2(number - 1, 3), 0);
 		vec3 rim = rim_texel.rgb / rim_texel.a, band = band_texel.rgb / band_texel.a;   // over 1 lightens
-		colour *= mix(rim, vec3(1.0), smoothstep(0.62 - aa, 0.70 + aa, line + 0.16 * ragged));
-		colour *= mix(band, vec3(1.0), smoothstep(0.75, 1.0, line + 0.1 * ragged));
+		colour *= mix(rim, vec3(1.0), smoothstep(0.62 - aa, 0.70 + aa, rim_line));
+		colour *= mix(band, vec3(1.0), smoothstep(0.75, 1.0, rim_line - 0.06 * ragged));
 	}
-	colour = mix(back.rgb, colour, inside);
-	vec4 look = mix(texelFetch(ground_palette, ivec2(other, 1), 0), texelFetch(ground_palette, ivec2(over, 1), 0), inside);
+	colour = mix(back.rgb, colour, inside) * tint;
+	vec4 look = mix(back_look, front_look, inside);
 	weights = mix(look, weights, own);
 	return mix(colour, base, own);
 }
@@ -312,20 +363,25 @@ vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
 		float grains = grit(p.xz * 1.55 + 3.7, pixel * 1.55, grit_density * 0.84);
 		base += vec3(patterns.w * (0.024 * (0.5 - grit_density) - 0.038 * grains));
 	}
-	vec2 uv = meadow_uv(p.xz);
+	vec2 du = dFdx(p.xz) * (0.47 / 13.0), dv = dFdy(p.xz) * (0.47 / 13.0);
+	vec3 lawn = lawn_sample(p.xz, du, dv);
 	vec2 dx = vec2(0.045, 0.0);
-	vec2 slope = vec2(grass_height(p.xz - dx) - grass_height(p.xz + dx),
-	                  grass_height(p.xz - dx.yx) - grass_height(p.xz + dx.yx));
+	vec3 luma = vec3(0.55, 0.35, 0.10);
+	vec2 slope = vec2(dot(lawn_sample(p.xz - dx, du, dv) - lawn_sample(p.xz + dx, du, dv), luma),
+	                  dot(lawn_sample(p.xz - dx.yx, du, dv) - lawn_sample(p.xz + dx.yx, du, dv), luma));
 	// Mint paths carry 155/255 grass coverage. Leave them almost flat.
 	float amount = grass_normal_strength * pow(weights.r, 4.0);
 	normal = normalize(normal + view_rotation * vec3(slope.x, 0.0, slope.y) * amount);
-	vec3 leaf = texture(meadow, uv, 0.65).rgb;
-	vec3 sand = texture(meadow, uv + vec2(0.5, 0.0), 0.65).rgb;
-	// Of the painted grass keep the blades and tufts, and most of its broad light and dark patches out:
-	// the game's lawn is even.
-	vec3 patches = textureLod(meadow, uv, 5.0).rgb - vec3(0.61, 0.82, 0.28);
-	float blades = dot(leaf - vec3(0.61, 0.82, 0.28) - 0.7 * patches, vec3(0.78, 0.52, 0.32));
-	vec3 grass_detail = vec3(blades * 0.16);   // the lawn's colour is its class's (ground_looks.json)
+	// The paint supplies the variation around the class colour. Long grass
+	// keeps its darker tint and the same coverage leaves paving stones clear.
+	vec3 grass_detail = lawn - vec3(158.0, 200.0, 165.0) / 255.0;
+	if (enhanced_shade && weights.r > 0.0) {
+		// The footprint mask is map-local. Wind and blades stay fixed across connections.
+		float shade = textureLod(contact_shade, ground_uv(p - world_offset), 3.0).r;
+		float dapple = vnoise(vec3(p.xz * 1.6, TIME * 0.23));
+		grass_detail -= smoothstep(0.0, 0.39, shade) * (0.8 + 0.4 * dapple) * vec3(0.112, 0.10, 0.045);
+	}
+	vec3 sand = texture(meadow, sand_uv(p.xz) + vec2(0.5, 0.0), 0.65).rgb;
 	// the painted sand's light and dark patches and its pebbles, without its orange
 	vec3 sand_detail = vec3(dot(sand - vec3(0.97, 0.78, 0.46), vec3(0.3, 0.5, 0.2)) * 0.30);
 	// grass has its blades, and the mottle would only blotch it
