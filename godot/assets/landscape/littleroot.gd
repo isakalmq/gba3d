@@ -2,8 +2,7 @@
 ## Decorative geometry in tiles, X east and Z south. Never changes collision.
 ## Bake once, including wind weights, then share across map rebuilds.
 
-const LEAVES := [Color("438951"), Color("62aa4d"), Color("81c54c"), Color("9cd951")]
-const BLOSSOMS := [Color("fffbe6"), Color("ffc249"), Color("ff7764"), Color("ffe6ee")]
+const LEAVES := [Color("438951"), Color("62aa4d"), Color("81c54c")]
 
 static var garden: ArrayMesh
 var tool := SurfaceTool.new()
@@ -15,12 +14,11 @@ func _ready() -> void:
 		rng.seed = 932
 		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 		meadow()
-		cottage(3.45, 1, Color("bc643c"), Color("ff7254"))
-		cottage(16.55, -1, Color("498687"), Color("fff1a4"))
+		cottage(3.45, Color("bc643c"), Color("ff7254"))
+		cottage(16.55, Color("498687"), Color("fff1a4"))
 		entrance(5.5, 9.0, -1)
 		entrance(14.5, 9.0, 1)
 		entrance(7.5, 17.0, 1)
-		lab()
 		canopy()
 		garden = tool.commit()
 	mesh = garden
@@ -51,7 +49,7 @@ func timber(p: Vector3, size: Vector3, ink: Color) -> void:
 		quad(p + c - x - y, p + c + x - y, p + c + x + y, p + c - x + y, c.normalized(), ink)
 
 
-# Low faceted domes for stepping stones, flower centres and clumps of foliage.
+# Low faceted domes for flower centres and lantern hoods.
 func dome(p: Vector3, size: Vector3, ink: Color, sides := 7) -> void:
 	var angle := rng.randf_range(0, TAU)
 	var tip := p + Vector3.UP * size.y
@@ -87,18 +85,7 @@ func bloom(p: Vector3, r: float, ink: Color) -> void:
 	dome(p, Vector3(0.38, 0.5, 0.38) * r, Color("ffa82a"), 5)
 
 
-func shrub(p: Vector3, r: float) -> void:
-	dome(p, Vector3(1, 1.25, 1) * r, LEAVES[0])
-	for i in 24:
-		var a := rng.randf_range(0, TAU)
-		var d := rng.randf_range(0.1, 0.89)
-		var root := p + Vector3(cos(a) * d, (1.0 - d) * 0.82, sin(a) * d) * r
-		leaf(
-			root, r * 0.58, r * rng.randf_range(0.36, 0.75), r * 0.25, LEAVES[rng.randi_range(0, 3)]
-		)
-
-
-func cottage(x: float, mirror: int, wood: Color, flower: Color) -> void:
+func cottage(x: float, wood: Color, flower: Color) -> void:
 	# Sill boxes sit below the glass and clear the moving door.
 	var box := Vector3(x, 0.56, 9.01)
 	timber(box, Vector3(1.24, 0.23, 0.32), wood)
@@ -119,61 +106,30 @@ func cottage(x: float, mirror: int, wood: Color, flower: Color) -> void:
 		bloom(
 			p + Vector3(0, rng.randf_range(0.135, 0.21), 0.08),
 			0.093,
-			flower if i % 3 else BLOSSOMS[0]
+			flower if i % 3 else Color("fffbe6")
 		)
-	shrub(Vector3(x - mirror * 0.89, 0, 9.12), 0.34)
-	shrub(Vector3(x + mirror * 0.96, 0, 9.12), 0.24)
 
 
 func meadow() -> void:
-	# Fringes beneath the canopy, leaving the exit to Route 101 open.
-	for i in 65:
-		var u := rng.randf_range(0.3, 19.7)
-		var v := rng.randf_range(0.35, 1.75)
-		var p := Vector3(u, 0, v + 1.6)
-		match i % 4:
-			0:
-				p = Vector3(v - 0.8, 0, u)
-			1:
-				p = Vector3(20.8 - v, 0, u)
-			2:
-				p = Vector3(u, 0, 21 - v)
-			3:
-				if abs(u - 10) < 2.2:
-					continue
-		shrub(p, rng.randf_range(0.27, 0.52))
-	for i in 820:
+	# Leave the walking surface open. A few short blades pick up the breeze.
+	for i in 235:
 		var x := rng.randf_range(0, 20)
 		var z := rng.randf_range(1, 20)
 		if (abs(x - 4.5) < 2.6 or abs(x - 15.5) < 2.6) and z > 4.9 and z < 9:
 			continue
 		if x > 3 and x < 10 and z > 12.9 and z < 17.3:
 			continue
-		if abs(x - 10) < 1.1 and z < 11 or abs(z - 10.4) < 0.92 and abs(x - 10) < 5:
+		if z >= 9 and z < 10 and (abs(x - 5.5) < 0.65 or abs(x - 14.5) < 0.65):
 			continue
-		if abs(x - 11) < 0.9 and z < 18 or abs(z - 17.5) < 0.65 and abs(x - 9) < 2:
-			continue
-		if z < 10 and (abs(x - 5.5) < 0.7 or abs(x - 14.5) < 0.7):
+		if z >= 17 and z < 18 and abs(x - 7.5) < 0.65:
 			continue
 		var root := Vector3(x, 0, z)
-		var r := rng.randf_range(0.06, 0.16)
-		for j in 4:
-			leaf(root, r * rng.randf_range(0.5, 1.3), r, r * 0.19, LEAVES[rng.randi_range(1, 3)])
-		if i % 12 == 0:
-			for j in 3:
-				var p := (
-					root
-					+ Vector3(rng.randf_range(-0.12, 0.12), r * 0.85, rng.randf_range(-0.12, 0.12))
-				)
-				bloom(p, rng.randf_range(0.054, 0.083), BLOSSOMS[rng.randi_range(0, 2)])
+		var r := rng.randf_range(0.045, 0.1)
+		for j in 3:
+			leaf(root, r * rng.randf_range(0.5, 1.3), r, r * 0.16, Color("82bd79"))
 
 
-# Low flagstones set flush in the worn soil. Leave all doors and signs usable.
 func entrance(x: float, z: float, side: int) -> void:
-	for i in 3:
-		var step := Vector3(x + side * (0.08 if i == 1 else -0.07), 0.012, z + 0.16 + i * 0.34)
-		var size := Vector3(0.44 - i * 0.065, 0.018, 0.164 - i * 0.02)
-		dome(step, size, Color("d4bd9f"), 9)
 	# Brass porch lantern with a dark hood and rail.
 	var lamp := Vector3(x + side * 0.77, 1.21, z - 0.01)
 	timber(lamp, Vector3(0.15, 0.27, 0.16), Color("ffdb79"))
@@ -184,27 +140,9 @@ func entrance(x: float, z: float, side: int) -> void:
 	dome(lamp + Vector3.UP * 0.18, Vector3(0.16, 0.11, 0.16), Color("855041"), 6)
 
 
-func lab() -> void:
-	# Two specimen beds below Birch's windows.
-	for x in [5.24, 9.28]:
-		var bed := Vector3(x, 0.13, 17.04)
-		timber(bed, Vector3(1.13, 0.24, 0.41), Color("945139"))
-		timber(bed + Vector3.UP * 0.1, Vector3(1.21, 0.08, 0.47), Color("cb8759"))
-		for i in 5:
-			var p := bed + Vector3(-0.45 + i * 0.22, 0.14, 0)
-			for j in 8:
-				leaf(p, 0.2, rng.randf_range(0.18, 0.45), 0.065, LEAVES[j % 4])
-			bloom(p + Vector3(0, 0.36, 0.06), 0.112, Color("ac9eff"))
-
-
-# Small clusters of understory near the trunks. A handful of leaves slip
-# down through gaps in the crowns. UV.y offsets their drift cycles.
+# UV.y offsets the drift cycles of leaves falling from the canopy.
 func canopy() -> void:
-	for x in [1.4, 3.2, 6.7, 7.8, 12.5, 15.1, 17.7]:
-		for i in 4:
-			var p := Vector3(x + rng.randf_range(-0.55, 0.55), 0, rng.randf_range(2.1, 3.0))
-			shrub(p, rng.randf_range(0.25, 0.46))
-	for i in 30:
+	for i in 10:
 		var root := Vector3(rng.randf_range(0.1, 19.9), 0, rng.randf_range(2.1, 4.2))
 		if i % 2 == 0:
 			root = Vector3(

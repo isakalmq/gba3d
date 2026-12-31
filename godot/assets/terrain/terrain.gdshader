@@ -123,12 +123,12 @@ void fragment() {
 		vec2 local = world_pos.xz - landscape_rect.xy;
 		vec2 edge = min(local, landscape_rect.zw - local);
 		float weight = smoothstep(0.0, 1.5, min(edge.x, edge.y));
-		vec3 lawn = texture(landscape_map, local / landscape_rect.zw).rgb;
+		vec4 lawn = texture(landscape_map, local / landscape_rect.zw);
 		// Moving patches of cool shade under the outer canopy.
 		float shade = 1.0 - smoothstep(2.0, 5.3, min(edge.x, edge.y));
 		float dapple = vnoise(vec3(local * 1.6, TIME * 0.23));
-		lawn *= 1.0 - shade * smoothstep(0.35, 0.78, dapple) * vec3(0.072, 0.042, 0.018);
-		base = mix(base, lawn, weight);
+		lawn.rgb *= 1.0 - shade * smoothstep(0.35, 0.78, dapple) * vec3(0.072, 0.042, 0.018);
+		base = mix(base, lawn.rgb, weight * lawn.a);
 	}
 	// Vertex alpha is the fraction of daylight reaching the passage. Its end is the game's dark
 	// grey, not black: a cave goes on in there.

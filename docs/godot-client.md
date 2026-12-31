@@ -401,6 +401,7 @@ The paired resources in `godot/assets/landscape/` use the map name as their stem
 `WorldTerrain::landscape` prefers the current map and otherwise checks its neighbours
 so the town remains visible from Route 101. It supports one painting at a time,
 on level ground at height zero. The terrain shader fades the edges over 1.5 tiles.
+The painting’s alpha channel reveals the original sand at the three doors.
 
 - Run `python3 tools/littleroot_meadow.py` with NumPy and Pillow to regenerate the lawn,
   then reimport the texture with mipmaps and no size limit.
