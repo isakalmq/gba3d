@@ -101,7 +101,7 @@ vec4 painted(float index, vec2 point, vec2 dx, vec2 dy) {
 float grass_fringe(vec2 p, vec2 gradient, float pixel, float ragged) {
 	float clump = smoothstep(0.18, 0.8, vnoise(vec3(p * 2.8, 4.1)));
 	vec2 across = vec2(p.x + 0.19 * p.y, p.y - 0.24 * p.x);
-	vec2 phase = across * 8.5 + 0.75 * ragged + clump;
+	vec2 phase = across * 7.0 + 0.75 * ragged + clump;
 	// Random lengths along each axis meet at the base of each blade.
 	vec2 height = vec2(hash(vec3(floor(phase.x), 5.0, 7.0)), hash(vec3(floor(phase.y), 3.0, 9.0)));
 	vec2 blades = (1.0 - abs(fract(phase) * 2.0 - 1.0)) * (0.25 + 0.75 * height);
@@ -109,7 +109,7 @@ float grass_fringe(vec2 p, vec2 gradient, float pixel, float ragged) {
 	float blade = mix(blades.y, blades.x, along_x);
 	// Resolve to the average length when a blade gets smaller than a pixel.
 	blade = mix(blade, 0.31, smoothstep(0.025, 0.08, pixel));
-	return (0.028 + 0.085 * clump) + (0.135 + 0.175 * clump) * blade;
+	return (0.04 + 0.12 * clump) + (0.22 + 0.25 * clump) * blade;
 }
 
 // Some grounds end in a crisp, slightly ragged line with a darker rim, as in the games (sand, a
@@ -180,7 +180,7 @@ vec3 ground_edge(vec3 base, vec3 p, inout vec4 weights, inout vec4 patterns, ino
 		float tip = direction * (boundary - 0.5);
 		float shade = 1.0 - smoothstep(0.0, 0.115 + aa, abs(tip + 0.07));
 		float light = smoothstep(0.055, 0.26, spread) * (1.0 - smoothstep(0.02, 0.19, abs(tip - 0.09)));
-		tint += fade * (light * vec3(0.058, 0.038, -0.024) - shade * vec3(0.075, 0.048, 0.046));
+		tint += fade * (light * vec3(0.086, 0.054, -0.035) - shade * vec3(0.105, 0.075, 0.06));
 	}
 	float inside = smoothstep(0.5 - aa, 0.5 + aa, boundary);
 	patterns = mix(mix(pattern_weights(back.a), pattern_weights(front.a), inside), patterns, own);
