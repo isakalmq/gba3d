@@ -1,10 +1,11 @@
-// The weather over the 3D view (Snapshot::weather): rain in the air, and what it does where it
-// lands. WorldLighting turns the light for it; how it all looks is in weather_look.hpp.
+// The weather over the 3D view (Snapshot::weather): rain in the air and what it does where it
+// lands, falling ash, and a sandstorm's grains and dust. WorldLighting turns the light for it; how it all looks is in weather_look.hpp.
 #pragma once
 
 #include <random>
 
 #include <godot_cpp/classes/camera3d.hpp>
+#include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/multi_mesh_instance3d.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
 
@@ -34,16 +35,20 @@ private:
         int next = 0;
     };
     void land(const emerald::MapGrid& grid, const WorldGround& ground, float x, float z);
+    /// Fills the air round `focus` with `share` of what the look has, over `size` tiles of ground.
+    void fly(godot::MultiMeshInstance3D* batch, const AirLook& look, float share, godot::Vector3 focus,
+             godot::Vector2 size, float distance) const;
     void put(Landings& in, godot::Vector3 at, const godot::Color& custom) const;
     float random() { return std::uniform_real_distribution<float>(0, 1)(random_); }
 
     WeatherLooks looks_;
-    godot::MultiMeshInstance3D* drops_ = nullptr;
+    godot::MultiMeshInstance3D *streaks_ = nullptr, *flakes_ = nullptr, *swirls_ = nullptr;
+    godot::MeshInstance3D* veil_ = nullptr;
     Landings rings_, splashes_;
-    const godot::ShaderMaterial* rings_water_ = nullptr;   // the water the rings last took the coast from
+    const godot::ShaderMaterial* rings_water_ = nullptr; // the water the rings last took the coast from
     std::minstd_rand random_;
-    float now_ = 0;    // seconds, from 0 again now and then so the shaders' numbers stay exact
-    float due_ = 0;    // the landings owed, as a fraction of one
+    float now_ = 0; // seconds, from 0 again now and then so the shaders' numbers stay exact
+    float due_ = 0; // the landings owed, as a fraction of one
 };
 
-}  // namespace gba3d
+} // namespace gba3d

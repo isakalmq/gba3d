@@ -29,7 +29,7 @@ client/          the client (C++, a GDExtension): make client builds godot/bin/l
   src/world_rooms.*    rooms modelled piece by piece
   src/world_doors.*    the doors of placed models
   src/world_marks.*    footprints, tire tracks and ripples
-  src/world_weather.*  rain and where it lands; weather_look.* its looks
+  src/world_weather.*  rain and where it lands, ash, sandstorms; weather_look.* its looks
   src/world_reflection.*  the people mirrored in still water
   src/world_models.*   loading models, and world_meshes.* the plain meshes and materials
   src/world_plan.*     what the 3D layer builds for a map, without Godot (tested in client/tests)
@@ -702,20 +702,28 @@ took about 20 ms at every step.
 `WorldView3D::update_weather` shows `Snapshot::weather`, a little behind the game, whose colours change in steps
 (`WeatherEase`). `assets/weather/looks.json` holds how it looks, for any game:
 
-- `light`: what rain's `dark`, a lightning bolt's `flash` and a drought's `glare` multiply the sun, the sky's
-  light and the shadows by. `WorldLighting::set_weather` applies them, in rooms too. A flash lights the ground up
-  brightly with sharp shadows: it comes quickly and fades slowly, without a flicker. No bolt is drawn.
-- `rain` and `downpour`: how the drops fall (tiles and seconds), how many are in the air (`drops`, over the GBA
+- `light`: what rain's `dark`, a lightning bolt's `flash`, a drought's `glare`, `ash` and `sand` multiply the sun,
+  the sky's light and the shadows by. `WorldLighting::set_weather` applies them, in rooms too. A flash lights the
+  ground up brightly with sharp shadows: it comes quickly and fades slowly, without a flicker. No bolt is drawn.
+- `rain` and `downpour`: how the drops fall (tiles and seconds), how many are in the air (`amount`, over the GBA
   screen's ground) and how many land (`landings`, a second on each tile) in the heaviest rain.
 
-`WorldWeather` draws the rain. The streaks are one batch that `rain.gdshader` moves; each has its place in the
+`WorldWeather` draws the rain. The streaks are one batch that `streaks.gdshader` moves; each has its place in the
 world, so the rain doesn't slide along with the camera. Where a drop lands is picked at random on the ground in view:
 on water and in puddles it leaves a ring (`rain_ring.gdshader`), which stops at the coast as ripples do; on level
 ground only three tiny droplets (`rain_splash.gdshader`), never a ring; on cliffs, ledges and stairs nothing.
-Ash, sandstorms, fog and the underwater maps aren't drawn yet.
+
+In ash and in a sandstorm (`Weather::haze`), as in the game, it is mostly what flies past: `ash`'s flakes sink and sway
+(`flakes.gdshader`), and `sand`'s grains, a third of them `other_colour`, are the rain's streaks blown sideways.
+Between them turn the original's swirls (`sand_swirls`, `swirls.gdshader`): whirls of grains that widen as they drift.
+A sandstorm also has a thin veil of dust (`sand_veil`, `veil.gdshader`), thinnest round the player. It covers the
+whole picture and is not a sheet in the world, which would cut trees and houses in a hard line; its gusts lie on the
+ground the camera looks at, so they stay with the map.
+Fog and the underwater maps aren't drawn yet.
 
 The debug panel's **Weather in 3D** button, or `weather:NAME` in a script (`rain`, `thunderstorm`, `downpour`,
-`shade`, `drought`, `game`), shows a weather anywhere, in the 3D view only. It isn't kept for the next start.
+`shade`, `drought`, `ash`, `sandstorm`, `game`), shows a weather anywhere, in the
+3D view only. It isn't kept for the next start.
 
 ## Footprints, tire tracks and ripples
 
