@@ -788,7 +788,12 @@ void Gba3dMain::finish() {
 }
 
 void Gba3dMain::save_screenshot() {
-    get_viewport()->get_texture()->get_image()->save_png(String::utf8(screenshot_.c_str()));
+    auto image = get_viewport()->get_texture()->get_image();
+    if (image.is_null() || image->save_png(String::utf8(screenshot_.c_str())) != OK) {
+        UtilityFunctions::printerr(String::utf8(("can't write " + screenshot_).c_str()));
+        get_tree()->quit(1);
+        return;
+    }
     UtilityFunctions::print(String::utf8(("saved " + screenshot_).c_str()));
     get_tree()->quit();
 }

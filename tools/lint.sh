@@ -39,61 +39,54 @@ else
 fi
 
 # The C and C++ files changed since base, committed or not (deleted ones left out).
-changed=$(git diff --name-only --diff-filter=d "$base" -- 'native/src' 'native/tests' 'client/src' 'client/tests' 'host' \
-          | grep -E '\.(c|h|cpp|hpp)$' || true)
+tmp=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp"' EXIT
+if ! git diff --name-only -z --diff-filter=d "$base" -- native/src native/tests client/src client/tests host >"$tmp/files"; then
+    echo "lint: could not compare against $base" >&2
+    exit 1
+fi
+changed=()
+tidy_files=()
+while IFS= read -r -d '' f; do
+    case "$f" in *.c|*.h|*.cpp|*.hpp) changed+=("$f") ;; esac
+    # Check a changed header through the .cpp of the same name.
+    case "$f" in native/*.hpp) f="${f%.hpp}.cpp" ;; esac
+    case "$f" in native/*.cpp) [ -f "$f" ] && tidy_files+=("$f") ;; esac
+done <"$tmp/files"
 
 step "clang-format (files changed since ${base:0:10})"
 cf="$(tool clang-format)"
 if [ -z "$cf" ]; then
     echo "clang-format is not installed (apt install clang-format-$CLANG_VERSION)"; failed+=("clang-format missing")
-elif [ -z "$changed" ]; then
+elif [ ${#changed[@]} -eq 0 ]; then
     echo "clang-format: no C or C++ changes"
+elif "$cf" --dry-run --Werror "${changed[@]}"; then
+    echo "clang-format: clean"
 else
-    $cf --version | grep -q "version $CLANG_VERSION\." || echo "warning: $cf is not version $CLANG_VERSION, which CI uses; its output can differ"
-    # shellcheck disable=SC2086
-    unformatted="$($cf --dry-run $changed 2>&1 | sed -nE 's/^([^:]+):[0-9]+:[0-9]+: (warning|error): code should be clang-formatted.*/\1/p' | sort -u)"
-    if [ -n "$unformatted" ]; then
-        echo "not formatted: $unformatted"
-        # shellcheck disable=SC2086
-        failed+=("clang-format: run  $cf -i $(echo $unformatted)")
-    else
-        echo "clang-format: clean"
-    fi
+    failed+=("clang-format: check the diagnostics above; run $cf -i on unformatted files")
 fi
 
 step "clang-tidy (bridge files changed since ${base:0:10})"
 ct="$(tool clang-tidy)"
-# a changed header is checked through the .cpp of the same name
-tidy_files=$(for f in $changed; do
-    case "$f" in native/*.hpp) f="${f%.hpp}.cpp" ;; esac
-    case "$f" in native/*.cpp) [ -f "$f" ] && echo "$f" ;; esac
-done | sort -u)
 if [ -z "$ct" ]; then
     echo "clang-tidy is not installed (apt install clang-tidy-$CLANG_VERSION)"; failed+=("clang-tidy missing")
-elif [ -z "$tidy_files" ]; then
+elif [ ${#tidy_files[@]} -eq 0 ]; then
     echo "clang-tidy: no bridge changes"
+elif ! cmake -S native -B build/tidy -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >"$tmp/config" 2>&1 ||
+     [ ! -s build/tidy/compile_commands.json ]; then
+    cat "$tmp/config"
+    failed+=("clang-tidy: could not generate build/tidy/compile_commands.json")
 else
-    # a configure-only build folder, for compile_commands.json (no compiling)
-    if [ ! -f build/tidy/compile_commands.json ]; then
-        cmake -S native -B build/tidy -G Ninja -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null || failed+=("clang-tidy: cmake configure failed")
-    fi
-    rct="$(tool run-clang-tidy)"
-    if [ -n "$rct" ]; then
-        # shellcheck disable=SC2086
-        $rct -quiet -clang-tidy-binary "$(command -v "$ct")" -p build/tidy $(printf '%s$ ' $tidy_files) 2>/dev/null \
-            | grep -vE '^(clang-tidy|[0-9]+ warnings? (and [0-9]+ errors? )?generated|Suppressed|Use -header-filter|Running clang-tidy)' \
-            | tee /tmp/gba3d-tidy.$$ >/dev/null
+    # Pass exact paths, including spaces, and retain stderr and exit status on tool failures.
+    # .clang-tidy promotes findings to errors. Also catch diagnostics that exit successfully.
+    if ! printf '%s\0' "${tidy_files[@]}" | sort -zu |
+         xargs -0 -P "${JOBS:-2}" -n 1 "$ct" -p build/tidy --quiet >"$tmp/tidy" 2>&1 ||
+         grep -qE '(warning|error): ' "$tmp/tidy"; then
+        cat "$tmp/tidy"
+        failed+=("clang-tidy: check the diagnostics above")
     else
-        # shellcheck disable=SC2086
-        $ct -p build/tidy --quiet $tidy_files 2>/dev/null | tee /tmp/gba3d-tidy.$$ >/dev/null
+        echo "clang-tidy: clean"
     fi
-    if grep -qE "(warning|error): " /tmp/gba3d-tidy.$$; then
-        cat /tmp/gba3d-tidy.$$
-        failed+=("clang-tidy: fix the findings above (.clang-tidy says why each check is on)")
-    else
-        echo "clang-tidy: clean ($(echo "$tidy_files" | wc -l) file(s))"
-    fi
-    rm -f /tmp/gba3d-tidy.$$
 fi
 
 echo

@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from ground_textures import COLUMNS
+from ground_textures import COBBLE_CELL, COLUMNS
 from PIL import Image
 from scipy import ndimage
 from turf_texture import ATLAS
@@ -26,7 +26,6 @@ from turf_texture import ATLAS
 sys.path.insert(0, str(Path(__file__).resolve().parent / "heights"))
 from tilegfx import TileGraphics  # noqa: E402
 
-CELL = 7  # of the atlas's lower half, the last one: ground_textures.CELLS fills it from the first
 SIDE = 4  # pieces along a side of the cell
 GUTTER = 0.08  # of a piece, on each side (`gutter` in the shader)
 PIXELS = 16  # a metatile's side
@@ -90,8 +89,10 @@ def main() -> None:
     args = ap.parse_args()
     gfx = TileGraphics(args.decomp)
     atlas = np.array(Image.open(ATLAS).convert("RGBA"))
+    if atlas.shape[0] != atlas.shape[1]:
+        ap.error("expected a complete square ground atlas")
     cell = atlas.shape[1] / COLUMNS
-    left, top = CELL % COLUMNS * cell, (2 + CELL // COLUMNS) * cell
+    left, top = COBBLE_CELL % COLUMNS * cell, (2 + COBBLE_CELL // COLUMNS) * cell
     size = cell / SIDE
     side = PIXELS * FINE
     drawn: dict[int, np.ndarray] = {}
@@ -105,6 +106,8 @@ def main() -> None:
         )
         for x, y in places:  # the one nearest the middle, whose surroundings are most like the plaza's
             drawn.setdefault(layout[y][x], picture[y * side : (y + 2) * side, x * side : (x + 2) * side])
+    if len(PIECES) > SIDE * SIDE or set(drawn) - {NONE} != set(range(len(PIECES))):
+        ap.error("paving pieces must fit the atlas and each appear in a layout")
     mean = drawn[0][margin:-margin, margin:-margin].mean((0, 1))
     for piece in range(SIDE * SIDE):
         x0, y0 = left + piece % SIDE * size, top + piece // SIDE * size
