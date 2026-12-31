@@ -19,7 +19,7 @@ public:
     /// lie in the world; the water shows `reflection`.
     void build(const WorldPlan& plan, const emerald::MapGrid& grid, godot::Vector3 world_offset,
                const godot::Ref<godot::Texture2D>& reflection, godot::Node3D* parent);
-    /// Optional landscape painting and decorative mesh in map coordinates.
+    /// Optional lawn shade and decorative scenes in map coordinates.
     void landscape(const emerald::MapGrid& grid, const std::string& map, godot::Node3D* parent, bool enabled);
     /// Before a rebuild: forgets the water, and the terrain's node unless it is kept.
     void clear(bool keep_node);

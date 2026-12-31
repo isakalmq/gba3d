@@ -29,31 +29,27 @@ void WorldTerrain::clear(bool keep_node) {
 }
 
 void WorldTerrain::landscape(const MapGrid& grid, const std::string& map, Node3D* parent, bool enabled) {
-    if (!node_ || terrain_.is_null()) return;
-    terrain_->set_shader_parameter("landscape_rect", Vector4());
-    terrain_->set_shader_parameter("landscape_map", Variant());
-    if (!enabled) return;
+    for (const auto& material : {terrain_, ground_, water_})
+        if (material.is_valid()) material->set_shader_parameter("enhanced_shade", enabled);
+    if (!enabled || !node_) return;
     auto* loader = ResourceLoader::get_singleton();
-    auto place = [&](const std::string& name, int x, int z, int w, int h) {
+    auto place = [&](const std::string& name, int x, int z) {
         String path = String("res://assets/landscape/") + gstr(name);
-        if (!loader->exists(path + ".tscn") || !loader->exists(path + ".png")) return false;
+        if (!loader->exists(path + ".tscn")) return;
         Ref<PackedScene> scene = loader->load(path + ".tscn");
-        if (scene.is_null()) return false;
+        if (scene.is_null()) return;
         Node* root = scene->instantiate();
         auto* art = Object::cast_to<Node3D>(root);
         if (!art) {
             if (root) root->queue_free();
-            return false;
+            return;
         }
         art->set_position(Vector3(float(x), 0, float(z)));
         parent->add_child(art);
-        terrain_->set_shader_parameter("landscape_map", loader->load(path + ".png"));
-        terrain_->set_shader_parameter("landscape_rect", Vector4(float(x), float(z), float(w), float(h)));
-        return true;
     };
-    // Keep a town visible from the adjoining route. One painting per terrain material.
+    // Keep scenery visible from adjoining routes.
     auto [width, height] = grid.map_bounds();
-    if (place(map, 0, 0, width, height)) return;
+    place(map, 0, 0);
     for (const auto& link : grid.links) {
         int x = link.offset, z = link.offset;
         switch (link.direction) {
@@ -63,7 +59,7 @@ void WorldTerrain::landscape(const MapGrid& grid, const std::string& map, Node3D
             case Dir::East: x = width; break;
             default: continue;
         }
-        if (place(grid.data->map_name(link.group, link.num), x, z, link.width, link.height)) return;
+        place(grid.data->map_name(link.group, link.num), x, z);
     }
 }
 
@@ -155,8 +151,10 @@ void WorldTerrain::build(const WorldPlan& plan, const MapGrid& grid, Vector3 wor
     }
 
     if (plan.shaded) {
-        Ref<ImageTexture> mask = ImageTexture::create_from_image(
-            image(plan.shade.shade, plan.shade.width, plan.shade.depth, Image::FORMAT_R8));
+        // Coarser levels spread the existing footprints into soft shade on nearby grass.
+        auto shade = image(plan.shade.shade, plan.shade.width, plan.shade.depth, Image::FORMAT_R8);
+        shade->generate_mipmaps();
+        Ref<ImageTexture> mask = ImageTexture::create_from_image(shade);
         if (water.is_valid()) water->set_shader_parameter("contact_shade", mask);
         terrain_->set_shader_parameter("contact_shade", mask);
         ground_->set_shader_parameter("contact_shade", mask);

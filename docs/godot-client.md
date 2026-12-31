@@ -391,20 +391,22 @@ toward the facing direction. The status panel shows the player's animation (`ani
 
 ## Enhanced scenery
 
-Open **F1** or tap **DBG** and switch **Enhanced scenery** off to use the original
-ground and skip the additional mesh on slower devices. The choice takes effect in
-the current view and is saved with the panel settings. It defaults to on.
+Littleroot’s grass is the default lawn across the world. The `lawn` weight in
+`native/data/ground_looks.json` controls how much detail each ground class receives.
+The class supplies its colour, so long grass stays darker and Fortree keeps its leaf
+litter. Sand at doorsteps, worn paths, ash and thick turf use their own looks.
 
-Littleroot uses one batched garden mesh and a ground painting. Both are visual only.
-The ROM still determines tile behaviour, movement, door animations and interactions.
-The paired resources in `godot/assets/landscape/` use the map name as their stem.
-`WorldTerrain::landscape` prefers the current map and otherwise checks its neighbours
-so the town remains visible from Route 101. It supports one painting at a time,
-on level ground at height zero. The terrain shader fades the edges over 1.5 tiles.
-The painting’s alpha channel reveals the original sand at the three doors.
+Open **F1** or tap **DBG** and switch **Enhanced scenery** off to skip the wider
+moving shade around trees and buildings and the optional decorative meshes.
+The grass texture stays on. The choice takes effect immediately and is saved.
 
-- Run `python3 tools/littleroot_meadow.py` with NumPy and Pillow to regenerate the lawn,
-  then reimport the texture with mipmaps and no size limit.
+- Run `python3 tools/lawn_texture.py` with NumPy and Pillow to regenerate the lawn
+  in the upper left RGB cell of `meadow.png`. Reimport the atlas with mipmaps.
+  The terrain, grass-topped ledges and water banks share this texture and use
+  connected world coordinates. Coarser levels of the contact mask shade the grass.
+- `WorldTerrain::landscape` loads optional scenes from `godot/assets/landscape/`
+  by map name, including neighbouring maps so the town stays visible from Route 101.
+  These level-ground decorations have no effect on collision or interactions.
 - `littleroot.gd` builds the decorations in tile coordinates when the scene first loads.
   `garden.gdshader` reads wind weights and the phase of falling leaves from the UVs.
   Keep both sides of the Route 101 transition and the three thresholds visible when

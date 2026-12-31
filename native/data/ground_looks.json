@@ -9,13 +9,13 @@
    "pattern": "fine_gravel", "sand": 0.12, "colour": [0.820, 0.834, 0.829],
    "edges": {"paving.herringbone": {"rim": [0.94, 0.96, 0.99]}, "grass": {"rim": [0.96, 0.97, 1.0]}}
   },
-  "grass": {"lawn": 1, "colour": [0.64, 0.785, 0.705]},
+  "grass": {"lawn": 1, "colour": [0.620, 0.784, 0.647]},
   "grass.short": {"lawn": 1, "colour": [0.60, 0.77, 0.66]},
   "grass.path": {
    "pattern": "trodden_grass", "colour": [0.725, 0.807, 0.762],
    "edges": {"grass": {"rim": [0.85, 0.93, 0.90]}}
   },
-  "grass.tall": {"lawn": 1, "colour": [0.64, 0.785, 0.705]},
+  "grass.tall": {"lawn": 1, "colour": [0.620, 0.784, 0.647]},
   "grass.long": {"lawn": 1, "colour": [0.53, 0.69, 0.54]},
   "grass.litter": {"lawn": 0.8, "litter": 1, "colour": [0.65, 0.775, 0.665]},
   "grass.turf": {
