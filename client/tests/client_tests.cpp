@@ -97,6 +97,28 @@ TEST_SUITE("client") {
         CHECK(pres.player()->start_frame == 1);
     }
 
+    TEST_CASE("an icon over someone's head pops up and drops back") {
+        Presentation pres;
+        auto s = field(0, 4, 4);
+        pres.reset(s);
+        CHECK(pres.player()->emote == Emote::None);
+        s.frame = 10;
+        s.objects[0].emote = Emote::Exclamation;
+        pres.update(s);
+        // SpriteCB_TrainerIcons adds sYVelocity, from -5 and one more each frame, until it is back
+        int offset = 0, speed = -5;
+        for (int f = 1; f <= 20; f++) {
+            s.frame = 10 + static_cast<uint32_t>(f);
+            pres.update(s);
+            offset += speed;
+            speed = offset ? speed + 1 : 0;
+            CHECK(pres.player()->emote_rise(10 + f) == doctest::Approx(-offset / 16.f));
+        }
+        s.objects[0].emote = Emote::None;
+        pres.update(s);
+        CHECK(pres.player()->emote == Emote::None);
+    }
+
     TEST_CASE("someone buried stays down until they jump out of the ground") {
         Presentation pres;
         auto s = field(0, 4, 4);

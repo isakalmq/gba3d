@@ -4,7 +4,8 @@ import math
 
 from mathutils import Vector
 
-from headwear import Cap, peak, ribbon
+from carved import full_tail
+from headwear import Cap, half_disc, peak, ribbon
 from shapes import Surface, angles, smooth_normals, step
 
 
@@ -89,11 +90,11 @@ def newsboy_cap(part, hat, height):
             (0.24, 1.15, 1.13),
             (0.32, 1.20, 1.18),
             (0.42, 1.21, 1.19),
-            (0.54, 1.34, 1.32),
-            (0.74, 1.42, 1.40),
-            (0.94, 1.38, 1.36),
-            (top - 0.12, 1.12, 1.10),
-            (top - 0.02, 0.70, 0.68),
+            (0.54, 1.28, 1.26),
+            (0.72, 1.33, 1.31),
+            (0.92, 1.28, 1.26),
+            (top - 0.12, 1.04, 1.02),
+            (top - 0.02, 0.66, 0.64),
             (top, 0.28, 0.28),
         ],
         40,
@@ -120,16 +121,21 @@ def bucket_hat(part, hat, height):
     part("Hat").loft(
         [
             (0.42, 1.08, 1.05),
-            (0.24, 1.40, 1.36),
-            (0.17, 1.52, 1.47),
-            (0.20, 1.56, 1.51),
-            (0.26, 1.52, 1.47),
+            (0.26, 1.34, 1.30),
+            (0.20, 1.43, 1.38),
+            (0.23, 1.47, 1.42),
+            (0.29, 1.43, 1.38),
             (0.44, 1.24, 1.21),
             (0.52, 1.12, 1.09),
         ],
         32,
     )
     ribbon(part, hat, 0.42, 0.15, 1.18, 1.15)
+    if hat.get("emblem"):
+        # Half a Poké Ball that rises from the ribbon.
+        cap = Cap(1.18, 1.15, top + 1.0, lambda v: 0.56, lambda v: 0.98)
+        cap.decal(part("Emblem"), [(0.44 * x, 1 - 0.78 * z) for x, z in half_disc(1.0, 1.0)])
+        cap.decal(part("Hat"), [(0.17 * x, 1 - 0.32 * z) for x, z in half_disc(1.0, 1.0)], lift=0.03)
 
 
 def cycle_helmet(part, hat, height):
@@ -184,7 +190,8 @@ def winged_helmet(part, hat, height):
         rows.append([cap.point(a, cap.crown * math.cos(math.acos(hem(a) / cap.crown) * i / 14)) for a in longitudes])
     for puff, rise in ((1.02, -0.02), (0.97, -0.03), (0.90, 0.0), (0.87, 0.10)):
         rows.append([cap.point(a, hem(a) + rise, puff) for a in longitudes])
-    part("Hat").surface(rows)
+    shell = part("Hat")
+    shell.surface(rows)
 
     def feather(root, tip, width, bend, facing):
         a, b = Vector(root), Vector(tip)
@@ -196,9 +203,30 @@ def winged_helmet(part, hat, height):
     for s in (-1, 1):
         for tip, w in (((1.62, 0.02, 1.22), 0.22), ((1.86, 0.10, 0.88), 0.21), ((1.78, 0.18, 0.52), 0.18)):
             feather((s * 0.90, 0.02, 0.52), (s * tip[0], tip[1], tip[2]), w, (0, 0, -0.06), (0, -1, 0.2))
-    # The tail is gathered at the nape and spreads into three plumes.
-    for x, y, z, w in ((-0.42, 1.56, -1.46, 0.30), (0.05, 1.66, -1.86, 0.34), (0.50, 1.54, -1.34, 0.28)):
-        feather((0, 0.92, -0.26), (x, y, z), w, (0, 0.10, 0.10), (0, 1, 0.3))
+    # A crest runs over the top from the brow to the nape.
+    cloth = Surface(shell)
+    ridge = []
+    for i in range(21):
+        a = math.radians(-66 + 158 * i / 20)
+        at = cloth.hit((0, 0.05, 0.30), (0, math.sin(a), math.cos(a)))[0]
+        ridge.append((at, 0.13 * math.sin(math.pi * (0.06 + 0.88 * i / 20)) ** 0.5))
+    part("Band").taper(ridge, 12, flat=0.8, facing=(1, 0, 0))
+    # The hair falls out below it, tied at the nape.
+    tie = [(Vector((0, y, z)), r) for y, z, r in ((0.94, -0.28, 0.20), (1.06, -0.32, 0.28), (1.18, -0.38, 0.20))]
+    part("Band").taper(tie, 14, facing=(0, 0, 1))
+    full_tail(
+        lambda: part("Hair"),
+        (
+            (1.04, -0.34, 0.16, 0.14),
+            (1.22, -0.40, 0.30, 0.24),
+            (1.38, -0.58, 0.50, 0.32),
+            (1.44, -0.88, 0.62, 0.36),
+            (1.42, -1.24, 0.58, 0.34),
+            (1.36, -1.58, 0.42, 0.26),
+            (1.32, -1.86, 0.22, 0.15),
+            (1.34, -2.06, 0.04, 0.03),
+        ),
+    )
 
 
 HEADGEAR = {

@@ -95,6 +95,19 @@ std::vector<Ref<ShaderMaterial>> reflect(Node* root, const Node* except = nullpt
     return paints;
 }
 
+/// How far over someone's head the middle of an emote's icon is, once it has popped up, in tiles.
+constexpr float EmoteAbove = 0.5f;
+
+const char* emote_text(Emote e) {
+    switch (e) {
+        case Emote::None: break;
+        case Emote::Exclamation: return "!";
+        case Emote::Question: return "?";
+        case Emote::Heart: return "\u2665";
+    }
+    return "";
+}
+
 }  // namespace
 
 void WorldPeople::update(const GameSession& session, const MapGrid* grid, const WorldGround& ground, double frame,
@@ -158,6 +171,11 @@ void WorldPeople::update_person(Person& p, const GameSession& session, const Pre
     p.shadow->set_scale(Vector3(size, 1, size));
     p.label->set_visible(session.debug.npc_ids && !t.is_player);
     if (p.label->is_visible()) p.label->set_text(String::num_int64(t.local_id));
+    p.emote->set_visible(t.emote != Emote::None);
+    if (p.emote->is_visible()) {
+        p.emote->set_text(emote_text(t.emote));
+        p.emote->set_position(Vector3(0, head_height(p) + EmoteAbove + t.emote_rise(frame), 0));
+    }
     if (t.is_player) update_fly_bird(session, p, p.root->get_position(), delta, parent);
     // on the water (surfing), the reflection stays under them; eased as they jump on or off
     int bx = static_cast<int>(std::floor(t.to.x)) + (grid ? grid->offset : 0);
@@ -187,6 +205,8 @@ void WorldPeople::update_person(Person& p, const GameSession& session, const Pre
     Ref<StandardMaterial3D> m = p.body->get_material_override();
     if (m.is_null() || m->get_albedo() != color) p.body->set_material_override(plain_material(color));
 }
+
+float WorldPeople::head_height(const Person& p) { return p.model ? p.look->height : 1.0f; }
 
 WorldPeople::Person WorldPeople::make_person(const std::optional<CharacterLook>& look, const std::string& mount,
                                              Node* parent) {
@@ -227,7 +247,7 @@ WorldPeople::Person WorldPeople::make_person(const std::optional<CharacterLook>&
         p.root->add_child(p.body);
         p.root->add_child(nose);
     }
-    float top = p.model ? look->height : 1.0f;
+    float top = head_height(p);
     // the reflection's camera sees the person (not their shadow or label), but no things
     if (!p.thing) p.paints = reflect(p.root, p.shadow);
     p.label = memnew(Label3D);
@@ -236,6 +256,16 @@ WorldPeople::Person WorldPeople::make_person(const std::optional<CharacterLook>&
     p.label->set_font_size(48);
     p.label->set_pixel_size(0.006f);
     p.root->add_child(p.label);
+    p.emote = memnew(Label3D);
+    p.emote->set_billboard_mode(BaseMaterial3D::BILLBOARD_ENABLED);
+    p.emote->set_draw_flag(Label3D::FLAG_DISABLE_DEPTH_TEST, true);
+    p.emote->set_font_size(110);
+    p.emote->set_outline_size(36);
+    p.emote->set_pixel_size(0.006f);
+    p.emote->set_modulate(Color(0.90f, 0.20f, 0.18f));
+    p.emote->set_outline_modulate(Color(1, 1, 1));
+    p.emote->set_visible(false);
+    p.root->add_child(p.emote);
     parent->add_child(p.root);
     return p;
 }

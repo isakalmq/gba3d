@@ -12,11 +12,13 @@ from gear import (
     shoe_material,
     zip_part,
 )
-from props import bow_tie, edge_parts, ring_part, ruff_part, staff_parts, wing_parts
+from props import bow_tie, edge_parts, net_parts, ring_part, rod_parts, ruff_part, staff_parts, wing_parts
 from shapes import Part, Surface, angles, signed_pow, step
 from tailoring import (
+    BACK,
     apron_parts,
     back_bow,
+    bib_parts,
     buckle_part,
     button_parts,
     camera_parts,
@@ -32,6 +34,8 @@ from tailoring import (
     knot_parts,
     necklace_parts,
     neckwear_parts,
+    number_parts,
+    panel,
     sailor_collar,
     striped,
     vest_pockets,
@@ -39,7 +43,23 @@ from tailoring import (
 )
 
 
-def pot_belly(parts):
+# The seam of a yoke: the cloth over the shoulders, front and back.
+YOKE = 1.68
+
+
+def cut_at(profile, bands, z):
+    """Two rows close together where another colour starts, which keeps the edge crisp."""
+    for i in range(3, len(profile) - 1):
+        (z0, *a), (z1, *b) = profile[i], profile[i + 1]
+        if z1 < z < z0:
+            t = (z - z0) / (z1 - z0)
+            mixed = [p + (q - p) * t for p, q in zip(a, b)]
+            rows = [(z + 0.004, *mixed), (z - 0.004, *mixed)]
+            return profile[: i + 1] + rows + profile[i + 1 :], bands[: i + 1] + [bands[i]] * 2 + bands[i + 1 :]
+    return profile, bands
+
+
+def pot_belly(parts, size=1.0):
     """Push the front of the finished clothes out over the belt, trim and all."""
     for part in parts:
         if not set(part.bones) & {"Torso", "Abdomen", "Hips"}:
@@ -47,9 +67,9 @@ def pot_belly(parts):
         for v in part.bm.verts:
             x, y, z = v.co
             full = step(0.86, 1.16, z) * step(1.88, 1.36, z)
-            v.co.x *= 1 + 0.14 * full
+            v.co.x *= 1 + 0.14 * size * full
             # The sides turn into the belly, and the back stays straight.
-            v.co.y -= 0.32 * full * step(0.10, -0.32, y) * (1 - 0.35 * min(1, abs(x) / 0.5) ** 2)
+            v.co.y -= 0.32 * size * full * step(0.10, -0.32, y) * (1 - 0.35 * min(1, abs(x) / 0.5) ** 2)
 
 
 def clothing_parts(recipe, build):
@@ -69,6 +89,7 @@ def clothing_parts(recipe, build):
     )
     width = {
         "adult": 0.44,
+        "slim": 0.395,
         "broad": 0.525,
         "wide": 0.605,
         "elder": 0.43,
@@ -85,9 +106,11 @@ def clothing_parts(recipe, build):
     skin = Part(["Torso", "Neck"], "Skin")
     skin.loft(
         [
+            # It fills the neckline of a shirt, so that no gap shows round it from above.
             (1.62, neck * 1.20, min(neck, depth * 0.76)),
-            (1.80, neck * 1.19, neck * 1.16),
-            (1.96, neck * 0.94, neck),
+            (1.80, neck * 1.24, neck * 1.22),
+            (1.93, neck * 1.13, neck * 1.15),
+            (2.00, neck * 1.04, neck * 1.06),
             (2.12, neck * 1.26, neck * 1.22),
         ],
         16,
@@ -134,7 +157,13 @@ def clothing_parts(recipe, build):
             p.z -= 0.075 * step(1.4, 0.955, p.z) * math.cos(a)
 
     if stout:
-        profile[4:6] = [(1.74, width * 0.91, depth), (1.32, width * 1.013, depth * 1.05)]
+        # Narrower at the shoulders than at the belly.
+        profile[3:6] = [
+            (1.927, width * 0.79, depth * 0.88),
+            (1.76, width * 0.86, depth * 0.98),
+            (1.52, width * 0.97, depth * 1.06),
+            (1.24, width * 1.05, depth * 1.12),
+        ]
     if coat or jacket:
         profile = [
             (z - 0.036, rx * 0.83, ry * 0.89) if i < 4 else (z, rx * 0.89, ry * 0.96)
@@ -154,15 +183,20 @@ def clothing_parts(recipe, build):
                 (waist, width * 0.90, depth * 0.94),
             ]
         else:
+            # A broad hem, a little wider than the cloth above it.
             profile += [
-                (waist + 0.08, width * 1.03, depth * 1.10),
-                (waist, width * 1.04, depth * 1.10),
+                (waist + 0.155, width * 1.015, depth * 1.075),
+                (waist + 0.145, width * 1.045, depth * 1.105),
+                (waist + 0.06, width * 1.055, depth * 1.115),
+                (waist, width * 1.045, depth * 1.105),
                 (waist - 0.01, width * 0.93, depth * 0.98),
             ]
-        if body == "potbelly" or top.get("fitted"):
+        if body == "potbelly" or top.get("fitted") or recipe.get("belly") and not stout:
             # Rows for the curve of the belly, or of the waist.
             profile[5:6] = [(z, width, depth * 1.06) for z in (1.58, 1.46, 1.34, 1.23, 1.13)]
         bands = ["Shirt"] * (len(profile) - 1)
+        if top.get("hem_colour") and not cropped:
+            bands[-4:] = ["HemBand"] * 4
         if cropped:
             bands[-2:] = ["Skin"] * 2
         if style == "bandeau":
@@ -187,6 +221,8 @@ def clothing_parts(recipe, build):
             bands = bands[:2] + ["Shirt"] * (len(profile) - 3)
         if top.get("stripe"):
             profile, bands = striped(profile, bands, top.get("stripes", 2), crop - 0.06 if top.get("crop") else waist)
+        if top.get("yoke"):
+            profile, bands = cut_at(profile, bands, YOKE)
         panels = shirt.loft(profile, 20, warp=shape, mats=bands)
         if top.get("vneck"):
             # The lip of the neckline, between the points of the collar.
@@ -194,6 +230,10 @@ def clothing_parts(recipe, build):
                 c = face.calc_center_median()
                 if abs(c.x) < (0.20 if bare else 0.12) and c.y < 0 and c.z > (1.70 if bare else 1.78):
                     shirt.face_mat[face] = "Inside"
+        if top.get("yoke"):
+            for face in panels:
+                if face.calc_center_median().z > YOKE and face not in shirt.face_mat:
+                    shirt.face_mat[face] = "Yoke"
         if top.get("panels"):
             for face in panels:
                 x, _, z = face.calc_center_median()
@@ -246,8 +286,12 @@ def clothing_parts(recipe, build):
         def drape(p, a, i):
             if dress:
                 shape(p, a, i)
+                if p.z < start - 0.2:
+                    k = 1 + 0.030 * step(start - 0.2, z0, p.z) * math.cos(7 * a)
+                    p.x *= k
+                    p.y *= k
             elif p.z <= waist:
-                k = 1 + 0.021 * step(waist, z0, p.z) * math.cos(8 * a)
+                k = 1 + 0.040 * step(waist, z0, p.z) * math.cos(8 * a)
                 p.x *= k
                 p.y *= k
 
@@ -289,6 +333,13 @@ def clothing_parts(recipe, build):
         parts += sailor_collar(fabric, recipe.get("neckwear"))
     if bottom.get("apron") and not skirt:
         parts += long_apron(width, depth, waist, 0.42, 0.06 if stout else 0)
+        if bottom["apron"] == "bib":
+            parts += bib_parts(fabric, waist)
+            parts += back_bow(fabric, "Trim", waist)
+    if top.get("pockets") and not dress:
+        parts += vest_pockets(fabric, "Pocket", 1)
+    if top.get("number"):
+        parts += number_parts(fabric)
     if (recipe.get("hat") or {}).get("cowl"):
         parts.append(cowl_part())
     if recipe.get("neckwear", {}).get("style") == "kerchief":
@@ -305,10 +356,14 @@ def clothing_parts(recipe, build):
         parts += camera_parts()
     elif recipe.get("holds") == "staff":
         parts += staff_parts()
+    elif recipe.get("holds") == "net":
+        parts += net_parts()
+    elif recipe.get("holds") == "rod":
+        parts += rod_parts()
     if recipe.get("wings"):
         parts += wing_parts(depth)
     if recipe.get("ring"):
-        parts.append(ring_part(1.28))
+        parts += ring_part(1.28, recipe.get("ring_stripes"))
     if top.get("zip"):
         parts.append(zip_part(fabric, 1.80, 0.83 if dress else waist + 0.02))
         if top.get("pockets"):
@@ -352,8 +407,8 @@ def clothing_parts(recipe, build):
             )
             parts.append(bag)
 
-    if body == "potbelly":
-        pot_belly(parts)
+    if body == "potbelly" or recipe.get("belly"):
+        pot_belly(parts, recipe.get("belly", 1.0))
     for s, side in ((1, "L"), (-1, "R")):
         parts += arm_parts(s, side, sleeve, coat or jacket, body, top, recipe.get("gloves"))
         parts += leg_parts(
@@ -494,6 +549,15 @@ def gloved_hand(arm, ring, rows, mats, end, reach, gloves, start):
     return [thumb]
 
 
+def side_panel(leg, faces, s, x, bottom):
+    """A stripe in another colour down the outside of the leg."""
+    for f in faces if bottom.get("side") else ():
+        c = f.calc_center_median()
+        if c.z > (0.42 if bottom.get("style") in ("cropped", "shorts") else 0.22):
+            if s * (c.x - x) > 0.09 and abs(c.y - 0.02) < 0.16:
+                leg.face_mat[f] = "Side"
+
+
 def leg_parts(s, side, stance, body, skirt, bottom, trainers, barefoot=False, sandals=False):
     stout = body == "stout"
     shorts = bottom.get("style")
@@ -522,10 +586,7 @@ def leg_parts(s, side, stance, body, skirt, bottom, trainers, barefoot=False, sa
             x=x,
             mats=["Leggings"] * 2 + ["Pants"] * 5,
         )
-        for f in faces if bottom.get("side") else ():
-            c = f.calc_center_median()
-            if c.z > 0.42 and s * (c.x - x) > 0.09 and abs(c.y - 0.02) < 0.16:
-                leg.face_mat[f] = "Side"
+        side_panel(leg, faces, s, x, bottom)
     elif shorts == "bikeshorts":
         leg.loft(
             [
@@ -555,7 +616,7 @@ def leg_parts(s, side, stance, body, skirt, bottom, trainers, barefoot=False, sa
             mats=["Skin"] * 2 + ["Pants"] * 4,
         )
     elif shorts == "shorts":
-        leg.loft(
+        faces = leg.loft(
             [
                 (0.16, 0.144, 0.15),
                 (0.44, 0.15, 0.158),
@@ -568,11 +629,12 @@ def leg_parts(s, side, stance, body, skirt, bottom, trainers, barefoot=False, sa
             x=x,
             mats=["Skin"] * 2 + ["Pants"] * 4,
         )
+        side_panel(leg, faces, s, x, bottom)
     else:
         r = {"stout": 0.301, "plump": 0.245, "broad": 0.236, "wide": 0.245}.get(body, 0.211)
         # Wide trousers gather over the shoe.
         wide = 0.16 if shorts == "wide" else 0.0
-        leg.loft(
+        faces = leg.loft(
             [
                 (z, r * (w + wide * step(0.9, 0.4, z)), r * (d + wide * step(0.9, 0.4, z)))
                 for z, w, d in (
@@ -590,6 +652,7 @@ def leg_parts(s, side, stance, body, skirt, bottom, trainers, barefoot=False, sa
             power=0.90,
             mats=["Ankles"] * 3 + ["Pants"] * 4 if bottom.get("cuff_colour") else None,
         )
+        side_panel(leg, faces, s, x, bottom)
 
     extra = []
     if bottom.get("warmers"):
@@ -764,4 +827,11 @@ def coat_parts(w, d):
         patch([(0.31, 1.97), (0.40, 1.77), (0.29, 1.73), (0.20, 1.78), (0.186, 1.98)], s)
         patch([(0.19, 1.82), (0.36, 1.64), (0.16, 1.20), (0.142, 1.42)], s)
         patch([(0.30, 1.03), (0.503, 1.03), (0.51, 0.72), (0.29, 0.72)], s)
+    # A half belt on the back, with a button at both ends.
+    back = Surface(coat)
+    parts.append(panel(back, "Coat", [(1.20, 0.25), (1.18, 0.27), (1.08, 0.27), (1.06, 0.25)], 0.028, 7, BACK))
+    for s in (-1, 1):
+        button = Part(TORSO, "Coat", "hem")
+        button.oval(back.hit((s * 0.21, 0.02, 1.13), BACK)[0] + BACK * 0.035, (0.034, 0.02, 0.034), 10, 6)
+        parts.append(button)
     return parts

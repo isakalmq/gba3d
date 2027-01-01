@@ -100,6 +100,7 @@ Json to_json(const ObjectInfo& o) {
             {"buried", o.buried},
             {"unearthed", o.unearthed},
             {"stepFrames", o.step_frames},
+            {"emote", emote_name(o.emote)},
             {"plant", plant}};
 }
 

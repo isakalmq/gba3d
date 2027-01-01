@@ -15,6 +15,11 @@ const char* weather_kind_name(WeatherKind k) {
     return Names[static_cast<int>(k)];
 }
 
+const char* emote_name(Emote e) {
+    constexpr const char* Names[EmoteCount] = {"none", "exclamation", "question", "heart"};
+    return Names[static_cast<int>(e)];
+}
+
 using Json = nlohmann::ordered_json;   // document order: the first name for a value wins
 
 Data Data::parse(std::string_view text) {
@@ -123,6 +128,18 @@ Data Data::parse(std::string_view text) {
         d.plants.movement_type = p.at("movement_type").get<int>();
         for (auto& v : p.at("stages")) d.plants.stages.push_back(v.get<std::string>());
         for (auto& [kind, address] : p.at("images").items()) d.plants.kinds[address.get<uint32_t>()] = kind;
+    }
+    {
+        const Json& e = root.at("emotes");
+        std::map<std::string, Emote> names;
+        for (int i = 0; i < EmoteCount; i++) names[emote_name(static_cast<Emote>(i))] = static_cast<Emote>(i);
+        for (auto& name : e.at("templates")) d.emotes.templates.insert(d.symbol(name.get<std::string>()));
+        d.emotes.local_id = e.at("local_id").get<int>();
+        d.emotes.map_num = e.at("map_num").get<int>();
+        d.emotes.map_group = e.at("map_group").get<int>();
+        d.emotes.effect = e.at("effect").get<int>();
+        for (auto& [number, name] : e.at("kinds").items())
+            d.emotes.kinds[std::stoi(number)] = names.at(name.get<std::string>());
     }
     d.buried_movement_type = root.at("buried").at("movement_type").get<int>();
     d.buried_trainer_type = root.at("buried").at("trainer_type").get<int>();

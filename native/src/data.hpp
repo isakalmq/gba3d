@@ -34,6 +34,8 @@ constexpr int JumpHigh[] = {4, 6, 8, 10, 11, 12, 12, 12, 11, 10, 9, 8, 6, 4, 0, 
 constexpr int JumpHighPeak = 12;
 /// Frames a jump up and down on one tile takes, as high as a ledge jump.
 constexpr int InPlaceJumpFrames = 16;
+/// How fast an icon over someone's head pops up, in pixels in its first frame (trainer_see.c, SetIconSpriteData).
+constexpr int EmoteSpeed = 5;
 /// Frames a ledge jump takes, and a step walking and running when an object doesn't say.
 constexpr int JumpFrames = 32, WalkFrames = 16, RunFrames = 8;
 
@@ -129,7 +131,7 @@ constexpr Dir dir_from_byte(int v) { return v >= 1 && v <= 4 ? static_cast<Dir>(
     X(FLAG_SYS_GAME_CLEAR) X(FLAG_SYS_PC_LANETTE) X(MULTI_PC) \
     X(PLAYER_SCREEN_X) X(PLAYER_SCREEN_Y) \
     X(OBJECT_EVENT_SIZE) X(OBJECT_EVENT_GRAPHICS_ID) X(OBJECT_EVENT_MOVEMENT_TYPE) X(OBJECT_EVENT_TRAINER_TYPE) \
-    X(OBJECT_EVENT_LOCAL_ID) X(OBJECT_EVENT_ELEVATION) X(OBJECT_EVENT_COORDS) X(OBJECT_EVENT_PREVIOUS_COORDS) \
+    X(OBJECT_EVENT_LOCAL_ID) X(LOCALID_PLAYER) X(OBJECT_EVENT_MAP_NUM) X(OBJECT_EVENT_MAP_GROUP) X(OBJECT_EVENT_ELEVATION) X(OBJECT_EVENT_COORDS) X(OBJECT_EVENT_PREVIOUS_COORDS) \
     X(OBJECT_EVENT_DIRECTIONS) X(OBJECT_EVENT_MOVEMENT_ACTION) X(OBJECT_EVENT_METATILE_BEHAVIOR) \
     X(PLAYER_AVATAR_FLAGS) X(PLAYER_AVATAR_RUNNING_STATE) X(PLAYER_AVATAR_TILE_TRANSITION_STATE) \
     X(PLAYER_AVATAR_OBJECT_EVENT_ID) X(PLAYER_AVATAR_GENDER) X(PLAYER_AVATAR_FLAG_MACH_BIKE) \
@@ -171,6 +173,12 @@ class Game;
 /// The marks people leave behind them: footprints in sand (deeper ones in deep sand), a bike's
 /// tire tracks, and ripples where they move on calm water.
 enum class MarkKind : int { Footprints, DeepFootprints, TireTracks, Ripple };
+
+/// What someone feels, as an icon over their head: "!" when a trainer sees the player, say.
+enum class Emote : int { None, Exclamation, Question, Heart };
+constexpr int EmoteCount = 4;
+/// The icon's name in the data and in JSON: "none", "exclamation", "question" or "heart".
+const char* emote_name(Emote e);
 
 /// The weather on the field. Shade is rain's dark with nothing falling.
 enum class WeatherKind : int {
@@ -231,6 +239,15 @@ struct SurfMountData {
     std::vector<int> interval_masks;        // it moves when the count has none of these bits
 };
 
+/// The icons that pop up over someone's head (bpee.json's emotes): sprites made from a few templates.
+/// Which of the sprite's data[] hold what, and what each icon is.
+struct EmoteData {
+    std::set<uint32_t> templates;
+    int local_id = 0, map_num = 0, map_group = 0;   // data[]: whose head it is over
+    int effect = 0;                                 // data[]: the field effect that shows it
+    std::map<int, Emote> kinds;                     // by field effect
+};
+
 /// The plants that grow where they stand, as the game draws them: berry trees.
 struct PlantData {
     int movement_type = 0;                          // the objects that are one
@@ -282,6 +299,7 @@ public:
     WeatherData weather;
     SurfMountData surf_mount;
     PlantData plants;
+    EmoteData emotes;
     int buried_movement_type = 0,
         buried_trainer_type = 0;   // of the people who hide in the ground until they see the player
     /// Every symbol and constant the bridge reads (EMERALD_SYMBOLS, EMERALD_CONSTANTS).

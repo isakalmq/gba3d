@@ -44,6 +44,13 @@ float Presentation::Track::sunk(double frame) const {
     return 1 - std::clamp(static_cast<float>(frame - *emerged) / (gen3::InPlaceJumpFrames / 2.f), 0.f, 1.f);
 }
 
+float Presentation::Track::emote_rise(double frame) const {
+    if (emote == Emote::None) return 0;
+    // the sum of speeds that go down by one a frame, back at 0 after twice the first and one more
+    const float f = std::max(0.f, static_cast<float>(frame - emote_start));
+    return std::max(0.f, f * static_cast<float>(2 * gen3::EmoteSpeed + 1) - f * f) / 2.f / 16.f;
+}
+
 float Presentation::door_open(int x, int y, double frame) const {
     for (const Door& door : doors_)
         if (door.x == x && door.y == y)
@@ -132,6 +139,8 @@ void Presentation::sync(const Snapshot& s, bool snap) {
         else if (t.buried && !snap) t.emerged = s.frame;
         t.buried = o.buried;
         t.unearthed = o.unearthed;
+        if (o.emote != t.emote) t.emote_start = s.frame;
+        t.emote = o.emote;
         if (t.game_tile != tile) {
             float dist = std::abs(tile.x - t.game_tile.x) + std::abs(tile.y - t.game_tile.y);
             TileVec was = t.game_tile;

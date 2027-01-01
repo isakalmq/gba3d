@@ -201,4 +201,28 @@ std::optional<SurfMount> read_surf_mount(Memory& mem, const Data& d, uint32_t sb
     return std::nullopt;
 }
 
+/// The icons over people's heads (src/trainer_see.c, SpriteCB_TrainerIcons). Their data[] name the person as
+/// TryGetObjectEventIdByLocalIdAndMap looks for them: by local id, and by map for all but the players.
+void read_emotes(Memory& mem, const Data& d, std::vector<ObjectInfo>& objects) {
+    const Constants& c = d.consts;
+    const EmoteData& ed = d.emotes;
+    for (int i = 0; i < c.MAX_SPRITES; i++) {
+        const uint32_t sp = d.symbols.gSprites + static_cast<uint32_t>(i * c.SPRITE_SIZE);
+        if (!(mem.u8(sp + static_cast<uint32_t>(c.SPRITE_FLAGS)) & 1)) continue;   // inUse
+        if (!ed.templates.contains(mem.u32(sp + static_cast<uint32_t>(c.SPRITE_TEMPLATE)))) continue;
+        auto data = [&](int k) { return mem.s16(sp + static_cast<uint32_t>(c.SPRITE_DATA + k * 2)); };
+        const auto kind = ed.kinds.find(data(ed.effect));
+        if (kind == ed.kinds.end()) continue;
+        for (ObjectInfo& o : objects) {
+            const uint32_t ob = d.symbols.gObjectEvents + static_cast<uint32_t>(o.slot * c.OBJECT_EVENT_SIZE);
+            const bool here = mem.u8(ob + static_cast<uint32_t>(c.OBJECT_EVENT_MAP_NUM)) == data(ed.map_num) &&
+                              mem.u8(ob + static_cast<uint32_t>(c.OBJECT_EVENT_MAP_GROUP)) == data(ed.map_group);
+            if (o.local_id == data(ed.local_id) && (here || o.local_id >= c.LOCALID_PLAYER)) {
+                o.emote = kind->second;
+                break;
+            }
+        }
+    }
+}
+
 } // namespace emerald

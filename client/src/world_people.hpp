@@ -49,6 +49,7 @@ private:
         godot::MeshInstance3D* shadow = nullptr;
         godot::MeshInstance3D* body = nullptr;
         godot::Label3D* label = nullptr;
+        godot::Label3D* emote = nullptr;   // the icon that pops up over their head
         std::optional<CharacterLook> look;
         std::string mount;
         std::optional<float> yaw;  // which way a thing that turns faces
@@ -58,6 +59,7 @@ private:
         float lift = -1;
     };
 
+    static float head_height(const Person& p);
     Person make_person(const std::optional<CharacterLook>& look, const std::string& mount, godot::Node* parent);
     /// The track's person, made anew when their sprite or what they ride changed.
     Person& person_for(int slot, const GameSession& session, const Presentation::Track& t, godot::Node* parent);

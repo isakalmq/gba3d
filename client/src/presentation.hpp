@@ -58,6 +58,8 @@ public:
         bool unearthed = false;                   // out of the ground they were buried in
         bool buried = false;                      // hidden in the ground up to the top of the head
         std::optional<uint32_t> emerged;          // the frame they began to jump out of it
+        emerald::Emote emote = emerald::Emote::None;   // the icon over their head
+        uint32_t emote_start = 0;                      // the frame it popped up
 
         /// Position in tiles at frame (fractional frames allowed).
         TileVec at(double frame) const { return from.lerp(to, progress(frame)); }
@@ -70,6 +72,9 @@ public:
         /// How deep in the ground the object is: 1 while it is buried, 0 out of it. It comes out in the
         /// first half of its jump in place.
         float sunk(double frame) const;
+        /// How far up from its place over the head the emote's icon is, in tiles: it pops up and drops back
+        /// (SpriteCB_TrainerIcons: 5 pixels up at first, and one less every frame until it is back).
+        float emote_rise(double frame) const;
     };
 
     /// Tracks by object slot.

@@ -7,8 +7,7 @@ import math
 
 from mathutils import Vector
 
-from locks import CROPPED_SIDE, GATHERED_SIDE, JAGGED_FRINGE, PARTED_FRINGE, STRAIGHT_FRINGE, blunt, tuft
-from shapes import step
+from locks import CROPPED_SIDE, GATHERED_SIDE, JAGGED_FRINGE, PARTED_FRINGE, STRAIGHT_FRINGE, tuft
 
 # From a parting on one side, down over the other eye.
 VEILED_FRINGE = [(-74, -24, 0.02, -0.06, 0.52, 0.22), (-24, 74, 0.52, -0.20, 0.02, 0.62)]
@@ -71,10 +70,12 @@ MORE_CUTS = {
         fringe=[(-58, 24, -0.22, 0.10, 0.56, 0.26), (24, 58, 0.56, 0.06, -0.22, 0.6)],
         side=[
             (58, 118, -0.16, -0.90, -0.95, 0.5),
-            (118, 180, -0.95, -1.00, -0.99, 0.6),
+            (118, 150, -0.95, -1.00, -0.97, 0.5),
+            (150, 180, -0.97, -1.03, -0.98, 0.6),
         ],
         lift=0.24,
-        bulge=0.06,
+        bulge=0.08,
+        crown={"groove": 0.7},
         roll=(-0.16, 1.40, 0.36, 0.20, 0.20),
         sweep=4,
         ears=False,
@@ -95,11 +96,12 @@ MORE_CUTS = {
         fringe=VEILED_FRINGE,
         side=[
             (74, 104, 0.02, -0.92, -0.80, 0.5),
-            (104, 140, -0.80, -2.06, -1.96, 0.7),
-            (140, 180, -1.96, -2.24, -2.10, 0.6),
+            (104, 126, -0.80, -1.92, -1.66, 0.65),
+            (126, 152, -1.66, -2.20, -1.86, 0.5),
+            (152, 180, -1.86, -2.30, -2.02, 0.6),
         ],
         lift=0.10,
-        bulge=0.08,
+        bulge=0.13,
         flare=(0.04, 0.10),
         sweep=8,
         ears=False,
@@ -109,10 +111,10 @@ MORE_CUTS = {
     "mop": dict(
         # Shorter over the eyes than a plain bowl, as it is so thick.
         fringe=[
-            (-74, -36, 0.10, 0.14, 0.28, 0.4),
-            (-36, -8, 0.28, 0.24, 0.30, 0.55),
-            (-8, 30, 0.30, 0.24, 0.28, 0.5),
-            (30, 74, 0.28, 0.14, 0.10, 0.6),
+            (-74, -36, 0.10, 0.18, 0.40, 0.4),
+            (-36, -8, 0.40, 0.34, 0.42, 0.55),
+            (-8, 30, 0.42, 0.34, 0.40, 0.5),
+            (30, 74, 0.40, 0.18, 0.10, 0.6),
         ],
         side=[
             (74, 106, 0.10, -0.16, -0.10, 0.5),
@@ -130,27 +132,6 @@ MORE_CUTS = {
     # The same, with a long lock in front of each ear.
     "knotlocks": dict(fringe=JAGGED_FRINGE, side=GATHERED_SIDE, lift=0.09, bulge=0.07),
 }
-
-
-def mane(new, height):
-    for foot, tip, w in (
-        ((-0.30, -0.42, height - 0.10), (-0.62, -0.46, height + 0.48), 0.32),
-        ((0.12, -0.46, height - 0.08), (0.06, -0.52, height + 0.58), 0.32),
-        ((0.50, -0.34, height - 0.18), (0.86, -0.30, height + 0.42), 0.32),
-        ((-0.46, 0.14, height - 0.14), (-0.96, 0.36, height + 0.36), 0.38),
-        ((0.06, 0.20, height - 0.06), (0.10, 0.52, height + 0.52), 0.40),
-        ((0.52, 0.18, height - 0.16), (1.02, 0.44, height + 0.28), 0.38),
-        ((-0.80, 0.18, 0.34), (-1.44, 0.42, 0.30), 0.32),
-        ((0.80, 0.18, 0.34), (1.46, 0.40, 0.22), 0.32),
-        # Down the back the locks lie over each other, all pointing to the neck.
-        ((-0.40, 0.66, 0.66), (-0.92, 1.22, 0.04), 0.42),
-        ((0.40, 0.68, 0.64), (0.86, 1.24, -0.04), 0.42),
-        ((0.0, 0.76, 0.62), (0.05, 1.42, -0.10), 0.46),
-        ((-0.60, 0.70, 0.02), (-0.98, 1.06, -0.66), 0.38),
-        ((0.60, 0.70, 0.02), (0.94, 1.08, -0.74), 0.38),
-        ((0.0, 0.86, -0.02), (-0.06, 1.24, -0.98), 0.44),
-    ):
-        tuft(new, foot, tip, w, bend=(0, 0, 0.06), flat=0.8)
 
 
 def fountain(new, height):
@@ -193,59 +174,92 @@ def curl(new, points, material="Hair", flat=0.85):
     new(material).taper([(Vector((x, y, z)), r) for x, y, z, r in points], 12, flat=flat)
 
 
+def ringlet(new, points, turns):
+    """A corkscrew of hair: a full lock with a groove that winds round it."""
+    centres = [Vector(p[:3]) for p in points]
+    rows = []
+    steps = 9 * (len(points) - 1)
+    for i in range(steps + 1):
+        t = i / steps * (len(points) - 1)
+        k = min(int(t), len(points) - 2)
+        q = t - k
+        q = q * q * (3 - 2 * q)
+        at = centres[k].lerp(centres[k + 1], t - k)
+        r = points[k][3] + (points[k + 1][3] - points[k][3]) * q
+        row = []
+        for j in range(20):
+            a = math.tau * j / 20
+            wound = abs(math.sin(0.5 * a + math.pi * turns * i / steps)) ** 0.7
+            b = r * (0.72 + 0.36 * wound)
+            row.append(at + Vector((b * math.sin(a), -b * math.cos(a), 0.0)))
+        rows.append(row)
+    new().surface(rows)
+
+
 def ringlets(new, height):
+    """Two full ringlets on each side, and one behind them."""
     for s in (-1, 1):
-        for lock in (
+        for lock, turns in (
             (
-                (0.88, 0.30, -0.10, 0.12),
-                (1.10, 0.26, -0.34, 0.22),
-                (1.22, 0.16, -0.60, 0.23),
-                (1.12, 0.06, -0.84, 0.19),
-                (1.22, 0.00, -1.02, 0.12),
-                (1.40, -0.04, -1.04, 0.06),
-                (1.50, -0.04, -0.94, 0.012),
+                (
+                    (0.98, 0.12, 0.02, 0.10),
+                    (1.12, 0.12, -0.22, 0.27),
+                    (1.22, 0.10, -0.62, 0.31),
+                    (1.22, 0.08, -1.02, 0.25),
+                    (1.18, 0.06, -1.30, 0.05),
+                ),
+                3.4,
             ),
             (
-                (0.80, 0.52, -0.24, 0.12),
-                (0.92, 0.58, -0.54, 0.21),
-                (0.98, 0.52, -0.84, 0.19),
-                (0.88, 0.46, -1.06, 0.12),
-                (0.94, 0.42, -1.22, 0.012),
+                (
+                    (0.88, 0.50, -0.16, 0.12),
+                    (0.98, 0.56, -0.44, 0.29),
+                    (1.02, 0.56, -0.86, 0.30),
+                    (0.98, 0.54, -1.22, 0.22),
+                    (0.96, 0.54, -1.46, 0.05),
+                ),
+                3.6,
+            ),
+            (
+                (
+                    (0.36, 0.78, -0.30, 0.14),
+                    (0.40, 0.84, -0.62, 0.30),
+                    (0.40, 0.82, -1.08, 0.28),
+                    (0.38, 0.8, -1.48, 0.05),
+                ),
+                3.4,
             ),
         ):
-            curl(new, [(s * x, y, z, r) for x, y, z, r in lock])
+            ringlet(new, [(s * x, y, z, r) for x, y, z, r in lock], s * turns)
 
 
 def wisps(new, height):
+    """Two pale streaks that lie in the hair, from the forehead back over the crown."""
+
+    def on_top(x, y, out):
+        r = min(0.98, math.hypot(x, y) / 1.12)
+        return Vector((x, y, (height + 0.12) * (1 - r**2.4) ** (1 / 2.4) + out))
+
     for lock in (
-        (
-            (-0.10, -0.40, height - 0.08, 0.16),
-            (-0.02, -0.72, height + 0.02, 0.21),
-            (0.20, -0.84, height + 0.14, 0.18),
-            (0.42, -0.80, height + 0.26, 0.11),
-            (0.56, -0.70, height + 0.34, 0.015),
-        ),
-        (
-            (0.16, -0.20, height - 0.04, 0.18),
-            (0.36, -0.44, height + 0.08, 0.22),
-            (0.62, -0.50, height + 0.16, 0.18),
-            (0.84, -0.42, height + 0.26, 0.10),
-            (0.98, -0.32, height + 0.34, 0.015),
-        ),
+        ((-0.16, -0.98, 0.02, 0.05), (-0.04, -0.84, 0.06, 0.17), (0.12, -0.52, 0.03, 0.21), (0.32, -0.14, 0.01, 0.17)),
+        ((0.28, -0.94, 0.02, 0.04), (0.42, -0.74, 0.05, 0.14), (0.60, -0.42, 0.02, 0.17), (0.76, -0.08, 0.0, 0.13)),
     ):
-        curl(new, lock, "Accent")
+        path = [(on_top(x, y, out), r) for x, y, out, r in lock]
+        x, y, _, _ = lock[-1]
+        path.append((on_top(x + 0.10, y + 0.34, -0.03), 0.015))
+        new("Accent").taper(path, 12, flat=0.5, facing=(0.2, -0.3, 1))
 
 
 def cowlick(new, height):
     curl(
         new,
         (
-            (0.12, 0.16, height - 0.16, 0.56),
-            (0.10, 0.12, height + 0.12, 0.47),
-            (0.00, 0.04, height + 0.36, 0.34),
-            (-0.16, -0.06, height + 0.54, 0.21),
-            (-0.32, -0.14, height + 0.62, 0.10),
-            (-0.44, -0.18, height + 0.62, 0.015),
+            (0.14, 0.20, height - 0.16, 0.50),
+            (0.14, 0.14, height + 0.16, 0.43),
+            (0.06, 0.04, height + 0.46, 0.33),
+            (-0.10, -0.08, height + 0.72, 0.22),
+            (-0.32, -0.18, height + 0.90, 0.11),
+            (-0.52, -0.22, height + 0.96, 0.015),
         ),
     )
 
@@ -270,18 +284,38 @@ def puffs(new, height):
 
 
 def sidetail(new, height):
-    """Tied behind one ear, from where it sticks out."""
-    new("Accent").oval((0.92, 0.46, -0.16), (0.17, 0.19, 0.19), 12, 8)
-    curl(
-        new,
-        (
-            (0.96, 0.48, -0.16, 0.13),
-            (1.18, 0.50, -0.18, 0.31),
-            (1.46, 0.48, -0.34, 0.35),
-            (1.68, 0.44, -0.62, 0.25),
-            (1.78, 0.40, -0.92, 0.02),
-        ),
+    """A full tail, tied high at the back on one side. It rises from the tie and falls to the shoulder."""
+    new("Accent").taper(
+        [
+            (Vector((x, y, z)), r)
+            for x, y, z, r in (
+                (0.46, 0.74, 0.60, 0.20),
+                (0.50, 0.80, 0.63, 0.28),
+                (0.57, 0.89, 0.67, 0.28),
+                (0.61, 0.94, 0.69, 0.20),
+            )
+        ],
+        14,
     )
+    for lock in (
+        (
+            (0.54, 0.84, 0.64, 0.14),
+            (0.72, 1.06, 0.84, 0.32),
+            (0.98, 1.26, 0.74, 0.44),
+            (1.20, 1.36, 0.34, 0.45),
+            (1.28, 1.36, -0.14, 0.34),
+            (1.22, 1.30, -0.54, 0.16),
+            (1.26, 1.26, -0.74, 0.02),
+        ),
+        (
+            (0.54, 0.84, 0.62, 0.12),
+            (0.62, 1.16, 0.68, 0.32),
+            (0.78, 1.42, 0.34, 0.38),
+            (0.90, 1.46, -0.10, 0.28),
+            (0.86, 1.38, -0.46, 0.02),
+        ),
+    ):
+        curl(new, lock, flat=0.9)
 
 
 def twin_buns(new, height):
@@ -325,7 +359,6 @@ def knot_locks(new, height):
 
 
 MORE_EXTRAS = {
-    "mane": mane,
     "fountain": fountain,
     "ringlets": ringlets,
     "wisps": wisps,
@@ -339,21 +372,27 @@ MORE_EXTRAS = {
 
 
 def mohawk(new, height):
-    """A comb of short tufts down the middle of a shaved head, the front one curled forward."""
-    for i, (y, rise) in enumerate(
-        ((-0.62, 0.34), (-0.40, 0.42), (-0.16, 0.44), (0.10, 0.40), (0.36, 0.34), (0.60, 0.26))
+    """A crest of sharp spikes down the middle of a shaved head, all swept back."""
+    for y, rise, lean in (
+        (-0.70, 0.62, -0.16),
+        (-0.46, 0.80, 0.02),
+        (-0.18, 0.86, 0.16),
+        (0.10, 0.82, 0.28),
+        (0.38, 0.72, 0.38),
+        (0.62, 0.56, 0.44),
+        (0.80, 0.36, 0.44),
     ):
-        foot = height * (1 - abs(y / 0.95) ** 2.4) ** (1 / 2.4) - 0.10
-        lean = -0.26 if i == 0 else 0.10
+        foot = height * (1 - abs(y / 0.97) ** 2.4) ** (1 / 2.4) - 0.10
         new().taper(
             [
-                (Vector((0, y, foot)), 0.30),
-                (Vector((0, y + 0.02, foot + 0.10 + rise * 0.3)), 0.31),
-                (Vector((0, y + 0.4 * lean, foot + 0.10 + rise * 0.7)), 0.22),
-                (Vector((0, y + lean, foot + 0.10 + rise)), 0.02),
+                (Vector((0, y, foot)), 0.24),
+                (Vector((0, y + 0.08 * lean, foot + 0.10 + rise * 0.15)), 0.26),
+                (Vector((0, y + 0.40 * lean, foot + 0.10 + rise * 0.50)), 0.17),
+                (Vector((0, y + 0.80 * lean, foot + 0.10 + rise * 0.85)), 0.06),
+                (Vector((0, y + lean, foot + 0.10 + rise)), 0.01),
             ],
             12,
-            flat=0.72,
+            flat=0.85,
             facing=(1, 0, 0),
         )
 
@@ -370,37 +409,3 @@ def lone_curl(new, height):
             (0.44, 0.44, height + 0.62, 0.012),
         ),
     )
-
-
-def frizz(new, height):
-    """A mad crown of tufts round a bald forehead."""
-    for degrees, z, rise, out in (
-        (66, 0.36, 0.34, 0.56),
-        (92, 0.52, 0.62, 0.42),
-        (120, 0.50, 0.60, 0.50),
-        (150, 0.52, 0.66, 0.46),
-        (136, 0.78, 0.60, 0.22),
-        (168, 0.74, 0.62, 0.30),
-        (76, 0.06, -0.06, 0.60),
-        (106, 0.08, 0.08, 0.66),
-        (134, 0.02, 0.02, 0.68),
-        (164, 0.06, 0.06, 0.66),
-    ):
-        for s in (-1, 1):
-            # The two sides are not quite alike.
-            a = math.radians(degrees + (4 if s > 0 else -3))
-            r = (1 - (max(0, z) / height) ** 2.4) ** (1 / 2.4) - 0.12
-            foot = Vector((s * r * math.sin(a), -r * math.cos(a), z))
-            k = 1.0 + 0.12 * s * math.cos(3 * a)
-            tip = foot + Vector((s * math.sin(a) * out, -math.cos(a) * out, rise)) * k
-            blunt(new, foot, tip, 0.36)
-    # One in the middle of the back, where the two sides meet.
-    blunt(new, (0.0, 0.84, 0.40), (0.05, 1.40, 0.42), 0.48)
-    # Over the bald edge of the crown.
-    for x, lean in ((-0.44, -0.16), (0.0, 0.05), (0.42, 0.18)):
-        blunt(
-            new,
-            (x, 0.36, height - 0.22 * abs(x) - 0.14),
-            (x + lean, 0.46, height + 0.46 - 0.2 * step(0, 0.5, abs(x))),
-            0.32,
-        )

@@ -5,8 +5,9 @@ import math
 from mathutils import Matrix, Vector
 
 from emblems import magma_mark
+from locks import tuft
 from shapes import angles, hexc, step
-from stitching import Stitching
+from stitching import Stitching, Weave
 
 
 class Cap:
@@ -89,17 +90,11 @@ def half_disc(width, drop, n=14):
     ]
 
 
-# Where a knit cap's points sit: one on top, a pair behind it and a ragged row at the hem.
+# A knit cap's points: the long tip that it ends in, and a small one on either side of it.
 KNIT_POINTS = (
-    (2.35, 1.16, (0.12, 0.12, 0.56), 0.50),
-    (-2.70, 0.86, (-0.16, 0.50, 0.38), 0.50),
-    (2.62, 0.55, (0.26, 0.58, 0.16), 0.48),
-    (-2.35, 0.36, (-0.36, 0.44, 0.08), 0.46),
-    (3.10, 0.12, (0.02, 0.56, -0.10), 0.44),
-    (2.12, 0.05, (0.22, 0.20, -0.20), 0.36),
-    (-1.95, 0.02, (-0.16, 0.14, -0.20), 0.34),
-    (2.65, -0.12, (0.10, 0.26, -0.30), 0.34),
-    (-2.62, -0.12, (-0.10, 0.26, -0.30), 0.34),
+    (3.02, 0.92, (0.06, 0.66, 0.30), 0.66),
+    (2.42, 0.20, (0.20, 0.26, -0.08), 0.40),
+    (-2.42, 0.20, (-0.20, 0.26, -0.08), 0.40),
 )
 
 
@@ -136,10 +131,11 @@ def bandana(part, hat, height):
     for s, k in ((-1, 0.82), (1, 0.96)):
         # Broad leaves, folded once along the middle. No tie leaves them quite even.
         path = []
-        for t, w in ((0, 0.14), (0.12, 0.23), (0.35, 0.35), (0.62, 0.36), (0.84, 0.23), (0.97, 0.06), (1, 0.01)):
-            rise = 0.04 + 0.26 * t + 0.26 * t * t
-            path.append((knot + Vector((s * (0.06 + 1.04 * t), 0.02 - 0.04 * t, rise)) * k, w * k))
-        part("Hat").taper(path, 12, flat=0.34, facing=(0, 0.88, -0.48), crease=0.35)
+        for t, w in ((0, 0.12), (0.12, 0.20), (0.35, 0.30), (0.62, 0.36), (0.86, 0.35), (0.97, 0.24), (1, 0.12)):
+            # Thin cloth, cut straight across, that ripples a little.
+            rise = 0.04 + 0.22 * t + 0.18 * t * t + 0.05 * math.sin(math.tau * t)
+            path.append((knot + Vector((s * (0.06 + 0.92 * t), 0.02 + 0.04 * t, rise)) * k, w * k))
+        part("Hat").taper(path, 12, flat=0.17, facing=(0, 0.88, -0.48), crease=0.18)
 
 
 def straw_hat(part, hat, height):
@@ -147,7 +143,7 @@ def straw_hat(part, hat, height):
     base, top = 0.24, height + 0.34
     crown = []
     # Seams need more rings at the top, where they meet.
-    for i in ([0.1, 0.35] if hat.get("seams") else []) + list(range(1, 10)):
+    for i in ([0.1, 0.35] if hat.get("seams") or hat.get("weave") else []) + list(range(1, 10)):
         b = math.pi / 2 * i / 9
         crown.append((base + (top - base) * math.cos(b), 1.17 * math.sin(b) ** 0.72, 1.13 * math.sin(b) ** 0.72))
     crown.append((base - 0.05, 1.14, 1.10))
@@ -160,6 +156,10 @@ def straw_hat(part, hat, height):
         stitching.cover(shell, crown, seams=True, pole=True)
         rows = [0.07 + 0.055 * i for i in range(5)]
         stitching.cover(edge, profile, rings=[-d for d in rows] + rows)
+    elif hat.get("weave"):
+        straw = Weave(hexc(hat["weave"]))
+        straw.cover(shell, crown, pole=True)
+        straw.cover(edge, profile)
     ribbon(part, hat, base + 0.05, 0.19, 1.175, 1.135)
 
 
@@ -195,7 +195,7 @@ def ribbon(part, hat, z, tall, width, depth):
 def felt_hat(part, hat, height):
     """A tall crown over a brim: pinched and dented for a gentleman, flat for a uniform."""
     flat = hat["style"] == "uniform"
-    base, top = 0.30, height + (0.20 if flat else 0.42)
+    base, top = 0.30, height + (0.06 if flat else 0.42)
 
     def dent(p, a, i):
         if not flat and p.z > base + 0.45:
@@ -253,12 +253,19 @@ def visor_cap(part, hat, height):
         # Three rows of the top go with it, unless only the front panel has the colour.
         if (i < 120 and not hat.get("panel")) or (i >= 40 and abs((i % 40 - 0.5 + 20) % 40 - 20) < 6):
             cloth.face_mat[f] = "Front"
-    peak(part("Band" if hat.get("band") else "Hat"), cap, 0.60 if turned else 0.46, turned)
+    peak(part("Band" if hat.get("band") else "Hat"), cap, hat.get("peak", 0.60 if turned else 0.46), turned)
     part("Hat").oval((0, 0.035, height + 0.29), (0.10, 0.10, 0.05), 10, 6)
     if turned:
         # A half round gap, with a tuft falling out of it.
         gap = [(0.42 * math.cos(b), 1.0 - 0.95 * math.sin(b)) for b in (math.pi * i / 12 for i in range(13))]
         cap.decal(part("Hair"), gap)
+        for a, t, dx, drop, w in (
+            (-0.20, 0.45, -0.16, 0.30, 0.20),
+            (0.16, 0.40, 0.10, 0.36, 0.22),
+            (0.0, 0.25, 0.30, 0.16, 0.18),
+        ):
+            root = cap.on_band(a, t, 1.0)
+            tuft(lambda material: part(material), root, root + Vector((dx, -0.16, -drop)), w, bend=(0, -0.08, 0.04))
     elif hat.get("emblem"):
         disc = [(0.24 * math.cos(b), -0.35 + 0.62 * math.sin(b)) for b in angles(16)]
         cap.decal(part("Emblem"), disc)
@@ -400,31 +407,42 @@ def swim_cap(part, hat, height):
 
 
 def beret(part, hat, height):
-    """A wide, soft disc of felt on a narrow band, pulled back and to one side."""
+    """A soft disc of felt on a narrow band, pulled back and to one side. size is how far it
+    stands out over the band.
+    """
     cloth = part("Hat")
-    top = height + 0.24
+    top = height + 0.26
+    size = hat.get("size", 1.0)
+
+    def wide(w):
+        return 1.17 + (w - 1.17) * size if w > 1.17 else w
+
     rows = [
         (0.44, 1.00, 1.00),
         (0.42, 1.12, 1.09),
         (0.48, 1.16, 1.13),
         (0.56, 1.17, 1.14),
-        (0.62, 1.32, 1.28),
-        (0.74, 1.50, 1.44),
-        (0.90, 1.54, 1.48),
-        (top - 0.16, 1.44, 1.38),
-        (top - 0.03, 1.10, 1.06),
-        (top + 0.02, 0.60, 0.58),
-        (top + 0.03, 0.20, 0.20),
+        (0.62, 1.30, 1.26),
+        (0.72, 1.45, 1.40),
+        (0.86, 1.52, 1.46),
+        (0.98, 1.47, 1.42),
+        (top - 0.12, 1.30, 1.26),
+        (top - 0.03, 1.04, 1.00),
+        (top + 0.03, 0.66, 0.64),
+        (top + 0.05, 0.20, 0.20),
     ]
+    rows = [(z, wide(w), wide(d)) for z, w, d in rows]
 
     def slouch(p, a, i):
         k = step(0.56, 0.90, p.z)
-        p.y += 0.16 * k
-        p.x += 0.12 * k
-        p.z += 0.03 * k * math.sin(3 * a + 0.6)
+        # It sags over one ear, and the felt lies in a few soft folds.
+        side = math.sin(a - 0.5)
+        fold = 1 + 0.025 * k * math.sin(4 * a + 0.8) * step(top + 0.05, top - 0.25, p.z)
+        p.x, p.y = p.x * fold + 0.12 * k, p.y * fold + 0.12 * k
+        p.z -= 0.10 * k * max(0, side) ** 2
 
-    cloth.loft(rows, 32, warp=slouch)
-    cloth.taper([(Vector((0.10, 0.16, top - 0.02)), 0.07), (Vector((0.12, 0.18, top + 0.16)), 0.05)], 8)
+    cloth.loft(rows, 40, warp=slouch)
+    cloth.taper([(Vector((0.10, 0.14, top)), 0.07), (Vector((0.12, 0.16, top + 0.18)), 0.05)], 8)
     lean = Matrix.Rotation(math.radians(7), 3, "Y")
     for v in cloth.bm.verts:
         v.co = lean @ v.co
@@ -467,7 +485,8 @@ def chef_hat(part, hat, height):
     top = max(height + 0.66, 1.66)
 
     def pleat(p, a, i):
-        k = 1 + 0.045 * math.cos(8 * a) * step(top, 0.96, p.z)
+        # Only where the cloth is gathered into the band. The top is smooth.
+        k = 1 + 0.035 * math.cos(12 * a) * step(1.34, 1.06, p.z)
         p.x *= k
         p.y *= k
 
@@ -475,13 +494,17 @@ def chef_hat(part, hat, height):
         [
             (0.92, 0.96, 0.93),
             (0.96, 1.08, 1.05),
-            (1.08, 1.26, 1.22),
-            (1.28, 1.33, 1.29),
-            (top - 0.14, 1.24, 1.20),
-            (top - 0.02, 0.98, 0.95),
-            (top + 0.03, 0.50, 0.48),
+            (1.03, 1.19, 1.15),
+            (1.13, 1.28, 1.24),
+            (1.26, 1.33, 1.29),
+            (top - 0.24, 1.31, 1.27),
+            (top - 0.12, 1.22, 1.18),
+            (top - 0.03, 1.05, 1.02),
+            (top + 0.03, 0.80, 0.78),
+            (top + 0.06, 0.48, 0.46),
+            (top + 0.07, 0.16, 0.16),
         ],
-        48,
+        60,
         warp=pleat,
     )
 
@@ -516,9 +539,9 @@ def headdress(part, hat, height):
     part("Hat").surface(rows)
 
 
-def tip_back(parts):
+def tip_back(parts, degrees=13):
     """Push a hat up from the forehead: the camera looks down on the face."""
-    turn = Matrix.Rotation(math.radians(-13), 3, "X")
+    turn = Matrix.Rotation(math.radians(-degrees), 3, "X")
     for p in parts:
         for v in p.bm.verts:
             v.co = turn @ v.co

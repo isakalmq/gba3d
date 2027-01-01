@@ -33,6 +33,16 @@ constexpr int IdleAfterFrames = 4;   // steps are back to back; don't flicker to
 // frame 28 of its 32 (sJumpY_High), so that maps to the leap and the rest to the landing.
 constexpr float JumpClipTakeOff = 0.18f, JumpClipLand = 0.60f, JumpClipEnd = 0.85f, GameLand = 28.f / 32.f;
 
+// A blink's length, and how long the eyes stay open between two, in seconds.
+constexpr double BlinkTime = 0.13, BlinkAfterLeast = 1.8, BlinkAfterMost = 6.5;
+// A generated character's materials (tools/blender/characters): the face, and what the eyes are made of.
+constexpr const char* FaceMaterial = "Face";
+constexpr const char* EyeMaterials[] = {"Eyes", "Iris", "Pupil"};
+
+double next_blink() {
+    return Math::lerp(BlinkAfterLeast, BlinkAfterMost, static_cast<double>(UtilityFunctions::randf()));
+}
+
 /// One loaded scene per model file, shared by every character that uses it; released when
 /// the extension unloads (CharacterModel::release_scenes), before Godot checks for leaks.
 std::map<std::string, Ref<PackedScene>>* scenes = nullptr;
@@ -144,6 +154,11 @@ bool CharacterModel::load(const CharacterLook& look, WorldLighting& lighting, co
     apply_materials(model_, look.colours, look.model.starts_with("characters/generated/"));
     // WorldLighting keeps the look of generated materials, with their baked vertex colours.
     lighting.shade(model_, true);
+    faces_.clear();
+    eyes_.clear();
+    expression_ = Expression::Neutral;
+    blink_in_ = next_blink();
+    find_face(model_);
     player_ = find_first<AnimationPlayer>(model_);
     if (player_) {
         for (const char* anim : {"Idle", "Walk", "Run"})
@@ -228,7 +243,42 @@ float CharacterModel::lower_foot() const {
     return std::min(l, r);
 }
 
+void CharacterModel::find_face(Node* node) {
+    if (auto* mi = Object::cast_to<MeshInstance3D>(node); mi && mi->get_mesh().is_valid())
+        for (int i = 0; i < mi->get_mesh()->get_surface_count(); i++) {
+            Ref<Material> source = mi->get_mesh()->surface_get_material(i);
+            Ref<ShaderMaterial> own = mi->get_surface_override_material(i);
+            if (source.is_null() || own.is_null()) continue;
+            const String name = source->get_name();
+            if (name == FaceMaterial) faces_.push_back(own);
+            for (const char* part : EyeMaterials)
+                if (name == part) eyes_.push_back(own);
+        }
+    for (int i = 0; i < node->get_child_count(); i++) find_face(node->get_child(i));
+}
+
+void CharacterModel::show(Expression e) {
+    if (e == expression_) return;
+    expression_ = e;
+    for (auto& m : faces_)
+        m->set_shader_parameter("expression", static_cast<float>(e) / static_cast<float>(ExpressionCount));
+    for (auto& m : eyes_) m->set_shader_parameter("hidden", e == Expression::Shut);
+}
+
+void CharacterModel::update_face(const Presentation::Track& t, double delta) {
+    if (faces_.empty()) return;
+    if (t.emote == emerald::Emote::Exclamation) {
+        blink_in_ = next_blink();
+        show(Expression::Surprised);
+        return;
+    }
+    blink_in_ -= delta;
+    if (blink_in_ < -BlinkTime) blink_in_ = next_blink();
+    show(blink_in_ < 0 ? Expression::Shut : Expression::Neutral);
+}
+
 void CharacterModel::update_from(const Presentation::Track& t, double frame, double delta) {
+    update_face(t, delta);
     // turn toward the facing direction (fast, like the GBA's instant turn, but not a snap); a
     // character that just appeared faces the right way at once
     float want = WorldView3D::yaw(t.facing);

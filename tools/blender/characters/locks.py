@@ -18,6 +18,14 @@ JAGGED_FRINGE = [
     (16, 44, 0.36, 0.08, 0.28, 0.65),
     (44, 72, 0.28, 0.00, 0.12, 0.6),
 ]
+# Clear of the eyes, with points of different lengths.
+RAGGED_FRINGE = [
+    (-72, -44, 0.12, 0.06, 0.36, 0.45),
+    (-44, -14, 0.36, 0.20, 0.42, 0.65),
+    (-14, 18, 0.42, 0.14, 0.42, 0.7),
+    (18, 46, 0.42, 0.22, 0.34, 0.65),
+    (46, 72, 0.34, 0.06, 0.12, 0.6),
+]
 # Short at the back, clear of the ears.
 CROPPED_SIDE = [
     (72, 104, 0.12, -0.03, 0.00, 0.5),
@@ -63,12 +71,3 @@ def bow(new, at, size, material, tails=0.0):
             end = at + along * (s * size * 0.45) + Vector((0, 0, -size * tails))
             tuft(new, at, end, size * 0.20, material=material)
     new(material).oval(at + out * size * 0.12, (size * 0.22, size * 0.22, size * 0.24), 10, 6)
-
-
-def blunt(new, foot, tip, width):
-    """A thick tuft that narrows late, like a brush."""
-    a, b = Vector(foot), Vector(tip)
-    path = [
-        (a.lerp(b, t), width * w) for t, w in ((0, 1), (0.35, 0.94), (0.6, 0.76), (0.8, 0.50), (0.94, 0.24), (1, 0.07))
-    ]
-    new().taper(path, 10, flat=0.9)

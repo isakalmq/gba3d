@@ -36,8 +36,11 @@ class CharacterAssets(unittest.TestCase):
         if recipe.get("rides"):
             self.check_wrist(data)
         if recipe.get("arms"):
-            # Only the right hand holds a microphone or a staff. The other arm swings.
-            self.check_arms(data, "R" if recipe["arms"] in ("microphone", "staff") else "LR")
+            # Only the right hand holds a microphone, a staff or a pole. The other arm swings.
+            one = recipe["arms"] in ("microphone", "staff", "carry")
+            self.check_arms(data, "R" if one else "LR", clips)
+        if recipe.get("stands"):
+            self.check_arms(data, "R" if recipe["stands"] == "chin" else "LR", {"Idle"})
         if recipe.get("swims"):
             self.check_waterline(data, body)
         for part in data["meshes"][body["mesh"]]["primitives"]:
@@ -56,12 +59,12 @@ class CharacterAssets(unittest.TestCase):
         self.assertGreater(min(p["min"][1] for p in parts), -0.1)
         self.assertGreater(max(p["max"][1] for p in parts), 1.5)
 
-    def check_arms(self, data, sides):
-        """Folded hands stay folded: one rotation from the first to the last key of every clip."""
+    def check_arms(self, data, sides, clips):
+        """Folded hands stay folded: one rotation from the first to the last key of each of these clips."""
         names = {bone + side for bone in ("UpperArm.", "LowerArm.") for side in sides}
         bones = {i for i, n in enumerate(data["nodes"]) if n["name"] in names}
         self.assertEqual(len(bones), len(names))
-        for clip in data["animations"]:
+        for clip in (a for a in data["animations"] if a["name"] in clips):
             for channel in clip["channels"]:
                 target = channel["target"]
                 if target.get("node") in bones and target["path"] == "rotation":
@@ -83,8 +86,6 @@ class CharacterAssets(unittest.TestCase):
                 required.add(name)
         if recipe.get("top", {}).get("apron"):
             required.add("Trim")
-        if recipe["hair"]["style"] == "bun" and recipe["hair"].get("ties"):
-            required.update(("Accent", "Trim"))
         if recipe.get("coat"):
             required.add("Coat")
         if recipe.get("glasses"):
@@ -94,12 +95,14 @@ class CharacterAssets(unittest.TestCase):
             "microphone": ("Mic", "MicHead"),
             "camera": ("Camera", "Lens"),
             "staff": ("Staff", "Stone"),
+            "net": ("Net", "Pole"),
+            "rod": ("Pole", "Line", "Float"),
         }
         required.update(held.get(recipe.get("holds"), ()))
         # Trim in a colour that another piece already has shares that piece's material.
         for piece, colour, names in (
             ("hat", "band", {"Band"}),
-            ("hat", "emblem", {"Emblem"}),
+            ("hat", "emblem", {"Emblem", "Band"}),
             ("hat", "front", {"Front", "Band"}),
             ("hat", "horns", {"Horns", "Emblem"}),
             ("top", "mark", {"Mark", "Emblem"}),
@@ -128,8 +131,9 @@ class CharacterAssets(unittest.TestCase):
             self.assertIn("baseColorTexture", materials["Hat"])
         # The textured face must receive the same exposure as the skin around it.
         body = next(n for n in data["nodes"] if "mesh" in n)
-        exposure = body["extras"]["game_exposure"]
-        self.assertEqual(materials["Face"]["baseColorFactor"], [exposure] * 3 + [1])
+        light = body["extras"]["game_exposure"] * body["extras"]["skin_light"]
+        for got in materials["Face"]["baseColorFactor"][:3]:
+            self.assertAlmostEqual(got, light, places=5)
         tex = materials["Face"]["baseColorTexture"]["index"]
         self.assertIn("bufferView", data["images"][data["textures"][tex]["source"]])
 

@@ -22,13 +22,19 @@
 // moves. If the mount has pedals, the character pedals it, and if it has marks for the hands and
 // feet (the Pokémon the player surfs on), they rest there (mount_rider.hpp). A mount with
 // "wing_left" and "wing_right" (the bird the player flies on) flaps them.
+//
+// A generated character has expressions, as cells of its face's texture (EXPRESSIONS in
+// tools/blender/characters/generate.py). They blink now and then, and look surprised while the game
+// shows a "!" over their head.
 #pragma once
 
 #include <optional>
 #include <string>
+#include <vector>
 
 #include <godot_cpp/classes/animation_player.hpp>
 #include <godot_cpp/classes/node3d.hpp>
+#include <godot_cpp/classes/shader_material.hpp>
 #include <godot_cpp/classes/skeleton3d.hpp>
 
 #include "characters.hpp"
@@ -67,6 +73,13 @@ private:
     float lower_foot() const;
     /// Seat the character on its mount: the sitting pose, with the hips on the saddle.
     void mount(const std::string& name);
+    /// The cells of a generated face, in the texture's order.
+    enum class Expression : int { Neutral, Happy, Surprised, Angry, Shut };
+    static constexpr int ExpressionCount = 5;
+    /// Find the materials that change with the expression.
+    void find_face(godot::Node* node);
+    void show(Expression e);
+    void update_face(const Presentation::Track& t, double delta);
 
     std::optional<CharacterLook> look_;
     godot::AnimationPlayer* player_ = nullptr;
@@ -84,6 +97,9 @@ private:
     MountRider rider_;
     float crank_turn_ = 0;
     double flap_time_ = 0;
+    std::vector<godot::Ref<godot::ShaderMaterial>> faces_, eyes_;   // a generated character's own
+    Expression expression_ = Expression::Neutral;
+    double blink_in_ = 0;   // seconds until the next blink; below 0 the eyes are shut
     godot::Vector2 last_at_;
     bool last_at_set_ = false;
 };

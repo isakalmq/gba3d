@@ -414,6 +414,14 @@
    "addr": 139512772,
    "size": 24
   },
+  "sSpriteTemplate_ExclamationQuestionMark": {
+   "addr": 139790260,
+   "size": 24
+  },
+  "sSpriteTemplate_HeartIcon": {
+   "addr": 139790284,
+   "size": 24
+  },
   "gWeather": {
    "addr": 33784916,
    "size": 1872
@@ -615,11 +623,14 @@
   "PLAYER_SCREEN_X": 120,
   "PLAYER_SCREEN_Y": 72,
   "OBJECT_EVENT_SIZE": 36,
+  "LOCALID_PLAYER": 255,
   "OBJECT_EVENT_SPRITE_ID": 4,
   "OBJECT_EVENT_GRAPHICS_ID": 5,
   "OBJECT_EVENT_MOVEMENT_TYPE": 6,
   "OBJECT_EVENT_TRAINER_TYPE": 7,
   "OBJECT_EVENT_LOCAL_ID": 8,
+  "OBJECT_EVENT_MAP_NUM": 9,
+  "OBJECT_EVENT_MAP_GROUP": 10,
   "OBJECT_EVENT_ELEVATION": 11,
   "OBJECT_EVENT_COORDS": 16,
   "OBJECT_EVENT_PREVIOUS_COORDS": 20,
@@ -2835,6 +2846,21 @@
  "buried": {
   "movement_type": 63,
   "trainer_type": 3
+ },
+ "emotes": {
+  "templates": [
+   "sSpriteTemplate_ExclamationQuestionMark",
+   "sSpriteTemplate_HeartIcon"
+  ],
+  "local_id": 0,
+  "map_num": 1,
+  "map_group": 2,
+  "effect": 7,
+  "kinds": {
+   "0": "exclamation",
+   "33": "question",
+   "46": "heart"
+  }
  },
  "charmap": {
   "00": " ",

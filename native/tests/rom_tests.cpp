@@ -2170,3 +2170,35 @@ TEST_CASE("rain comes in over Route 120") {
     CHECK(dark == 1);
     CHECK(steps == 3);
 }
+
+// data/maps/Route102/map.json: Youngster Calvin at (33, 14), facing down, who sees 3 tiles. The "!" is one
+// picture for 60 frames (trainer_see.c, sSpriteAnim_Icons1), and Calvin comes over only once it is gone.
+TEST_CASE("a trainer who sees the player gets a ! over their head") {
+    auto hp = rom_states::open(State::RunningShoes);
+    auto& host = *hp;
+    RomPlay play(host);
+    play.cross(keys::Up, "ROUTE101");
+    play.cross(keys::Up, "OLDALE_TOWN");
+    play.cross(keys::Left, "ROUTE102");
+    play.walk_to(34, 16);
+    auto calvin = [&] {
+        auto& o = host.s().objects;
+        auto it = std::find_if(o.begin(), o.end(), [](auto& x) { return x.x == 33 && x.y == 14; });
+        REQUIRE(it != o.end());
+        return *it;
+    };
+    CHECK(calvin().gfx == "YOUNGSTER");
+    for (const auto& o : host.s().objects) CHECK(o.emote == Emote::None);
+    for (int i = 0; i < 60 && calvin().emote == Emote::None; i++) host.step(host.s().player->x > 33 ? keys::Left : 0);
+    CHECK(host.s().player->x == 33);
+    int shown = 0;
+    while (shown < 100 && calvin().emote != Emote::None) {
+        for (const auto& o : host.s().objects)
+            CHECK(o.emote == (o.x == 33 && o.y == 14 ? Emote::Exclamation : Emote::None));
+        host.step(0);
+        shown++;
+    }
+    // give or take the frames on which the sprite is made and taken away
+    CHECK(shown >= 59);
+    CHECK(shown <= 62);
+}

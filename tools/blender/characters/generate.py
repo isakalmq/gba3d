@@ -1,13 +1,13 @@
 """Parametric overworld characters: one rigged, animated GLB per recipe.
 
     blender -b --factory-startup -P tools/blender/characters/generate.py -- \
-        [recipes.json] [--out godot/assets/characters/generated] [--only NAME,NAME] [--blend /tmp/x.blend]
+        [recipes.json] [--out godot/assets/characters/generated] [--only NAME,NAME] [--blend /tmp/x.blend] [--draft]
 
 The style is a soft vinyl toy: a big round head, a short round body, stubby limbs with
 mitten hands, glossy 3D eyes, chunky hair with a fringe, matte pastel colours.
 Profiles, sweeps and fitted surfaces form the control meshes for a single subdivision pass.
 
-A recipe (tools/blender/characters/recipes_bpee.json) names a build (child, teen, adult,
+A recipe (tools/blender/characters/recipes_bpee.json) names a build (child, teen, adult, slim,
 broad, wide, woman, plump, stout, elder, potbelly), a skin colour, hair, an optional hat, eyes, a top, a bottom, shoes and
 extras (glasses, belt, hem stripes, a hair clip, a beard). The body is skinned to the rig of
 Quaternius's Ultimate Animated Character Pack (CC0, already in
@@ -21,9 +21,10 @@ down over the tops of the legs (its lower part follows the legs), short arms fro
 that sits partway down the forearm bone.
 
 The face is a texture on the front of the head, opaque and in the skin colour: one cell per
-expression (neutral, happy, surprised, angry) with the mouth, brows and blush, and the eyes
+expression (neutral, happy, surprised, angry, shut) with the brows and blush, and the eyes
 too for the line styles (narrow, closed). Round eyes are geometry. A client switches
-expression by moving the Face material's UV offset a quarter of the way across per step.
+expression by moving the Face material's UV offset a fifth of the way across per step, and
+leaves out the eyes' own materials (Eyes, Iris, Pupil) in the shut one.
 """
 
 import json
@@ -41,7 +42,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from contact import bake_contact
 from faces import eye_layout, face_parts
 from hair import hair_parts
-from poses import pose_arms
+from poses import pose_arms, stand, stoop
 from swimming import WATERLINE, swimmer_parts
 from wardrobe import clothing_parts
 from shapes import hexc, step
@@ -52,6 +53,15 @@ CLIPS = ("Idle", "Walk", "Run", "Jump", "SitDown")
 # Use the same linear palette scale as the rest of the Blender assets.
 with open(os.path.join(ROOT, "tools/blender/littleroot_house.py")) as f:
     GAME_EXPOSURE = float(re.search(r"^GAME_EXPOSURE = ([0-9.]+)", f.read(), re.M).group(1))
+
+# The game's light leaves skin a good deal darker than its colour here. It gets this much more
+# than the rest, and the whites of the eyes with it.
+SKIN_LIGHT = 1.22
+# How far the face looks up, in degrees. The camera looks down at 52.
+GAZE = 25
+# How much lower what is drawn on the face is at its outer end, per unit across. The camera
+# still sees the face from above, which lifts what lies further round the head.
+FACE_TILT = 0.24
 
 # ---------------------------------------------------------------------------- arguments
 
@@ -71,6 +81,10 @@ OUT = opt("--out", os.path.join(ROOT, "godot/assets/characters/generated"))
 ONLY = opt("--only")
 BLEND = opt("--blend")
 SUBDIV = int(opt("--subdiv", "1"))
+# Leaves out the baked contact shade, which takes most of the time.
+DRAFT = "--draft" in argv
+if DRAFT:
+    argv.remove("--draft")
 RECIPES = argv[0] if argv else os.path.join(os.path.dirname(__file__), "recipes_bpee.json")
 
 # ---------------------------------------------------------------------------- builds
@@ -82,6 +96,7 @@ BUILDS = {
     "teen": dict(head=0.675, aspect=1.00, jaw=1.99, jowl=0.06, legs=0.70, shoulder=0.00, stance=0.010),
     "adult": dict(head=0.575, aspect=1.03, jaw=2.045, jowl=0.06, legs=0.74, shoulder=0.10, stance=0.010),
     "broad": dict(head=0.575, aspect=1.03, jaw=2.045, jowl=0.06, legs=0.74, shoulder=0.185, stance=0.035),
+    "slim": dict(head=0.575, aspect=1.06, jaw=2.045, jowl=0.04, legs=0.76, shoulder=0.045, stance=0.000),
     "wide": dict(head=0.575, aspect=1.03, jaw=2.045, jowl=0.06, legs=0.74, shoulder=0.265, stance=0.060),
     "woman": dict(head=0.640, aspect=1.02, jaw=1.98, jowl=0.06, legs=0.70, shoulder=0.00, stance=0.010),
     "plump": dict(head=0.690, aspect=0.94, jaw=1.95, jowl=0.09, legs=0.70, shoulder=0.18, stance=0.045),
@@ -107,11 +122,11 @@ def seg_dist(p, a, b):
 # ---------------------------------------------------------------------------- face atlas
 
 CELL = 128
-EXPRESSIONS = ("neutral", "happy", "surprised", "angry")
+EXPRESSIONS = ("neutral", "happy", "surprised", "angry", "shut")
 
 
 def draw_face(recipe):
-    """A 512x128 atlas on the skin colour, one cell per expression."""
+    """An atlas on the skin colour, one cell per expression."""
     W, H = CELL * len(EXPRESSIONS), CELL
     skin = hexc(recipe.get("skin", "#F2C8A8"))
     img = np.zeros((H, W, 4), np.float32)
@@ -120,14 +135,10 @@ def draw_face(recipe):
 
     style = recipe.get("eyes", {}).get("style", "round")
     brow = hexc(recipe.get("brows", recipe.get("hair", {}).get("colour", "#302020")))
-    mouth = hexc("#9a4a4a")
     dark = hexc("#2a1e1e")
 
     def put(mask, rgb, a=1.0):
         img[mask, :3] = img[mask, :3] * (1 - a) + np.array(rgb, np.float32) * a
-
-    def oval(cx, cy, rx, ry, rgb, a=1.0):
-        put(((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2 <= 1, rgb, a)
 
     def line(x0, y0, x1, y1, w, rgb):
         d = np.array([x1 - x0, y1 - y0], np.float32)
@@ -135,15 +146,19 @@ def draw_face(recipe):
         t = np.clip(((xx - x0) * d[0] + (yy - y0) * d[1]) / L2, 0, 1)
         put((xx - (x0 + t * d[0])) ** 2 + (yy - (y0 + t * d[1])) ** 2 <= (w / 2) ** 2, rgb)
 
-    def arc(cx, cy, rx, ry, a0, a1, w, rgb, n=14):
-        pts = [(cx + rx * math.cos(a), cy + ry * math.sin(a)) for a in np.linspace(a0, a1, n)]
-        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+    def tilted(side, middle, points, w, rgb):
+        """A line with its outer end lower, so that it is level as the camera sees it."""
+        points = [(x, y - FACE_TILT * side * (x - middle)) for x, y in points]
+        for (x0, y0), (x1, y1) in zip(points, points[1:]):
             line(x0, y0, x1, y1, w, rgb)
+
+    def curve(cx, cy, rx, ry, a0, a1, n=14):
+        return [(cx + rx * math.cos(a), cy + ry * math.sin(a)) for a in np.linspace(a0, a1, n)]
 
     # Pixel rows go up (Blender's order), so y is up the face. The cell spans the head's
     # width (see the planar UVs in assemble), with the eyes where the 3D eyes sit.
     x, z, ew, eh, _, _ = eye_layout(recipe)
-    ex, ey, my = x * CELL / 2, (1 + z) * CELL / 2, (1 + z - 0.33) * CELL / 2
+    ex, ey = x * CELL / 2, (1 + z) * CELL / 2
     for k, expr in enumerate(EXPRESSIONS):
         o = k * CELL + CELL / 2
         if recipe.get("blush"):
@@ -159,26 +174,23 @@ def draw_face(recipe):
                 rim = np.exp(-(((np.hypot(u, v) - 0.965) / 0.146) ** 2))
                 shade = (0.28 + 0.17 * np.clip(v, -1, 1)) * rim
                 img[..., :3] *= 1 - shade[..., None] * np.array([0.75, 0.94, 1.0])
-            if style == "narrow" and expr != "happy":
-                line(cx - 8, ey, cx + 8, ey, 4, dark)
+            if style == "narrow" and expr not in ("happy", "shut"):
+                tilted(s, cx, [(cx - 8, ey), (cx + 8, ey)], 4, dark)
             elif style in ("narrow", "closed"):
-                arc(cx, ey - 3, 8, 6, 0.25, math.pi - 0.25, 3.5, dark)  # ^ eyes
+                tilted(s, cx, curve(cx, ey - 3, 8, 6, 0.25, math.pi - 0.25), 3.5, dark)  # ^ eyes
+            elif expr == "shut":
+                # The lid, down: a curve along the lower rim of the eye.
+                rx, ry = 0.92 * ew * CELL / 2, 0.62 * eh * CELL / 2
+                tilted(s, cx, curve(cx, ey, rx, ry, math.pi + 0.15, math.tau - 0.15), 3.6, dark)
+            stern = recipe.get("brows_always") == "stern"
             if expr == "angry":
-                line(cx - s * 11, ey + 21, cx + s * 9, ey + 15, 4.5, brow)
+                tilted(s, cx, [(cx - s * 11, ey + 14), (cx + s * 9, ey + 23)], 4.5, brow)
             elif expr == "surprised":
-                arc(cx, ey + 20, 9, 4, 0.3, math.pi - 0.3, 3.5, brow)
-            elif recipe.get("brows_always") == "stern":
-                line(cx - s * 11, ey + 16, cx + s * 9, ey + 21, 4.5, brow)
+                tilted(s, cx, curve(cx, ey + 22, 9, 5, 0.3, math.pi - 0.3), 3.5, brow)
+            elif stern:
+                tilted(s, cx, [(cx - s * 10, ey + 16.5), (cx + s * 10, ey + 21.5)], 4.2, brow)
             elif recipe.get("brows_always"):
-                arc(cx, ey + 19, 10, 3, 0.4, math.pi - 0.4, 4, brow)
-        if expr == "happy":
-            arc(o, my + 6, 9, 7, math.pi + 0.35, 2 * math.pi - 0.35, 3.5, mouth)
-        elif expr == "surprised":
-            oval(o, my, 5, 6.5, mouth)
-        elif expr == "angry":
-            arc(o, my - 6, 8, 5, 0.45, math.pi - 0.45, 3.5, mouth)
-        elif recipe.get("mouth"):
-            arc(o, my + 4, 6, 4, math.pi + 0.5, 2 * math.pi - 0.5, 3, mouth)
+                tilted(s, cx, curve(cx, ey + 19, 10, 3, 0.35, math.pi - 0.35), 3.8, brow)
 
     return packed_image("face", img)
 
@@ -205,14 +217,15 @@ ROUGH = {
 }
 
 
-def material(name, rgb, image=None):
+def material(name, rgb, image=None, light=1.0):
+    """light brightens it on top of the exposure that every material gets."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
     bsdf = nt.nodes["Principled BSDF"]
     bsdf.inputs["Roughness"].default_value = ROUGH.get(name, 0.62)
     if image is None:
-        bsdf.inputs["Base Color"].default_value = (*(v * GAME_EXPOSURE for v in lin(rgb)), 1)
+        bsdf.inputs["Base Color"].default_value = (*(v * GAME_EXPOSURE * light for v in lin(rgb)), 1)
     else:
         tex = nt.nodes.new("ShaderNodeTexImage")
         tex.image = image
@@ -223,7 +236,7 @@ def material(name, rgb, image=None):
         tint.data_type = "RGBA"
         tint.blend_type = "MULTIPLY"
         tint.inputs[0].default_value = 1
-        tint.inputs[7].default_value = (GAME_EXPOSURE,) * 3 + (1,)
+        tint.inputs[7].default_value = (GAME_EXPOSURE * light,) * 3 + (1,)
         nt.links.new(tex.outputs["Color"], tint.inputs[6])
         nt.links.new(tint.outputs[2], bsdf.inputs["Base Color"])
     return m
@@ -271,10 +284,19 @@ def trim_colours(recipe):
         "Armband": jacket.get("bands"),
         "Edge": jacket.get("edge"),
         "Buckle": recipe.get("buckle"),
-        "Pocket": jacket.get("pockets"),
+        "Pocket": jacket.get("pockets") or (top.get("pockets") if isinstance(top.get("pockets"), str) else None),
         "Goggles": goggles.get("colour"),
         "Foam": "#F4FAFF" if recipe.get("swims") else None,
         "Ring": recipe.get("ring"),
+        "RingStripe": recipe.get("ring_stripes"),
+        "Yoke": top.get("yoke") or jacket.get("yoke"),
+        "HemBand": top.get("hem_colour") or jacket.get("hem_colour"),
+        "Number": "#F8F8FC" if top.get("number") else None,
+        "Digit": top.get("number"),
+        "Net": "#F4F1E4" if recipe.get("holds") == "net" else None,
+        "Pole": {"net": "#B98A4E", "rod": "#7A5A3A"}.get(recipe.get("holds")),
+        "Line": "#F4F4F8" if recipe.get("holds") == "rod" else None,
+        "Float": "#E0404A" if recipe.get("holds") == "rod" else None,
         "Wings": recipe.get("wings"),
         "Staff": "#5A668E" if recipe.get("holds") == "staff" else None,
         "Stone": "#E8703A" if recipe.get("holds") == "staff" else None,
@@ -293,7 +315,7 @@ def trim_colours(recipe):
         "Mic": "#34363F" if recipe.get("holds") == "microphone" else None,
         "MicHead": "#C4C8D4" if recipe.get("holds") == "microphone" else None,
         "Camera": "#3C3F4A" if recipe.get("holds") == "camera" else None,
-        "Grip": "#9A9CA6" if recipe.get("holds") == "camera" else None,
+        "Grip": {"camera": "#9A9CA6", "rod": "#33363F"}.get(recipe.get("holds")),
         "Lens": "#8FA6C8" if recipe.get("holds") == "camera" else None,
         "Earring": recipe.get("earrings"),
         "Belt": recipe.get("belt") if isinstance(recipe.get("belt"), str) else None,
@@ -353,8 +375,10 @@ def assemble(recipe, name, arm, parts, hc, R):
     mats = {}
     for k, v in colours.items():
         stitches = packed_image("stitches", stitched[k].draw(hexc(v))) if k in stitched else None
-        mats[k] = material(k, hexc(v), image=stitches)
-    mats["Face"] = material("Face", (1, 1, 1), image=draw_face(recipe))
+        # Bare arms may be made as a shirt in the colour of the skin.
+        bare = k in ("Skin", "Eyes") or v.lower() == colours["Skin"].lower()
+        mats[k] = material(k, hexc(v), image=stitches, light=SKIN_LIGHT if bare else 1.0)
+    mats["Face"] = material("Face", (1, 1, 1), image=draw_face(recipe), light=SKIN_LIGHT)
     used = {p.material for p in parts} | {m for p in parts for m in p.face_mat.values()}
     if missing := used - mats.keys():
         raise ValueError(f"{name}: the recipe gives no colour for {', '.join(sorted(missing))}")
@@ -415,9 +439,9 @@ def assemble(recipe, name, arm, parts, hc, R):
             else:
                 uv.data[li].uv = (0.5 / len(EXPRESSIONS), 0.02)
 
-    # Incline the face slightly toward the high overworld camera. Do this
-    # after UV projection and about the skull centre, not the neck joint.
-    gaze = Matrix.Rotation(math.radians(-11), 3, "X")
+    # Turn the face up to the high overworld camera, or the brow would hide the eyes. Do
+    # this after UV projection and about the skull centre, not the neck joint.
+    gaze = Matrix.Rotation(math.radians(-GAZE), 3, "X")
     # re-proportion the mesh like the rig (reproportion_rig)
     pa = me.attributes["part"].data
     vpart = [0] * len(me.vertices)
@@ -576,12 +600,18 @@ def main():
         parts, hc, R = build(recipe)
         if recipe.get("arms"):
             pose_arms(arm, recipe["arms"])
+        if recipe.get("stands"):
+            stand(arm, recipe["stands"])
+        if recipe.get("stoop"):
+            stoop(arm, recipe["stoop"])
         obj, tris = assemble(recipe, name, arm, parts, hc, R)
-        bake_contact(obj, arm)
+        if not DRAFT:
+            bake_contact(obj, arm)
         if recipe.get("swims"):
             # The origin is on the surface of the water, where the game puts a swimmer.
             arm.location.z -= reshape((0, 0, WATERLINE), proportions(recipe.get("build", "teen"))[0], 0, "").z
         obj["game_exposure"] = GAME_EXPOSURE
+        obj["skin_light"] = SKIN_LIGHT
         path = os.path.join(OUT, name.lower() + ".glb")
         bpy.ops.object.select_all(action="SELECT")
         bpy.ops.export_scene.gltf(

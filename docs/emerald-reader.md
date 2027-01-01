@@ -104,6 +104,14 @@ The jump is `MOVEMENT_ACTION_JUMP_SPECIAL_*`: 32 frames and as high as a ledge j
 the coordinates moved once, as it starts. The player reports `mounting` during it. A real-ROM
 test jumps onto it in Petalburg's pond, swims out and back, and jumps off.
 
+## Icons over people's heads
+
+The "!" over a trainer who sees the player, the "?" and the heart are sprites (`trainer_see.c`,
+`SetIconSpriteData`), found by their templates. Their `data[]` say whose head it is, as a local id and a map, and
+the field effect that made them, which tells the icons apart. `bpee.json`'s `emotes` holds the templates, those
+places and the effects; the person's `ObjectInfo::emote` is set for as long as the sprite is there. The sprite rises
+5 pixels in its first frame and one less in each that follows until it is back (`gen3::EmoteSpeed`).
+
 ## Trainers in the ash
 
 A trainer with `MOVEMENT_TYPE_BURIED` (Route 113) is `buried` while their object event's `fixedPriority` flag is

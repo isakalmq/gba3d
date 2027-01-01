@@ -34,7 +34,7 @@ change, so they are better built from parameters than from pictures.
 ## Style
 
 The recipes aim for soft vinyl figures with round cheeks, large inset eyes,
-short limbs and mitten hands. Neutral faces have no mouth. The five close-up references
+short limbs and mitten hands. No face has a mouth, whatever its expression: brows and eyes carry it. The five close-up references
 correspond to `FAT_MAN`, `WOMAN_4`, `SCIENTIST_1`, `MOM` and `TWIN`. The girl in the pink
 dress is `WOMAN_4`. `LASS` uses the same hairstyle with a different part and palette.
 
@@ -99,20 +99,21 @@ to `godot/assets/characters/generated/<gfx>.glb`. This example shows the main fi
 
 | Parameter | Options |
 |---|---|
-| build | child, teen, adult, broad (an adult with a wider body), wide (wider still, but no deeper), woman, plump, stout, elder, potbelly (an elder with a round belly over the belt) |
-| hair | short, spiky, swept, long, bob, flared (one carved piece: a fringe swept to one side, chin-length sides that kick out, covers the ears), and more carved cuts: bowl, shaggy, tousled, quiff, slicked, straight, full, flipped, waved, pigtails, loops, lowtail, bows, buntails, upright (tufts straight up), spiked, sidewave (long waves swept to one side), halfup (long, with a bow at the back), topbun (all of it tied up), flicked, neat, windswept, crested, parted (two waves with a middle parting, one piece down to the nape), sleek (combed back from the forehead), veil (one long lock over an eye), curtain, bunches, sidelocks (only what falls out of a hood), tonsure (bald on top), tufted (the same with one curl left on the crown), frizz (the same with a wild crown of tufts); mohawk; and in `updos.py`: mane (spikes blown back), fountain (a high tail that falls to all sides), ringlets, wisps (combed back, with two loose wisps in the accent colour), cowlick, bouffant (full and round, with ends that curve in under the chin), puffs, cascade (down to the hips), sidetail, mop, twinbuns, topknot (with two feathers in the accent colour), knotlocks (a topknot, and a lock in front of each ear); ponytail, twintails, bun, afro, receding, bald |
+| build | child, teen, slim (a teen with narrow shoulders), adult, broad (an adult with a wider body), wide (wider still, but no deeper), woman, plump, stout, elder, potbelly (an elder with a round belly over the belt); `belly`: how much rounder the belly is |
+| hair | long, bob, flared (one carved piece: a fringe swept to one side, chin-length sides that kick out, covers the ears), and more carved cuts, the everyday ones in `crops.py`: bowl, cropped (short all round: what shows under a hat), tuft (a boy's, with a tuft that stands up on the crown), mushroom, fluffy, combed, wavy, thrown (back from the forehead), lank, cloud, bobbed, receding, shaggy, tousled, quiff, slicked; and in `carved.py`: straight, full, flipped, waved, pigtails, loops, lowtail, bows, buntails, sidewave (long waves swept to one side), halfup (long, with a bow at the back), topbun (all of it tied up), bigbun, flicked, neat, parted (two waves with a middle parting, one piece down to the nape), sleek (combed back from the forehead), veil (one long lock over an eye), curtain, bunches, sidelocks (only what falls out of a hood), tonsure (bald on top), tufted (the same with one curl left on the crown), mohawk; in `spikes.py`: upright (tufts that stand up and lean to one side), spiked, windswept, crested, mane (spikes blown back), frizz (bald on top, with a wild ring of tufts); and in `updos.py`: fountain (a high tail that falls to all sides), ringlets, wisps (combed back, with two loose wisps in the accent colour), cowlick, bouffant (full and round, with ends that curve in under the chin), puffs, cascade (down to the hips), sidetail, mop, twinbuns, topknot (with two feathers in the accent colour), knotlocks (a topknot, and a lock in front of each ear); twintails, bald |
 | head | left out: round; `square`: straight cheeks and a broad jaw |
 | hair details | colour, part (left/right), dip, sides, ties, clip |
-| hat | beanie, cap, band, bow, straw (`seams`: the thread colour of its stitching), felt, uniform (flat, with a brim all round), visor (a cap; `backwards` lets hair out of the gap; `front` is the colour of the front panel and the top, or with `panel` of the panel alone), headband (knotted behind), swimcap, hood (Team Magma's, with `horns` and `emblem` colours and `cowl`, its loose foot round the neck), scarf (a sailor's, with Team Aqua's mark), nurse (with a cross), knit (`band` and `emblem` colours, `points` at the back), bandana (`band` colour, knotted behind), beret, sailor (small and round, in a turned-up `band`), chef, headdress (a maid's frill), and in `headgear.py`: flowers (`band`: their middles), captain (white top, `band` and `emblem`), newsboy, bucket (`band`), helmet (a cyclist's, `front`: its ridges), crest (a metal band with a tall plate, `emblem`: its stone), winged (a close helmet, with plumes and a tail in the hair's colour) |
-| eyes | round, lashes, big, dot (3D), narrow, closed (drawn), iris colour, `flicks` (long lashes at the outer corner) |
+| hat | beanie, cap, band, bow, straw (`seams`: the thread colour of its stitching), felt, uniform (flat, with a brim all round), visor (a cap; `backwards` lets hair out of the gap; `front` is the colour of the front panel and the top, or with `panel` of the panel alone), headband (knotted behind), swimcap, hood (Team Magma's, with `horns` and `emblem` colours and `cowl`, its loose foot round the neck), scarf (a sailor's, with Team Aqua's mark), nurse (with a cross), knit (`band` and `emblem` colours, `points` at the back), bandana (`band` colour, knotted behind), beret, sailor (small and round, in a turned-up `band`), chef, headdress (a maid's frill), and in `headgear.py`: flowers (`band`: their middles), captain (white top, `band` and `emblem`), newsboy, bucket (`band`), helmet (a cyclist's, `front`: its ridges), crest (a metal band with a tall plate, `emblem`: its stone), winged (a close helmet, with plumes and a tail in the hair's colour); `size` (a beret's), `peak` (how far a visor reaches), `tip` (how many degrees the hat is tipped back), `weave` (a straw hat's second colour) |
+| eyes | round, lashes, big, dot (3D), narrow, closed (drawn), iris colour, `flicks` (long lashes at the outer corner), `lid` (heavy upper lids) |
 | neckwear | tie, skinny, tucked (into a sweater), cravat, ribbon, kerchief, sailor (a scarf under a sailor's collar), bow (a big bow tie), with `colour` |
 | jacket | `colour`, `style` (open, or `suit`: buttoned at the waist), `sleeves` (long/short, or `none` for a vest), `pockets` colour (a vest's), `lapels` colour, `bands` colour (metal rings round the arms), `edge` colour (braid down the front), `hem` height |
-| top | tshirt, longsleeve, tank, bandeau (bare shoulders and waist), dress, tunic (short dress over shorts), sleeves (none/short/long), hem colours, collar (true, `stand`, `points`, `sailor` (wide, over the shoulders), with `collar_colour` and `collar_stripes`, or `ruff`: folded lace), `sleeve_colour`, cuffs (with `cuff_colour`), `crop` (ends above the waist), `fitted` (drawn in at the waist), `mark` colour (Team Magma's mark on the chest), `panels` (a jersey's second colour), `zip` colour, `pockets`, `stripe` colour and number of `stripes`, `buttons` colour (in two rows with `breasted`), `crossed` (a robe's collar), `vneck` (the colour of the shirt inside a sweater, with a `rib` colour), `necklace` colour, `swimsuit` (a swimmer's; leave the top out for a bare chest), `apron` on a dress (`full` or `half`; uses trim colour) |
-| bottom | `apron` on trousers (`long`, a cook's; uses trim colour), pants, wide, shorts, briefs (very short: swimming trunks), bikeshorts, cropped (`side` and `leggings` colours), skirt (`apron`: `half`), longskirt, `socks` colour, `warmers` colour (leg warmers), `cuff_colour` (the ends of the trouser legs), `leggings` under a skirt |
+| top | tshirt, longsleeve, tank, bandeau (bare shoulders and waist), dress, tunic (short dress over shorts), sleeves (none/short/long), hem colours, collar (true, `stand`, `points`, `sailor` (wide, over the shoulders), with `collar_colour` and `collar_stripes`, or `ruff`: folded lace), `sleeve_colour`, cuffs (with `cuff_colour`), `crop` (ends above the waist), `fitted` (drawn in at the waist), `mark` colour (Team Magma's mark on the chest), `panels` (a jersey's second colour), `zip` colour, `pockets`, `stripe` colour and number of `stripes`, `buttons` colour (in two rows with `breasted`), `crossed` (a robe's collar), `vneck` (the colour of the shirt inside a sweater, with a `rib` colour), `necklace` colour, `yoke` colour (over the shoulders), `hem_colour`, `number` (a runner's, on the chest), `swimsuit` (a swimmer's; leave the top out for a bare chest), `apron` on a dress (`full` or `half`; uses trim colour) |
+| bottom | `apron` on trousers (`long`, a cook's, or `bib`; uses trim colour), pants, wide, shorts, briefs (very short: swimming trunks), bikeshorts, cropped (`side` and `leggings` colours), skirt (`apron`: `half`), longskirt, `socks` colour, `warmers` colour (leg warmers), `cuff_colour` (the ends of the trouser legs), `leggings` under a skirt |
 | gloves | `colour`, `fingers` colour (left out: fingerless), `wrist` (a wristband's two colours) |
 | bag | backpack (with a strap across the chest), hippack (on the belt), with `lid`, `buckle` and `strap` colours |
-| arms | `front` (hands folded), `back` (hands behind the back), `hold` (in front of the chest), `swim` (on the water), `microphone`, `camera`, `staff` (in the right hand), `ring` (on a swimming ring); the same in every clip |
-| extras | holds (`console`, `microphone`, `camera`, `staff`), `ring` colour (a swimming ring round the waist), `wings` colour, glasses, `lenses` (a colour for solid lenses, such as dark glasses; `round_lenses` fills a round frame), `goggles` (`colour` and `lenses`), blush, brows (`brows_always`: true or `stern`), moustache, beard (true, `jaw`, which leaves the mouth clear, `thin`, a narrow strip along the jaw, `long`, `circle` or `goatee`), moustache (true or `thin`), coat, belt (true or a colour), `belt_knot`, `belt_bow` (tied behind), `buckle` colour, pouch, `barefoot`, `sandals`, `earrings` colour, `swims` (see Swimmers), trainers (true, or `sole`, `toe`, `tongue` and `strap` colours), accent and trim colours, rides (see Rig) |
+| arms | `front` (hands folded), `back` (hands behind the back), `hold` (in front of the chest), `swim` (on the water), `microphone`, `camera`, `staff` (in the right hand), `ring` (on a swimming ring), `carry` (a pole over the shoulder); the same in every clip |
+| stance | `stands`: how someone holds their arms while they stand still (`crossed`, `hip`, `hips`, `chin`); in the other clips the arms swing. `stoop`: how many degrees the back is bent |
+| extras | holds (`console`, `microphone`, `camera`, `staff`, `net`, `rod`), `ring` colour (a swimming ring round the waist) and `ring_stripes`, `wings` colour, glasses, `lenses` (a colour for solid lenses, such as dark glasses; `round_lenses` fills a round frame), `goggles` (`colour` and `lenses`), blush, brows (`brows_always`: true or `stern`), moustache, beard (true, `jaw`, which leaves the mouth clear, `thin`, a narrow strip along the jaw, `long`, `circle` or `goatee`), moustache (true or `thin`), coat, belt (true or a colour), `belt_knot`, `belt_bow` (tied behind), `buckle` colour, pouch, `barefoot`, `sandals`, `earrings` colour, `swims` (see Swimmers), trainers (true, or `sole`, `toe`, `tongue` and `strap` colours), accent and trim colours, rides (see Rig) |
 
 ## How the models work
 
@@ -120,18 +121,24 @@ to `godot/assets/characters/generated/<gfx>.glb`. This example shows the main fi
   Catmull-Clark pass rounds the surfaces. `hair.py` layers tapered locks over a fitted
   shell, follows the scalp at the part and adds extra samples along curls.
 - **Faces.** `faces.py` fits the eye whites, coloured irises and pupils to a shared
-  curved surface. Small highlights sit above it. The generator inclines the head
-  11° toward the overworld camera after mapping the face UVs. The 512×128 face atlas
-  has neutral, happy, surprised and angry cells. Use `--expression 0` through
-  `--expression 3` in the lineup. Each step shifts the Face material's U offset by 0.25.
+  curved surface. Small highlights sit above it. After mapping the face UVs, the generator
+  turns the face 25° up (`GAZE`): the overworld camera looks down at 52°, and a face that
+  looks straight ahead folds away from it. Hair hangs straight down all the same, and the
+  eyes and brows are drawn level for that view (`FACE_TILT`). The 640×128 face atlas has
+  neutral, happy, surprised, angry and shut cells, none with a mouth. Use `--expression 0`
+  through `--expression 4` in the lineup. Each step shifts the Face material's U offset by
+  0.2, and the shut one leaves out the eyes' geometry.
+- **Skin.** The game's light leaves skin darker than its recipe colour, so skin, the face
+  and the whites of the eyes are exported `SKIN_LIGHT` brighter.
 - **Clothing.** `wardrobe.py` builds sleeves and wrists on one continuous arm.
   Stripes follow the same surface as the hem. Lab coats have a folded opening,
   lapels and raised patch pockets.
 - **Carved hair.** `carved.py` makes a hairstyle as one surface, like a vinyl figure's hair
   part. List its lobes round the head, each with its own width, length and tip. Keep them
   uneven: equal grooves look like fluted wood. A new cut is usually a row in its `CUTS` table;
-  tails, bows and tufts are added on top (`EXTRAS`). `updos.py` has the cuts that are tied up or
-  stand out, and `locks.py` the single locks that both files build with.
+  tails, bows and tufts are added on top (`EXTRAS`). `crops.py` has the short, everyday cuts, `spikes.py`
+  the ones that stand up in spikes, `updos.py` has the cuts that are tied up, and
+  `locks.py` the single locks that they all build with. Under a cap the crown lies flat.
 - **Hats.** `headwear.py` makes a cap and its band as one surface between two sloping
   edges. The knit cap's points are drawn out of the cloth itself, and the emblem is a raised
   patch that follows the band. Hats with a brim are tipped back, and the visor is short:
@@ -141,8 +148,9 @@ to `godot/assets/characters/generated/<gfx>.glb`. This example shows the main fi
   times, and the rows keep their true width on the cloth up to the top of the crown.
 - **Layers.** `tailoring.py` lays jackets, lapels, neckwear and aprons over a finished shirt or
   dress by finding its surface, so they fit any build.
-- **Arm poses.** `poses.py` replaces the arms' motion in every clip with one fixed bend, solved
-  from where the hands should be.
+- **Arm poses.** `poses.py` replaces the arms' motion in every clip (`arms`), or in Idle alone
+  (`stands`), with one fixed bend, solved from where the hands should be. A `stoop` is added to the
+  clips' own motion.
 - **Swimmers.** `swimming.py` builds only what shows above the water (`"swims": true`), with
   a ring of foam: the sea is opaque, and the game draws no more either. The model's origin is on
   the water's surface, so a look's `height` is the height above the water.
@@ -169,7 +177,7 @@ to `godot/assets/characters/generated/<gfx>.glb`. This example shows the main fi
 - The camera still favours hair and hats. The walking poses can bend the hems
   sharply, and extreme strides may expose intersections between clothes and limbs.
 - Hair follows the head rigidly. Garments use skin weights without cloth simulation.
-- The client uses the neutral expression. Geometric eyes do not blink yet.
+- The client shows the neutral, surprised and shut faces. Nothing asks for happy or angry yet.
 
 ## Plan
 
@@ -187,9 +195,8 @@ to `godot/assets/characters/generated/<gfx>.glb`. This example shows the main fi
    switch goes away. The recipes stay a build input, keyed by the same graphics names, so
    the looks data says which model a sprite uses and the recipe says what that model looks
    like.
-4. **Expressions in the game.** Give the snapshot or Presentation a way to ask for an
-   expression (for example, happy while a trainer's victory text is up, surprised on the
-   "!" emote), and set the Face material's UV offset in `CharacterModel`.
+4. **More expressions in the game.** People blink, and look surprised under a "!". Happy (for
+   example, while a trainer's victory text is up) and angry are drawn but not used.
 5. **A build target and CI check.** `make characters` regenerates every GLB; CI can render
    the lineup and fail when a recipe names an unknown part.
 6. **Other games.** The generator itself knows nothing about Emerald: a game supplies its

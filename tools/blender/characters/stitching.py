@@ -95,3 +95,30 @@ class Stitching:
         shade += (dark * 0.8 - shade) * (0.85 * fold)[..., None]
         img[..., :3] = shade + (dark - shade) * thread[..., None]
         return img
+
+
+class Weave(Stitching):
+    """Plaited straw: broad strands that pass over and under each other, all over a hat."""
+
+    STRAND = 0.115  # in head radii
+
+    def draw(self, cloth):
+        width, tall = SIZE
+        u = ((np.arange(width) + 0.5) / width)[None, :]
+        v = ((np.arange(tall) + 0.5) / tall * self.length)[:, None]
+        shade = np.zeros((tall, width))
+        for start, s, r, _, _ in self.pieces:
+            here = (v >= start - 0.05) & (v < start + s[-1] + 0.05)
+            along = (v - start) / self.STRAND
+            row = np.floor(along)
+            # Fewer strands where the hat is narrow, a whole number of them in each panel.
+            radius = np.interp((row + 0.5) * self.STRAND, s, r)
+            count = np.maximum(1, np.round(math.tau / PANELS * radius / (1.7 * self.STRAND)))
+            across = u * count + 0.5 * (row % 2)
+            # Dark in the gaps between the strands, and where one dives under the next.
+            gap = np.maximum(np.abs(along - row - 0.5), 0.92 * np.abs(across - np.floor(across) - 0.5))
+            shade += here * (np.clip((gap - 0.30) / 0.20, 0, 1) ** 2 + 0.16 * (np.floor(across) + row) % 2 * 0.5)
+        img = np.ones((tall, width, 4), np.float32)
+        cloth, dark = np.array(cloth), np.array(self.thread)
+        img[..., :3] = cloth + (dark - cloth) * np.clip(shade, 0, 1)[..., None]
+        return img
