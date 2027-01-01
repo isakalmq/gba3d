@@ -476,6 +476,11 @@ def assemble(recipe, name, arm, parts, hc, R):
             # Keep the wide upper thigh inside the waistband during a high step.
             blend = step(0.6 * k, 0.95 * k, z)
             weights = [(1 - blend, p.bones[0]), (blend, "Hips")]
+        elif p.region == "apron" and z < k + 0.2:
+            # Flat in front of the trousers: it goes as far forward as the thigh behind it.
+            blend = step(k + 0.2, 0.8 * k, z)
+            left = step(-0.20, 0.20, x)
+            weights = [(1 - blend, "Hips"), (blend * left, "UpperLeg.L"), (blend * (1 - left), "UpperLeg.R")]
         elif p.region in ("seat", "hem") and z < k:
             # Ease in each thigh from the centre of the garment, without
             # snapping across the midline on alternate steps.

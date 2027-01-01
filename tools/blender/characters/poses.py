@@ -13,11 +13,12 @@ from mathutils import Quaternion, Vector
 # elbow points. The right hand mirrors it. `roll` turns the hand about the forearm. A pose with
 # "L" and "R" bends each arm in its own way, and leaves an arm that it doesn't name to the clips.
 POSES = {
-    # One hand in the other. The elbows stay out to the sides and the hands up: seen from above,
-    # forearms that point down and forward make one big V.
+    # One hand in the other, close to the waist. The elbows stay out to the sides: seen from above,
+    # forearms that point down and forward make one big V, and from the side raised hands reach
+    # the chin.
     "front": {
-        "L": dict(hand=(0.04, -0.62, 1.49), elbow=(1.0, -0.4, -0.2), roll=0.3),
-        "R": dict(hand=(0.08, -0.52, 1.44), elbow=(1.0, -0.4, -0.2), roll=0.3),
+        "L": dict(hand=(0.04, -0.55, 1.33), elbow=(1.0, 0.1, -0.1), roll=0.3),
+        "R": dict(hand=(0.08, -0.46, 1.29), elbow=(1.0, 0.1, -0.1), roll=0.3),
     },
     "back": dict(hand=(0.09, 0.44, 1.28), elbow=(1.0, 0.55, -0.35), roll=-0.4),
     # Resting on the water, on either side of the chest.
@@ -26,8 +27,8 @@ POSES = {
     "microphone": {"R": dict(hand=(0.13, -0.66, 1.66), elbow=(1.0, 0.25, -0.7), roll=0.9)},
     # A camera on the left shoulder: one hand under it, the other on its lens.
     "camera": {
-        "L": dict(hand=(0.44, -0.82, 2.22), elbow=(1.0, 0.1, -0.8), roll=0.6),
-        "R": dict(hand=(-0.06, -0.90, 2.30), elbow=(1.0, 0.1, -0.7), roll=0.9),
+        "L": dict(hand=(0.28, -0.76, 1.98), elbow=(1.0, 0.1, -0.8), roll=0.6),
+        "R": dict(hand=(-0.05, -0.68, 2.06), elbow=(1.0, 0.1, -0.7), roll=0.9),
     },
     # The right hand on a staff that stands beside the body.
     "staff": {"R": dict(hand=(0.62, -0.44, 1.56), elbow=(1.0, 0.3, -0.7), roll=0.9)},
@@ -42,11 +43,6 @@ POSES = {
 STANDS = {
     "hip": {"L": dict(out=(0.19, 0.02, 1.13), elbow=(1.0, 0.35, 0.25), roll=0.4)},
     "hips": dict(out=(0.19, 0.02, 1.13), elbow=(1.0, 0.35, 0.25), roll=0.4),
-    "crossed": {
-        "L": dict(out=(-0.44, -0.50, 1.44), elbow=(1.0, 0.15, -0.6), roll=0.7),
-        "R": dict(out=(-0.36, -0.58, 1.54), elbow=(1.0, 0.15, -0.5), roll=0.7),
-    },
-    "chin": {"R": dict(out=(-0.24, -0.58, 1.78), elbow=(1.0, 0.0, -1.0), roll=0.9)},
 }
 # The mitten's middle, along the arm and off the bone's axis (wardrobe.arm_parts).
 HAND = Vector((1.20, 0.125, 0.076))

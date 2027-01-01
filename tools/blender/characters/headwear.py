@@ -258,16 +258,16 @@ def visor_cap(part, hat, height):
     peak(part("Band" if hat.get("band") else "Hat"), cap, hat.get("peak", 0.60 if turned else 0.46), turned)
     part("Hat").oval((0, 0.035, height + 0.29), (0.10, 0.10, 0.05), 10, 6)
     if turned:
-        # A half round gap, with a tuft falling out of it.
+        # A half round gap, with a flat fringe falling out of it, combed to one side.
         gap = [(0.42 * math.cos(b), 1.0 - 0.95 * math.sin(b)) for b in (math.pi * i / 12 for i in range(13))]
         cap.decal(part("Hair"), gap)
         for a, t, dx, drop, w in (
-            (-0.20, 0.45, -0.16, 0.30, 0.20),
-            (0.16, 0.40, 0.10, 0.36, 0.22),
-            (0.0, 0.25, 0.30, 0.16, 0.18),
+            (-0.20, 0.30, -0.05, 0.19, 0.20),
+            (0.18, 0.30, 0.07, 0.17, 0.19),
+            (0.0, 0.25, 0.03, 0.25, 0.22),
         ):
             root = cap.on_band(a, t, 1.0)
-            tuft(lambda material: part(material), root, root + Vector((dx, -0.16, -drop)), w, bend=(0, -0.08, 0.04))
+            tuft(lambda material: part(material), root, root + Vector((dx, -0.05, -drop)), w, bend=(0, -0.05, 0.02))
     elif hat.get("emblem"):
         disc = [(0.24 * math.cos(b), -0.35 + 0.62 * math.sin(b)) for b in angles(16)]
         cap.decal(part("Emblem"), disc)

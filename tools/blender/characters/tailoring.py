@@ -472,7 +472,7 @@ def sailor_collar(cloth, tie):
 
 def long_apron(width, depth, waist, hem, forward=0.0):
     """A cook's apron over trousers, tied round the waist and open behind."""
-    apron = Part(TORSO, "Trim", "hem")
+    apron = Part(TORSO, "Trim", "hem" if forward else "apron")
     rows = []
     # Over a big belly it is tied higher and lies closer.
     rise = 0.13 if forward else 0
@@ -513,7 +513,7 @@ def microphone_parts():
 def camera_parts():
     """A television camera on the left shoulder, in front of the eye that looks through it."""
     parts = []
-    x, z = 0.30, 2.46
+    x, z = 0.24, 2.24
 
     def tube(material, sections, power=1.0, n=20):
         """Cross sections from the back to the front: (y, half width, half height[, up])."""

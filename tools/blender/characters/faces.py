@@ -284,7 +284,8 @@ def face_parts(recipe, build, centre):
             part("Hair").sweep(path, 10)
 
     if recipe.get("beard") == "long":
-        # It grows from the chin and hangs down over the chest.
+        # It grows from the chin and hangs down over the chest, also when the face looks up.
+        hang = math.radians(36)
         rows = []
         for z, w, d, y in (
             (-0.50, 0.10, 0.06, -0.80),
@@ -298,7 +299,10 @@ def face_parts(recipe, build, centre):
             row = []
             for a in angles(20):
                 k = 1 + 0.07 * math.cos(5 * a)
-                row.append(point(w * k * math.sin(a), y - d * k * math.cos(a), z))
+                dy, dz = y - d * k * math.cos(a) + 0.78, z + 0.56
+                turn = hang * step(0.0, -0.3, dz)
+                dy, dz = dy * math.cos(turn) - dz * math.sin(turn), dz * math.cos(turn) + dy * math.sin(turn)
+                row.append(point(w * k * math.sin(a), dy - 0.78, dz - 0.56))
             rows.append(row)
         part("Hair").surface(rows)
     elif recipe.get("beard") == "circle":
