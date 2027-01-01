@@ -40,22 +40,17 @@ CROPS = {
         flare=(0.05, 0.16),
         sweep=10,
     ),
-    # Thick at the sides, with a few short locks over a high forehead.
+    # Short and close, with a few short locks over a high forehead.
     "fluffy": dict(
         fringe=[
-            (-70, -40, 0.10, 0.14, 0.40, 0.4),
-            (-40, -4, 0.40, 0.26, 0.44, 0.6),
-            (-4, 34, 0.44, 0.24, 0.40, 0.6),
-            (34, 70, 0.40, 0.12, 0.10, 0.6),
+            (-70, -40, 0.12, 0.26, 0.50, 0.5),
+            (-40, -4, 0.50, 0.36, 0.52, 0.6),
+            (-4, 34, 0.52, 0.34, 0.50, 0.6),
+            (34, 70, 0.50, 0.24, 0.12, 0.5),
         ],
-        side=[
-            (70, 104, 0.10, -0.12, -0.04, 0.5),
-            (104, 142, -0.04, -0.44, -0.36, 0.5),
-            (142, 180, -0.36, -0.52, -0.44, 0.5),
-        ],
-        lift=0.13,
-        bulge=0.13,
-        flare=(0.04, 0.10),
+        side=CROPPED_SIDE,
+        lift=0.08,
+        bulge=0.09,
         sweep=8,
     ),
     # Combed over neatly from a parting on the left.

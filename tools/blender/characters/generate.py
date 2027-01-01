@@ -188,7 +188,7 @@ def draw_face(recipe):
             elif expr == "surprised":
                 tilted(s, cx, curve(cx, ey + 22, 9, 5, 0.3, math.pi - 0.3), 3.5, brow)
             elif stern:
-                tilted(s, cx, [(cx - s * 10, ey + 16.5), (cx + s * 10, ey + 21.5)], 4.2, brow)
+                tilted(s, cx, [(cx - s * 12, ey + 13.5), (cx + s * 11, ey + 23)], 5.2, brow)
             elif recipe.get("brows_always"):
                 tilted(s, cx, curve(cx, ey + 19, 10, 3, 0.35, math.pi - 0.35), 3.8, brow)
 

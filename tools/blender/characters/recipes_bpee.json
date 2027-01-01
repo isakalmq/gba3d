@@ -249,7 +249,7 @@
     },
     "MAN_3": {
       "build": "adult", "skin": "#F6C8A4",
-      "hair": {"style": "shaggy", "colour": "#EDB22E"},
+      "hair": {"style": "shaggy", "colour": "#EDB22E", "points": true},
       "eyes": {"style": "round", "colour": "#5A3A1C"},
       "top": {"style": "tshirt", "colour": "#F8F4F2"},
       "jacket": {"colour": "#D8364A"},
@@ -258,7 +258,7 @@
     },
     "MAN_4": {
       "build": "teen", "skin": "#F6C8A4",
-      "hair": {"style": "shaggy", "colour": "#3F5272"},
+      "hair": {"style": "shaggy", "colour": "#3F5272", "points": true},
       "eyes": {"style": "round", "colour": "#2E3A54"},
       "top": {"style": "tshirt", "colour": "#C4C4CC", "stripe": "#C8609A", "stripes": 1, "yoke": "#6E7286"},
       "bottom": {"style": "wide", "colour": "#46587A"},
@@ -571,7 +571,7 @@
       "hair": {"style": "sleek", "colour": "#DE3A48"},
       "eyes": {"style": "round", "colour": "#7A2A2A"}, "brows_always": "stern",
       "top": {"style": "longsleeve", "colour": "#3C3B47", "collar": "stand", "collar_colour": "#3C3B47", "mark": "#E04A56"},
-      "jacket": {"colour": "#A01E38", "hem": 0.62, "lapels": "#7E162C"},
+      "jacket": {"colour": "#BC2438", "hem": 0.62, "lapels": "#96192C"},
       "bottom": {"style": "pants", "colour": "#3C3B47"},
       "shoes": "#2A2932"
     },
@@ -811,7 +811,7 @@
     },
     "CONTEST_JUDGE": {
       "build": "elder", "skin": "#F6C8A4",
-      "hair": {"style": "thrown", "colour": "#A6A6CC"}, "moustache": true,
+      "hair": {"style": "thrown", "colour": "#A6A6CC", "points": true}, "moustache": true,
       "eyes": {"style": "round", "colour": "#3A3A4A"}, "brows_always": true,
       "top": {"style": "longsleeve", "colour": "#F4F4FA", "collar": "points", "collar_colour": "#F4F4FA"},
       "jacket": {"colour": "#4C8E2A", "style": "suit"},

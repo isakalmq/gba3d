@@ -40,37 +40,40 @@ def on_head(degrees, r, height, sink=0.10):
 
 
 def upright(new, height):
-    """A rough brush like a flame: one mass that stands up, with points that all lean the same way."""
+    """A rough brush like a flame: one mass that stands up in points, leaning out to both sides."""
     y = 0.06
     new().loft(
         [
             (height - 0.42, 0.90, 0.88, 0.0, y),
-            (height - 0.10, 0.92, 0.90, 0.02, y),
-            (height + 0.12, 0.86, 0.84, 0.05, y + 0.02),
-            (height + 0.28, 0.66, 0.64, 0.08, y + 0.04),
-            (height + 0.36, 0.34, 0.34, 0.10, y + 0.05),
+            (height - 0.10, 0.92, 0.90, 0.0, y),
+            (height + 0.12, 0.86, 0.84, 0.0, y + 0.02),
+            (height + 0.28, 0.66, 0.64, 0.0, y + 0.04),
+            (height + 0.36, 0.34, 0.34, 0.0, y + 0.05),
         ],
         20,
     )
-    # Longer from left to right than they are high, so that they show as locks from above as well.
+    # No two neighbours are equally long, but one side is as full as the other.
     for degrees, r, rise, lean, width in (
-        (-84, 0.86, 0.62, -0.10, 0.36),
-        (-46, 0.80, 0.70, 0.10, 0.36),
-        (-10, 0.78, 0.62, 0.34, 0.36),
-        (28, 0.80, 0.54, 0.44, 0.36),
-        (72, 0.84, 0.42, 0.52, 0.36),
-        (-124, 0.82, 0.54, 0.04, 0.38),
-        (-164, 0.80, 0.44, 0.38, 0.38),
-        (152, 0.80, 0.38, 0.52, 0.38),
-        (112, 0.82, 0.34, 0.54, 0.38),
-        (-90, 0.44, 0.84, 0.36, 0.40),
-        (-20, 0.40, 0.80, 0.50, 0.40),
-        (170, 0.42, 0.70, 0.60, 0.42),
-        (70, 0.30, 0.62, 0.66, 0.40),
+        (0, 0.76, 0.62, 0.04, 0.38),
+        (-36, 0.80, 0.54, -0.10, 0.38),
+        (36, 0.80, 0.58, 0.12, 0.38),
+        (-72, 0.84, 0.60, -0.14, 0.38),
+        (72, 0.84, 0.54, 0.14, 0.38),
+        (-110, 0.84, 0.44, -0.16, 0.42),
+        (110, 0.84, 0.48, 0.16, 0.42),
+        (-148, 0.80, 0.42, -0.10, 0.44),
+        (148, 0.80, 0.38, 0.10, 0.44),
+        (180, 0.78, 0.46, 0.02, 0.44),
+        (-56, 0.42, 0.80, -0.08, 0.42),
+        (44, 0.42, 0.86, 0.08, 0.42),
+        (-132, 0.44, 0.70, -0.08, 0.46),
+        (124, 0.44, 0.74, 0.08, 0.46),
+        (180, 0.10, 0.88, 0.0, 0.46),
     ):
         a = math.radians(degrees)
+        r *= 0.9  # Inside a headband.
         root = Vector((r * math.sin(a), y - r * math.cos(a), height - 0.06))
-        out = 0.12 * r
+        out = 0.10 * r
         tip = root + Vector((lean + out * math.sin(a), 0.04 - out * math.cos(a), rise))
         spike(new, root, tip, width, swell=0.10, flat=0.55)
 
@@ -95,18 +98,20 @@ def spiked(new, height):
 
 
 def mane(new, height):
-    """Swept back from the forehead like a breaking wave, down to the neck."""
+    """Spikes that stand up from the forehead and out to the sides, and lie down to the neck at the back."""
     for foot, reach, rise, width in (
-        # Up from the hairline, and back over the crown.
-        ((-52, 0.80), (-0.20, 0.44), 0.62, 0.40),
-        ((-18, 0.74), (-0.08, 0.46), 0.72, 0.40),
-        ((18, 0.74), (0.10, 0.48), 0.66, 0.40),
-        ((52, 0.80), (0.24, 0.46), 0.56, 0.40),
-        ((-20, 0.24), (-0.14, 0.70), 0.48, 0.46),
-        ((40, 0.24), (0.24, 0.72), 0.42, 0.46),
-        # Out over the ears, pointing back.
-        ((-92, 0.92), (-0.46, 0.40), 0.24, 0.40),
-        ((92, 0.92), (0.46, 0.42), 0.20, 0.40),
+        # Up from the hairline, spread out, and back over the crown.
+        ((-50, 0.78), (-0.40, 0.14), 0.70, 0.36),
+        ((-16, 0.72), (-0.14, 0.16), 0.84, 0.36),
+        ((18, 0.72), (0.14, 0.18), 0.78, 0.36),
+        ((52, 0.78), (0.44, 0.16), 0.64, 0.36),
+        ((-40, 0.24), (-0.24, 0.50), 0.64, 0.42),
+        ((40, 0.24), (0.28, 0.52), 0.58, 0.42),
+        # Out over the ears.
+        ((-92, 0.92), (-0.66, 0.14), 0.20, 0.38),
+        ((92, 0.92), (0.66, 0.16), 0.16, 0.38),
+        ((-122, 0.90), (-0.60, 0.34), -0.04, 0.40),
+        ((122, 0.90), (0.58, 0.36), -0.08, 0.40),
         # Down the back the locks lie over each other.
         ((-136, 0.82), (-0.42, 0.52), 0.06, 0.48),
         ((136, 0.82), (0.40, 0.54), 0.02, 0.48),
@@ -135,7 +140,7 @@ def tousled(new, height):
 
 
 def windswept(new, height):
-    """Long points that are all blown to the same side."""
+    """Long points, most of them blown to the same side."""
     for foot, reach, rise, width in (
         ((-164, 0.94), (-0.40, 0.34), -0.26, 0.42),
         ((168, 0.94), (-0.16, 0.46), -0.24, 0.44),
@@ -148,6 +153,9 @@ def windswept(new, height):
         ((84, 0.62), (-0.10, 0.08), 0.42, 0.36),
         ((10, 0.52), (-0.62, -0.04), 0.40, 0.42),
         ((40, 0.10), (-0.56, 0.12), 0.46, 0.40),
+        # Two that the wind turns round, on the other side.
+        ((92, 0.92), (0.58, 0.08), 0.02, 0.36),
+        ((58, 0.66), (0.34, 0.04), 0.42, 0.38),
     ):
         root = on_head(*foot, height)
         spike(new, root, root + Vector((*reach, rise)), width, swell=0.12)
@@ -257,6 +265,27 @@ def frizz(new, height):
         (240, 0.80, (-0.92, 0.62, height + 0.40), 0.36),
     ):
         spike(new, on_head(degrees, r, height), tip, width, swell=0.10, flat=0.8)
+    # Pointed like leaves beside the face, where they show from the front.
+    for degrees, z, rise, out, width in (
+        (70, 0.50, 0.56, 0.52, 0.34),
+        (84, 0.24, 0.26, 0.66, 0.36),
+        (82, -0.08, -0.06, 0.62, 0.34),
+        (100, 0.56, 0.62, 0.50, 0.38),
+        (108, 0.08, 0.12, 0.72, 0.38),
+        (112, -0.24, -0.30, 0.56, 0.36),
+    ):
+        for s in (-1, 1):
+            a = math.radians(s * (degrees + 3 * s))
+            away = Vector((math.sin(a), -math.cos(a), 0))
+            tip = away * (1.02 + out * (1 + 0.08 * s)) + Vector((0, 0, z + rise))
+            spike(new, away * 1.02 + Vector((0, 0, z)), tip, width, swell=0.06, flat=0.8)
+
+
+def side_points(new, height):
+    """Two points that stand out over each ear, for any haircut."""
+    for s in (-1, 1):
+        spike(new, (s * 0.96, -0.02, 0.22), (s * 1.50, 0.06, 0.16), 0.26, swell=-0.05)
+        spike(new, (s * 0.96, 0.24, -0.04), (s * 1.42, 0.38, -0.22), 0.28, swell=-0.04)
 
 
 SPIKES = {

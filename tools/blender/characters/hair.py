@@ -7,7 +7,7 @@ from carved import CUTS, cut_hair, side_locks, tonsure
 from headgear import HEADGEAR
 from headwear import HATS, TIPPED, tip_back
 from shapes import Part, angles, signed_pow, step
-from spikes import frizz
+from spikes import frizz, side_points
 from updos import lone_curl, mohawk
 
 
@@ -280,6 +280,8 @@ def hair_parts(recipe, build, centre):
                     (x + 0.205, -0.93 + 0.54 * d, -0.035 - 0.10 * d, 0.01, 0.025),
                 ]
             )
+    if hair.get("points"):
+        side_points(part, height)
     if hat in HATS or hat in HEADGEAR:
         under = len(parts)
         (HATS.get(hat) or HEADGEAR[hat])(part, recipe["hat"], height)
