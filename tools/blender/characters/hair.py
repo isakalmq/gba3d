@@ -32,6 +32,28 @@ LONG_BACK = (
 LONG_LOCKS = (-106, -64, -26, 16, 54, 106)
 
 
+# Where the two locks of the fringe start. Over long hair they run down the back to a point, and hair
+# that is tied into tails is smooth behind the crown.
+LONG_ROOTS = (
+    (
+        (0.02, 1.16, 0.10, 0.02, 0.02),
+        (0.06, 1.02, 0.52, 0.12, 0.10),
+        (0.11, 0.68, 0.86, 0.22, 0.17),
+        (0.16, 0.20, 0.98, 0.29, 0.26),
+    ),
+    (
+        (0.44, 1.08, 0.16, 0.02, 0.02),
+        (0.46, 0.92, 0.50, 0.12, 0.10),
+        (0.48, 0.56, 0.80, 0.22, 0.18),
+        (0.52, -0.02, 0.92, 0.31, 0.29),
+    ),
+)
+TIED_ROOTS = (
+    ((0.11, 0.54, 0.82, 0.16, 0.18), (0.16, 0.14, 0.99, 0.30, 0.285)),
+    ((0.35, 0.43, 0.82, 0.19, 0.22), (0.52, -0.16, 0.92, 0.32, 0.302)),
+)
+
+
 # Hats that lie close round the crown.
 OVER_HAIR = {*HATS, *HEADGEAR} - {"headband", "headdress", "nurse", "flowers", "crest"}
 
@@ -123,13 +145,10 @@ def hair_parts(recipe, build, centre):
         # Part to temple. One long swept bang and a narrower return, fluted in
         # the direction of growth. Mirror the whole part, including the clip.
         s = side or -1
+        behind = LONG_ROOTS if style == "long" else TIED_ROOTS
         lock(
             [
-                # From behind it runs down over the long hair, to a point.
-                (0.02, 1.16, 0.10, 0.02, 0.02),
-                (0.06, 1.02, 0.52, 0.12, 0.10),
-                (0.11, 0.68, 0.86, 0.22, 0.17),
-                (0.16, 0.20, 0.98, 0.29, 0.26),
+                *behind[0],
                 (0.165, -0.46, 0.93, 0.306, 0.312),
                 (0.052, -0.75, 0.75, 0.389, 0.356),
                 (-0.18, -0.84, 0.52, 0.393, 0.335),
@@ -144,10 +163,7 @@ def hair_parts(recipe, build, centre):
         )
         lock(
             [
-                (0.44, 1.08, 0.16, 0.02, 0.02),
-                (0.46, 0.92, 0.50, 0.12, 0.10),
-                (0.48, 0.56, 0.80, 0.22, 0.18),
-                (0.52, -0.02, 0.92, 0.31, 0.29),
+                *behind[1],
                 (0.62, -0.56, 0.68, 0.35, 0.37),
                 (0.72, -0.68, 0.43, 0.31, 0.30),
                 (0.81, -0.66, 0.19, 0.24, 0.23),
