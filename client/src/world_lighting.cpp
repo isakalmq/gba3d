@@ -80,87 +80,102 @@ void WorldLighting::set_weather(DirectionalLight3D* sun, Environment* env, bool 
     env->set_ambient_light_energy(env->get_ambient_light_energy() * tint.sky_energy);
 }
 
-Ref<Material> WorldLighting::paint(const Ref<Mesh>& mesh, const Ref<Material>& source, bool character, bool person) {
-    person = person || character;
-    using M = BaseMaterial3D;
-    Ref<M> base = source;
-    if (base.is_valid()) {
-        auto moving = MovingSurfaces.find(std::string(String(base->get_name()).utf8().get_data()));
-        if (moving != MovingSurfaces.end()) {
-            auto& slot = materials_[{mesh, source}];
-            if (slot.is_null()) {
-                Ref<ShaderMaterial> own;
-                own.instantiate();
-                own->set_shader(ResourceLoader::get_singleton()->load(moving->second));
-                slot = own;
-            }
-            return slot;
-        }
+namespace {
+
+using M = BaseMaterial3D;
+
+Ref<ShaderMaterial> shaded(const char* shader) {
+    Ref<ShaderMaterial> out;
+    out.instantiate();
+    out->set_shader(ResourceLoader::get_singleton()->load(shader));
+    return out;
+}
+
+void set_texture(const Ref<ShaderMaterial>& paint, const char* name, const Ref<M>& base, M::TextureParam param) {
+    if (auto texture = base->get_texture(param); texture.is_valid()) paint->set_shader_parameter(name, texture);
+}
+
+/// A generated character's contact shade is in its vertex colours, and its look in the material
+/// CharacterModel made. Keep both, on a shader that the water's reflection can lift.
+Ref<Material> paint_figure(const Ref<M>& base) {
+    auto figure = shaded("res://assets/lighting/paint_figure.gdshader");
+    figure->set_shader_parameter("pigment", base->get_albedo());
+    set_texture(figure, "paint_map", base, M::TEXTURE_ALBEDO);
+    figure->set_shader_parameter("surface_roughness", base->get_roughness());
+    if (base->get_feature(M::FEATURE_RIM)) {
+        figure->set_shader_parameter("rim", base->get_rim());
+        figure->set_shader_parameter("rim_tint", base->get_rim_tint());
     }
-    // A generated character's contact shade is in its vertex colours, and its look in the material
-    // CharacterModel made. Keep both, on a shader that the water's reflection can lift.
-    if (character && base.is_valid() && base->get_flag(M::FLAG_ALBEDO_FROM_VERTEX_COLOR)) {
-        Ref<ShaderMaterial> figure;
-        figure.instantiate();
-        figure->set_shader(ResourceLoader::get_singleton()->load("res://assets/lighting/paint_figure.gdshader"));
-        figure->set_shader_parameter("pigment", base->get_albedo());
-        if (auto texture = base->get_texture(M::TEXTURE_ALBEDO); texture.is_valid())
-            figure->set_shader_parameter("paint_map", texture);
-        figure->set_shader_parameter("surface_roughness", base->get_roughness());
-        if (base->get_feature(M::FEATURE_RIM)) {
-            figure->set_shader_parameter("rim", base->get_rim());
-            figure->set_shader_parameter("rim_tint", base->get_rim_tint());
-        }
-        return figure;
-    }
-    // Leave light sources, decals and custom shaders on their own rendering paths. Lit glass still mirrors the sky.
-    if (base.is_null() || (base->get_feature(M::FEATURE_EMISSION) && finish_name(base) != "set_glass") ||
-        base->get_flag(M::FLAG_ALBEDO_FROM_VERTEX_COLOR) || base->get_transparency() != M::TRANSPARENCY_DISABLED ||
-        base->get_shading_mode() != M::SHADING_MODE_PER_PIXEL || base->get_cull_mode() == M::CULL_FRONT)
-        return source;
-    // Character recolours belong to one instance, so don't retain them across warps; nor a
-    // person's, whose reflection lift is theirs.
-    if (!person) {
-        auto it = materials_.find({mesh, source});
-        if (it != materials_.end()) return it->second;
-    }
-    bool both_sides = base->get_cull_mode() == M::CULL_DISABLED;
-    const char* path = person       ? (both_sides ? "res://assets/lighting/paint_person_double.gdshader"
-                                                  : "res://assets/lighting/paint_person.gdshader")
-                       : both_sides ? "res://assets/lighting/paint_double.gdshader"
-                                    : "res://assets/lighting/paint.gdshader";
-    if (const char* finish = person || both_sides ? nullptr : finish_shader(base)) path = finish;
-    Ref<ShaderMaterial> paint;
-    paint.instantiate();
-    paint->set_shader(ResourceLoader::get_singleton()->load(path));
+    return figure;
+}
+
+/// Leave light sources, decals and custom shaders on their own rendering paths. Lit glass still mirrors the sky.
+bool paintable(const Ref<M>& base) {
+    return (!base->get_feature(M::FEATURE_EMISSION) || finish_name(base) == "set_glass") &&
+           !base->get_flag(M::FLAG_ALBEDO_FROM_VERTEX_COLOR) && base->get_transparency() == M::TRANSPARENCY_DISABLED &&
+           base->get_shading_mode() == M::SHADING_MODE_PER_PIXEL && base->get_cull_mode() != M::CULL_FRONT;
+}
+
+const char* paint_shader(const Ref<M>& base, bool person) {
+    const bool both_sides = base->get_cull_mode() == M::CULL_DISABLED;
+    if (person)
+        return both_sides ? "res://assets/lighting/paint_person_double.gdshader"
+                          : "res://assets/lighting/paint_person.gdshader";
+    if (both_sides) return "res://assets/lighting/paint_double.gdshader";
+    const char* finish = finish_shader(base);
+    return finish ? finish : "res://assets/lighting/paint.gdshader";
+}
+
+Ref<ShaderMaterial> painted(const Ref<Mesh>& mesh, const Ref<M>& base, WorldLighting::Of of) {
+    const bool character = of == WorldLighting::Of::Character;
+    auto paint = shaded(paint_shader(base, of != WorldLighting::Of::Thing));
     // The Blender kit bakes a 0.5 exposure into its linear palette. Apply the
     // same convention to the unscaled sRGB swatches from the looks file (looks_<game>.json).
     Color c = base->get_albedo();
     if (character) c = (c.srgb_to_linear() * 0.50f).linear_to_srgb();
     // Kenney's grass is authored as fully metallic cyan. A matte material
     // needs a darker diffuse green to keep its brightness close to the lawn.
-    bool grass = base->get_name() == StringName("grass") && base->get_metallic() > 0.99f;
+    const bool grass = base->get_name() == StringName("grass") && base->get_metallic() > 0.99f;
     if (grass) c = Color(0.205f, 0.45f, 0.245f);
     paint->set_shader_parameter("pigment", Vector3(c.r, c.g, c.b));
-    float metal = grass ? 0.f : base->get_metallic();
+    const float metal = grass ? 0.f : base->get_metallic();
     paint->set_shader_parameter("surface_roughness", base->get_roughness() * (1.f - 0.55f * metal));
     // Give tall static models a shared gradient across their material seams.
     const AABB bounds = mesh->get_aabb();
     if (!character && bounds.size.y > 1.5f)
         paint->set_shader_parameter("height_range", Vector2(bounds.position.y, 1.f / bounds.size.y));
     paint->set_shader_parameter("rim_strength", character ? 0.32f : 0.f);
-    if (auto texture = base->get_texture(M::TEXTURE_ALBEDO); texture.is_valid())
-        paint->set_shader_parameter("paint_map", texture);
+    set_texture(paint, "paint_map", base, M::TEXTURE_ALBEDO);
     if (base->get_feature(M::FEATURE_NORMAL_MAPPING) && base->get_texture(M::TEXTURE_NORMAL).is_valid()) {
-        paint->set_shader_parameter("relief", base->get_texture(M::TEXTURE_NORMAL));
+        set_texture(paint, "relief", base, M::TEXTURE_NORMAL);
         paint->set_shader_parameter("relief_scale", base->get_normal_scale());
     }
     if (base->get_feature(M::FEATURE_EMISSION)) {
         const Color e = base->get_emission();
         paint->set_shader_parameter("glow", Vector3(e.r, e.g, e.b) * base->get_emission_energy_multiplier());
     }
-    if (!person) materials_.emplace(Surface{mesh, source}, paint);
     return paint;
+}
+
+}  // namespace
+
+Ref<Material> WorldLighting::paint(const Ref<Mesh>& mesh, const Ref<Material>& source, Of of) {
+    const Ref<M> base = source;
+    if (base.is_null()) return source;
+    const auto moving = MovingSurfaces.find(std::string(String(base->get_name()).utf8().get_data()));
+    if (moving != MovingSurfaces.end()) {
+        auto& slot = materials_[{mesh, source}];
+        if (slot.is_null()) slot = shaded(moving->second);
+        return slot;
+    }
+    if (of == Of::Character && base->get_flag(M::FLAG_ALBEDO_FROM_VERTEX_COLOR)) return paint_figure(base);
+    if (!paintable(base)) return source;
+    // Character recolours belong to one instance, so don't retain them across warps; nor a
+    // person's, whose reflection lift is theirs.
+    if (of != Of::Thing) return painted(mesh, base, of);
+    auto& slot = materials_[{mesh, source}];
+    if (slot.is_null()) slot = painted(mesh, base, of);
+    return slot;
 }
 
 Ref<Material> WorldLighting::rock(const Ref<Mesh>& mesh, const Ref<Material>& source,
@@ -191,15 +206,15 @@ Ref<Material> WorldLighting::sway(const Ref<Mesh>& mesh, const Ref<Material>& so
     return paint;
 }
 
-void WorldLighting::shade(Node* node, bool character, bool person) {
+void WorldLighting::shade(Node* node, Of of) {
     if (auto* mi = Object::cast_to<MeshInstance3D>(node); mi && mi->get_mesh().is_valid()) {
         for (int i = 0; i < mi->get_mesh()->get_surface_count(); i++) {
             Ref<Material> source = mi->get_active_material(i);
-            Ref<Material> next = paint(mi->get_mesh(), source, character, person);
+            Ref<Material> next = paint(mi->get_mesh(), source, of);
             if (next != source) mi->set_surface_override_material(i, next);
         }
     }
-    for (int i = 0; i < node->get_child_count(); i++) shade(node->get_child(i), character, person);
+    for (int i = 0; i < node->get_child_count(); i++) shade(node->get_child(i), of);
 }
 
 void WorldLighting::bake(MeshInstance3D* mi, const BakedLight& light, const Vector4& place) const {

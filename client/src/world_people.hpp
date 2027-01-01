@@ -66,9 +66,17 @@ private:
     Person& person_for(int slot, const GameSession& session, const Presentation::Track& t, godot::Node* parent);
     /// The icon over their head.
     void update_emote(Person& p, const Presentation::Track& t, double frame);
-    void update_person(Person& p, const GameSession& session, const Presentation::Track& t,
-                       const emerald::MapGrid* grid, const WorldGround& ground, double frame, double delta,
-                       godot::Node* parent);
+    /// What people are drawn from: the game, the map they are on, and when.
+    struct Moment {
+        const GameSession& session;
+        const emerald::MapGrid* grid;
+        const WorldGround& ground;
+        double frame, delta;
+    };
+    void update_person(Person& p, const Presentation::Track& t, const Moment& now, godot::Node* parent);
+    float standing_height(const Presentation::Track& t, TileVec at, const Moment& now) const;
+    void lift_reflection(Person& p, const Presentation::Track& t, const Moment& now);
+    void pose(Person& p, const Presentation::Track& t, const Moment& now);
     /// What the player rides (a model under assets/: the bike, say), or nothing. What someone
     /// else rides is in their look.
     std::string player_mount(const GameSession& session) const;

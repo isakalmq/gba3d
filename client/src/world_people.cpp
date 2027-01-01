@@ -163,7 +163,7 @@ void WorldPeople::update(const GameSession& session, const MapGrid* grid, const 
     for (const auto& [slot, t] : session.presentation().tracks()) {
         seen.insert(slot);
         Person& p = person_for(slot, session, t, parent);
-        update_person(p, session, t, grid, ground, frame, delta, parent);
+        update_person(p, t, {session, grid, ground, frame, delta}, parent);
         update_emote(p, t, frame);
     }
     update_surf_mount(session, grid, ground, frame, parent);
@@ -202,66 +202,79 @@ void WorldPeople::update_emote(Person& p, const Presentation::Track& t, double f
     p.heart->set_position(over);
 }
 
-void WorldPeople::update_person(Person& p, const GameSession& session, const Presentation::Track& t,
-                                const MapGrid* grid, const WorldGround& ground, double frame, double delta,
-                                Node* parent) {
-    p.root->set_visible(t.visible);
-    TileVec at = t.at(frame);
+/// How high someone stands: on the ground, or the water, and on what they surf on.
+float WorldPeople::standing_height(const Presentation::Track& t, TileVec at, const Moment& now) const {
+    const Snapshot& game = now.session.snapshot();
     // surfing, the player passes under a bridge's deck, at the water's level
-    const auto& player = session.snapshot().player;
-    const bool surfing = t.is_player && player && player->surfing;
-    float h = grid ? ground.under(*grid, at, surfing, t.level) : 0;
-    // a ledge hop peaks at 3/4 of a tile, as the GBA's (12 of 16 pixels): it clears the ledge
-    // models' lip (tools/blender/overworld/ledges.py, HEIGHT) as it passes over it
-    float hop = t.hop(frame) * HopHeight;
-    if (const auto& mount = session.snapshot().surf_mount; t.is_player && mount) {
-        const float rise = surf_rise(*mount, frame - session.presentation().frame());
-        if (mount->ridden) h += rise;
-        else {   // jumping onto its back, or off it
-            const float away = std::max(std::abs(at.x - mount->x), std::abs(at.y - mount->y));
-            h += std::max(0.f, 1 - away) * (SurfBack + rise);
-        }
-    }
-    const float buried = t.sunk(frame), sunk = buried * BuriedDepth * (p.model ? p.look->height : 1.f);
-    p.root->set_position(Vector3(at.x + 0.5f, h + hop - sunk, at.y + 0.5f - buried * BuriedBehind));
-    // Stay just above the floor (including rugs), even during a jump.
-    p.shadow->set_visible(!p.thing && p.mount != FlyBirdModel && p.mount != SurfModel);
-    p.shadow->set_position(Vector3(0, 0.025f - hop + sunk, 0));
-    float size = (p.mount == BikeModel ? 1.3f : 1.f) - 0.5f * hop;
-    p.shadow->set_scale(Vector3(size, 1, size));
-    p.label->set_visible(session.debug.npc_ids && !t.is_player);
-    if (p.label->is_visible()) p.label->set_text(String::num_int64(t.local_id));
-    if (t.is_player) update_fly_bird(session, p, p.root->get_position(), delta, parent);
-    // on the water (surfing), the reflection stays under them; eased as they jump on or off
-    int bx = static_cast<int>(std::floor(t.to.x)) + (grid ? grid->offset : 0);
-    int by = static_cast<int>(std::floor(t.to.y)) + (grid ? grid->offset : 0);
-    bool afloat = grid && grid->defined(bx, by) && grid->data->surfable.contains(grid->behavior_at(bx, by));
-    float lift = afloat ? 0.f : ReflectionLift;
+    const bool surfing = t.is_player && game.player && game.player->surfing;
+    const float ground = now.grid ? now.ground.under(*now.grid, at, surfing, t.level) : 0;
+    if (!t.is_player || !game.surf_mount) return ground;
+    const auto& mount = *game.surf_mount;
+    const float rise = surf_rise(mount, now.frame - now.session.presentation().frame());
+    if (mount.ridden) return ground + rise;
+    // jumping onto its back, or off it
+    const float away = std::max(std::abs(at.x - mount.x), std::abs(at.y - mount.y));
+    return ground + std::max(0.f, 1 - away) * (SurfBack + rise);
+}
+
+/// On the water (surfing), the reflection stays under them; eased as they jump on or off.
+void WorldPeople::lift_reflection(Person& p, const Presentation::Track& t, const Moment& now) {
+    const MapGrid* grid = now.grid;
+    const int offset = grid ? grid->offset : 0;
+    const int bx = static_cast<int>(std::floor(t.to.x)) + offset, by = static_cast<int>(std::floor(t.to.y)) + offset;
+    const bool afloat = grid && grid->defined(bx, by) && grid->data->surfable.contains(grid->behavior_at(bx, by));
+    const float lift = afloat ? 0.f : ReflectionLift;
     if (p.lift < 0) p.lift = lift;
-    else p.lift += (lift - p.lift) * static_cast<float>(1.0 - std::exp(-10.0 * delta));
+    else p.lift += (lift - p.lift) * static_cast<float>(1.0 - std::exp(-10.0 * now.delta));
     for (auto& m : p.paints) m->set_shader_parameter("reflection_lift", p.lift);
+}
+
+/// Turns and animates them: a character's model, a thing, or the plain body of those without a look.
+void WorldPeople::pose(Person& p, const Presentation::Track& t, const Moment& now) {
     if (p.model) {
-        p.model->update_from(t, frame, delta);
-        if (t.is_player) player_animation_ = p.model->current_animation();
-        if (t.is_player && !p.mount.empty() && p.mount == FlyBirdModel) p.model->face(bird_yaw_);
+        p.model->update_from(t, now.frame, now.delta);
+        if (!t.is_player) return;
+        player_animation_ = p.model->current_animation();
+        if (p.mount == FlyBirdModel) p.model->face(bird_yaw_);
         return;
     }
+    const float want = WorldView3D::yaw(t.facing);
     if (p.thing) {
         if (!p.look->turns) return;
-        const float want = WorldView3D::yaw(t.facing);
-        p.yaw = p.yaw ? Math::lerp_angle(*p.yaw, want, static_cast<float>(std::min(1.0, delta * TurnSpeed))) : want;
+        p.yaw = p.yaw ? Math::lerp_angle(*p.yaw, want, static_cast<float>(std::min(1.0, now.delta * TurnSpeed))) : want;
         p.root->set_rotation(Vector3(0, *p.yaw, 0));
         return;
     }
-    p.root->set_rotation(Vector3(0, WorldView3D::yaw(t.facing), 0));
-    Color color = t.is_player           ? Color(1, 1, 1)
-                  : t.trainer_type != 0 ? Color(0.9f, 0.47f, 0.35f)
-                                        : Color(0.75f, 0.55f, 0.95f);
+    p.root->set_rotation(Vector3(0, want, 0));
+    const Color color = t.is_player           ? Color(1, 1, 1)
+                        : t.trainer_type != 0 ? Color(0.9f, 0.47f, 0.35f)
+                                              : Color(0.75f, 0.55f, 0.95f);
     Ref<StandardMaterial3D> m = p.body->get_material_override();
     if (m.is_null() || m->get_albedo() != color) p.body->set_material_override(plain_material(color));
 }
 
 float WorldPeople::head_height(const Person& p) { return p.model ? p.look->height : 1.0f; }
+
+void WorldPeople::update_person(Person& p, const Presentation::Track& t, const Moment& now, Node* parent) {
+    p.root->set_visible(t.visible);
+    const TileVec at = t.at(now.frame);
+    // a ledge hop peaks at 3/4 of a tile, as the GBA's (12 of 16 pixels): it clears the ledge
+    // models' lip (tools/blender/overworld/ledges.py, HEIGHT) as it passes over it
+    const float hop = t.hop(now.frame) * HopHeight;
+    const float buried = t.sunk(now.frame), sunk = buried * BuriedDepth * head_height(p);
+    p.root->set_position(
+        Vector3(at.x + 0.5f, standing_height(t, at, now) + hop - sunk, at.y + 0.5f - buried * BuriedBehind));
+    // Stay just above the floor (including rugs), even during a jump.
+    p.shadow->set_visible(!p.thing && p.mount != FlyBirdModel && p.mount != SurfModel);
+    p.shadow->set_position(Vector3(0, 0.025f - hop + sunk, 0));
+    const float size = (p.mount == BikeModel ? 1.3f : 1.f) - 0.5f * hop;
+    p.shadow->set_scale(Vector3(size, 1, size));
+    p.label->set_visible(now.session.debug.npc_ids && !t.is_player);
+    if (p.label->is_visible()) p.label->set_text(String::num_int64(t.local_id));
+    if (t.is_player) update_fly_bird(now.session, p, p.root->get_position(), now.delta, parent);
+    lift_reflection(p, t, now);
+    pose(p, t, now);
+}
 
 WorldPeople::Person WorldPeople::make_person(const std::optional<CharacterLook>& look, const std::string& mount,
                                              Node* parent) {
@@ -364,7 +377,7 @@ void WorldPeople::update_surf_mount(const GameSession& session, const MapGrid* g
     if (shown && !surf_mount_) {
         surf_mount_ = models_.instance(SurfModel);
         if (surf_mount_) {
-            lighting_.shade(surf_mount_, false, true);
+            lighting_.shade(surf_mount_, WorldLighting::Of::Mount);
             reflect(surf_mount_);
             parent->add_child(surf_mount_);
         }

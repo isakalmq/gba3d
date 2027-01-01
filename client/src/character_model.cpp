@@ -153,7 +153,7 @@ bool CharacterModel::load(const CharacterLook& look, WorldLighting& lighting, co
 
     apply_materials(model_, look.colours, look.model.starts_with("characters/generated/"));
     // WorldLighting keeps the look of generated materials, with their baked vertex colours.
-    lighting.shade(model_, true);
+    lighting.shade(model_, WorldLighting::Of::Character);
     faces_.clear();
     eyes_.clear();
     expression_ = Expression::Neutral;
@@ -180,7 +180,7 @@ bool CharacterModel::load(const CharacterLook& look, WorldLighting& lighting, co
     wheels_[0] = wheels_[1] = nullptr;
     rider_.clear();
     if (!mount_name.empty()) mount(mount_name);
-    if (mount_) lighting.shade(mount_, false, true);
+    if (mount_) lighting.shade(mount_, WorldLighting::Of::Mount);
     return true;
 }
 
