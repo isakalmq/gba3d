@@ -43,83 +43,104 @@ inline bool between_far_corners(const std::array<const TerrainTile*, 4>& tiles) 
     return false;
 }
 
-inline float terrain_corner(const TerrainInput& in, int cx, int cy, bool& submerged) {
+/// What the four tiles round a grid intersection say of its height.
+class CornerTiles {
     using Surface = TerrainTile::Surface;
     // Row-major, so flipping bit 0 crosses the column and bit 1 the row.
-    const std::array tiles{&in.at(cx - 1, cy - 1), &in.at(cx, cy - 1), &in.at(cx - 1, cy), &in.at(cx, cy)};
-    std::optional<float> high, wet_base;
-    bool dry_coast = false;
-    int path = -1;
-    std::optional<float> boulder;
+    std::array<const TerrainTile*, 4> tiles_;
     // A wall that ends at a lip runs on below it. Drawn up to the lip, its last tile would fold.
-    const bool wall_ends = wall_ends_at(in, cx, cy);
-    bool interior = !wall_ends, mapped = false;
-    std::optional<float> floor;
-    for (int i = 0; i < 4; ++i) {
-        const auto& t = *tiles[i];
-        if (i >= 2 && wall_ends) continue;
-        // The quarter touching this node is opposite the tile's
-        // quadrant. A beach or raised lip reaches the local sea at its outer edge.
-        const bool bank = t.surface == Surface::Bank;
-        if (bank && ((t.sand & (1u << (3 - i))) || (t.role == SurfaceRole::Lip && t.height > t.foot))) {
-            for (int step : {1, 2}) {
-                const auto& n = *tiles[i ^ step];
-                if (n.is_water() && n.height == t.foot) return n.height;
-            }
-        }
-        if (t.surface == Surface::Boulder) boulder = t.height;
-        interior &= (t.surface == Surface::Floor || t.surface == Surface::Slope) && !t.pinned;
-        mapped |= t.role != SurfaceRole::Ground;
-        if (t.surface == Surface::Floor && !t.pinned) floor = std::max(floor.value_or(t.height), t.height);
-        if (bank && t.waterline()) wet_base = t.foot;
+    bool wall_ends_;
+    std::optional<float> high_, wet_base_, boulder_, floor_;
+    bool dry_coast_ = false, interior_ = true, mapped_ = false;
+    int path_ = -1;
+
+    /// The local sea, where a beach or raised lip reaches it at its outer edge. The quarter of tile i
+    /// touching this node is opposite the tile's quadrant.
+    std::optional<float> sea_beside(int i) const {
+        const auto& t = *tiles_[i];
+        if (t.surface != Surface::Bank) return std::nullopt;
+        if (!(t.sand & (1u << (3 - i))) && !(t.role == SurfaceRole::Lip && t.height > t.foot)) return std::nullopt;
+        for (int step : {1, 2})
+            if (const auto& n = *tiles_[i ^ step]; n.is_water() && n.height == t.foot) return n.height;
+        return std::nullopt;
+    }
+
+    void add(int i) {
+        const auto& t = *tiles_[i];
+        const bool level = t.surface == Surface::Floor, bank = t.surface == Surface::Bank;
+        if (t.surface == Surface::Boulder) boulder_ = t.height;
+        interior_ &= (level || t.surface == Surface::Slope) && !t.pinned;
+        mapped_ |= t.role != SurfaceRole::Ground;
+        if (level && !t.pinned) floor_ = std::max(floor_.value_or(t.height), t.height);
+        if (bank && t.waterline()) wet_base_ = t.foot;
         else if (t.surface != Surface::None) {
             // An offshore peak is shaped separately. Its outline meets
             // the next bank at the waterline.
-            float edge = t.sea_rock() && !t.walkable() ? t.foot : t.height;
-            if (!high || *high < edge) high = edge;
-            if (bank) dry_coast = true;
-            if (t.surface == Surface::Floor) path = i;
+            const float edge = t.sea_rock() && !t.walkable() ? t.foot : t.height;
+            high_ = std::max(high_.value_or(edge), edge);
+            dry_coast_ |= bank;
+            if (level) path_ = i;
         }
     }
 
-    // Only the wet tile has water underneath. Sinking a shared beach
-    // corner exposes the vertical side of the water box on the dry tile.
-    // Rock away from the water stands clear of it, and so does rock at a drop: the water would run off.
-    if (wet_base && (!high || *high <= *wet_base)) {
+    /// Only the wet tile has water underneath. Sinking a shared beach
+    /// corner exposes the vertical side of the water box on the dry tile.
+    /// Rock away from the water stands clear of it, and so does rock at a drop: the water would run off.
+    bool sinks() const {
         bool water = false, drop = false;
-        for (const auto* t : tiles) {
-            if (t->is_water() || t->sea_rock()) water |= (t->is_water() ? t->height : t->foot) >= *wet_base;
-            else if (t->surface != Surface::None) drop |= t->ground_level() < *wet_base;
+        for (const auto* t : tiles_) {
+            if (t->is_water() || t->sea_rock()) water |= (t->is_water() ? t->height : t->foot) >= *wet_base_;
+            else if (t->surface != Surface::None) drop |= t->ground_level() < *wet_base_;
         }
-        submerged = !dry_coast && water && !drop && !at_cut_bank(tiles, *wet_base);
-        return *wet_base;
+        return !dry_coast_ && water && !drop && !at_cut_bank(tiles_, *wet_base_);
     }
 
-    // A peak adds relief to the floor, even when its footprint crosses a drop.
-    if (boulder) return *boulder;
-    // Level ground constrains a shared corner more strongly than a
-    // blocked lip. Between floors, a receding ridge has no visible face
-    // in the source artwork. Centre it between its four height samples.
-    if (interior && mapped) {
-        if (floor && !between_far_corners(tiles)) return *floor;
-        float north = (tiles[0]->height + tiles[1]->height) * 0.5f;
-        float south = (tiles[2]->height + tiles[3]->height) * 0.5f;
-        if (south > north) return (north + south) * 0.5f;
+    /// Level ground constrains a shared corner more strongly than a
+    /// blocked lip. Between floors, a receding ridge has no visible face
+    /// in the source artwork. Centre it between its four height samples.
+    std::optional<float> inside() const {
+        if (!interior_ || wall_ends_ || !mapped_) return std::nullopt;
+        if (floor_ && !between_far_corners(tiles_)) return floor_;
+        const float north = (tiles_[0]->height + tiles_[1]->height) * 0.5f;
+        const float south = (tiles_[2]->height + tiles_[3]->height) * 0.5f;
+        return south > north ? std::optional((north + south) * 0.5f) : std::nullopt;
     }
 
-    // A diagonal cliff has two faces between the low path and a blocked
-    // high lip. Raising their shared tip would expose two vertical triangles
-    // against the path. Let the lip share the slope instead.
-    if (path >= 0 && high && tiles[path]->height < *high) {
-        float low = tiles[path]->height;
+    /// A diagonal cliff has two faces between the low path and a blocked
+    /// high lip. Raising their shared tip would expose two vertical triangles
+    /// against the path. Let the lip share the slope instead.
+    bool diagonal() const {
+        if (path_ < 0) return false;
+        const float low = tiles_[path_]->height;
         auto face = [&](int offset, float height) {
-            const auto& t = *tiles[path ^ offset];
+            const auto& t = *tiles_[path_ ^ offset];
             return t.surface == Surface::Slope && !t.pinned && t.height == height;
         };
-        if (face(1, low) && face(2, low) && face(3, *high)) return low;
+        return low < *high_ && face(1, low) && face(2, low) && face(3, *high_);
     }
-    return high.value_or(0.f);
-}
+
+public:
+    struct Height {
+        float height;
+        bool submerged = false;
+    };
+
+    CornerTiles(const TerrainInput& in, int cx, int cy)
+        : tiles_{&in.at(cx - 1, cy - 1), &in.at(cx, cy - 1), &in.at(cx - 1, cy), &in.at(cx, cy)},
+          wall_ends_(wall_ends_at(in, cx, cy)) {}
+
+    Height height() {
+        for (int i = 0; i < (wall_ends_ ? 2 : 4); ++i) {
+            if (const auto sea = sea_beside(i)) return {*sea};
+            add(i);
+        }
+        if (wet_base_ && (!high_ || *high_ <= *wet_base_)) return {*wet_base_, sinks()};
+        // A peak adds relief to the floor, even when its footprint crosses a drop.
+        if (boulder_) return {*boulder_};
+        if (const auto level = inside()) return {*level};
+        return {diagonal() ? tiles_[path_]->height : high_.value_or(0.f)};
+    }
+};
 
 // Each grid intersection has one height and one downhill tangent shared
 // by every adjoining face. The tangent is zero at real landings and rims.
@@ -179,7 +200,9 @@ public:
         for (int y = 0; y <= in.height; ++y)
             for (int x = 0; x <= in.width; ++x) {
                 auto& node = nodes_.emplace_back();
-                node.height = terrain_corner(in, x, y, node.submerged);
+                const auto corner = CornerTiles(in, x, y).height();
+                node.height = corner.height;
+                node.submerged = corner.submerged;
                 node.wall_ends = wall_ends_at(in, x, y);
                 node.bare = node.submerged;
                 for (int i : {0, 1, 2, 3}) {

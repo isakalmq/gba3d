@@ -1602,12 +1602,12 @@ TEST_SUITE("data") {
             in.tiles[k].role = SurfaceRole::Face;
             bank(in.tiles[k], 0, Foot::Water);
         }
-        bool submerged = false;
-        CHECK(terrain_corner(in, 1, 1, submerged) == 0);
-        CHECK(submerged);
+
+        CHECK(CornerTiles(in, 1, 1).height().height == 0);
+        CHECK(CornerTiles(in, 1, 1).height().submerged);
         in.tiles[3].cut_bank = true;
-        CHECK(terrain_corner(in, 1, 1, submerged) == 0);
-        CHECK_FALSE(submerged);
+        CHECK(CornerTiles(in, 1, 1).height().height == 0);
+        CHECK_FALSE(CornerTiles(in, 1, 1).height().submerged);
 
         // the water's corner in level rock is rounded off, but not at a cut bank
         in = input({"##", ".~"}, {"00", "00"});

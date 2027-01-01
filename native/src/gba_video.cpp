@@ -4,6 +4,9 @@
 #include <climits>
 #include <cmath>
 #include <optional>
+#include <utility>
+
+#include "cells.hpp"
 
 namespace emerald {
 
@@ -172,78 +175,75 @@ struct ObjPixel {
     int color = -1, prio = 0;
 };
 
+/// A sprite, as its OAM entry says (GBATEK, "LCD OBJ - OAM Attributes").
+struct Sprite {
+    int x, y, width, height;   // of its picture, and where its box starts on the screen
+    int box_width, box_height;
+    int tile, palette, prio;
+    bool eight;   // bits a pixel, not four
+    int tiles_across;   // from a row of its tiles to the next
+    bool affine, hflip, vflip;
+    std::array<int16_t, 4> turn{256, 0, 0, 256};   // PA-PD, if it is affine
+
+    /// The one at index i, if it is shown and a picture.
+    static std::optional<Sprite> read(const std::vector<uint8_t>& oam, int i, bool one_d) {
+        const int a0 = le16(oam, 8 * i), a1 = le16(oam, 8 * i + 2), a2 = le16(oam, 8 * i + 4);
+        const bool affine = (a0 & 0x100) != 0, second = (a0 & 0x200) != 0;   // second: double size, or hidden
+        const int shape = (a0 >> 14) & 3;
+        constexpr int ObjWindow = 2;
+        if ((!affine && second) || ((a0 >> 10) & 3) == ObjWindow || shape == 3) return std::nullopt;
+        const auto [w, h] = ObjSizes[shape][(a1 >> 14) & 3];
+        const int box = affine && second ? 2 : 1;
+        const int x = a1 & 0x1FF, y = a0 & 0xFF;
+        Sprite s;
+        s.x = x >= Width ? x - 512 : x, s.y = y >= Height ? y - 256 : y;
+        s.width = w, s.height = h, s.box_width = box * w, s.box_height = box * h;
+        s.tile = a2 & 0x3FF, s.prio = (a2 >> 10) & 3, s.palette = (a2 >> 12) & 15;
+        s.eight = (a0 & 0x2000) != 0;
+        s.tiles_across = one_d ? w / 8 * (s.eight ? 2 : 1) : 32;
+        s.affine = affine, s.hflip = !affine && (a1 & 0x1000) != 0, s.vflip = !affine && (a1 & 0x2000) != 0;
+        if (affine)
+            for (int k = 0; k < 4; k++) s.turn[k] = static_cast<int16_t>(le16(oam, 32 * ((a1 >> 9) & 31) + 8 * k + 6));
+        return s;
+    }
+
+    /// The pixel of its picture that a pixel of its box shows.
+    std::optional<std::pair<int, int>> picture(int bx, int by) const {
+        if (!affine) return std::pair{hflip ? width - 1 - bx : bx, vflip ? height - 1 - by : by};
+        const int cx = bx - box_width / 2, cy = by - box_height / 2;
+        const int tx = ((turn[0] * cx + turn[1] * cy) >> 8) + width / 2;
+        const int ty = ((turn[2] * cx + turn[3] * cy) >> 8) + height / 2;
+        return Cells{width, height}.has(tx, ty) ? std::optional(std::pair{tx, ty}) : std::nullopt;
+    }
+
+    /// The colour of a pixel of its picture, as an index into the palettes; 0: transparent.
+    int colour(const std::vector<uint8_t>& vram, int tx, int ty) const {
+        const int t = tile + (ty / 8) * tiles_across + (tx / 8) * (eight ? 2 : 1);
+        const size_t start = 0x10000 + (t & 0x3FF) * 32;
+        const size_t at = start + (eight ? (ty & 7) * 8 + (tx & 7) : (ty & 7) * 4 + (tx & 7) / 2);
+        if (at >= vram.size()) return 0;
+        const int index = eight ? vram[at] : (vram[at] >> ((tx & 1) * 4)) & 15;
+        return index == 0 ? 0 : 0x100 + (eight ? 0 : palette * 16) + index;
+    }
+};
+
 /// The sprites that aren't the field's (their tiles weren't on screen in the reference):
 /// each screen pixel's colour from the frontmost one there, and its priority; (-1, 0) where
 /// none is.
 std::vector<ObjPixel> sprite_layer(Memory& mem, const std::vector<uint8_t>& vram, const std::vector<uint16_t>& pal,
                                    const FieldReference& ref, const ScanlineRegisters& regs) {
-    std::vector<ObjPixel> out(Width * Height);
-    auto oam = mem.bytes(Oam, 0x400);
-    bool one_d = (regs.at(0, DISPCNT) & 0x40) != 0;
-    auto A = [&](int i, int a) { return oam[8 * i + 2 * a] | oam[8 * i + 2 * a + 1] << 8; };
+    constexpr Cells Screen{Width, Height};
+    std::vector<ObjPixel> out(Screen.count());
+    const auto oam = mem.bytes(Oam, 0x400);
+    const bool one_d = (regs.at(0, DISPCNT) & 0x40) != 0;
     // backwards, so the lower OAM index (in front) is drawn last
     for (int i = 127; i >= 0; i--) {
-        int a0 = A(i, 0), a1 = A(i, 1), a2 = A(i, 2);
-        bool affine = (a0 & 0x100) != 0;
-        if (!affine && (a0 & 0x200) != 0) continue;   // hidden
-        if (((a0 >> 10) & 3) == 2) continue;          // an OBJ window shape
-        int shape = (a0 >> 14) & 3;
-        if (shape == 3) continue;
-        int tile = a2 & 0x3FF;
-        if (ref.obj_tiles.contains(tile)) continue;
-        auto [w, h] = ObjSizes[shape][(a1 >> 14) & 3];
-        bool double_size = affine && (a0 & 0x200) != 0;
-        int bw = double_size ? 2 * w : w, bh = double_size ? 2 * h : h;
-        int sy0 = a0 & 0xFF, sx0 = a1 & 0x1FF;
-        if (sy0 >= Height) sy0 -= 256;
-        if (sx0 >= Width) sx0 -= 512;
-        bool eight = (a0 & 0x2000) != 0;
-        int prio = (a2 >> 10) & 3, pal_bank = (a2 >> 12) & 15;
-        int16_t pa = 256, pb = 0, pc = 0, pd = 256;
-        if (affine) {
-            int m = (a1 >> 9) & 31;
-            auto P = [&](int k) {
-                return static_cast<int16_t>(oam[32 * m + 8 * k + 6] | oam[32 * m + 8 * k + 7] << 8);
-            };
-            pa = P(0);
-            pb = P(1);
-            pc = P(2);
-            pd = P(3);
-        }
-        bool hflip = !affine && (a1 & 0x1000) != 0, vflip = !affine && (a1 & 0x2000) != 0;
-        for (int yy = 0; yy < bh; yy++) {
-            int sy = sy0 + yy;
-            if (sy < 0 || sy >= Height) continue;
-            for (int xx = 0; xx < bw; xx++) {
-                int sx = sx0 + xx;
-                if (sx < 0 || sx >= Width) continue;
-                int tx, ty;
-                if (affine) {
-                    int cx = xx - bw / 2, cy = yy - bh / 2;
-                    tx = ((pa * cx + pb * cy) >> 8) + w / 2;
-                    ty = ((pc * cx + pd * cy) >> 8) + h / 2;
-                    if (tx < 0 || ty < 0 || tx >= w || ty >= h) continue;
-                } else {
-                    tx = hflip ? w - 1 - xx : xx;
-                    ty = vflip ? h - 1 - yy : yy;
-                }
-                int tiles_across = one_d ? w / 8 * (eight ? 2 : 1) : 32;
-                int t = tile + (ty / 8) * tiles_across + (tx / 8) * (eight ? 2 : 1);
-                if (eight) {
-                    size_t at = 0x10000 + (t & 0x3FF) * 32 + (ty & 7) * 8 + (tx & 7);
-                    if (at >= vram.size()) continue;
-                    int idx = vram[at];
-                    if (idx == 0) continue;
-                    out[sy * Width + sx] = {pal[0x100 + idx], prio};
-                } else {
-                    size_t at = 0x10000 + (t & 0x3FF) * 32 + (ty & 7) * 4 + (tx & 7) / 2;
-                    if (at >= vram.size()) continue;
-                    int idx = (vram[at] >> ((tx & 1) * 4)) & 15;
-                    if (idx == 0) continue;
-                    out[sy * Width + sx] = {pal[0x100 + pal_bank * 16 + idx], prio};
-                }
-            }
-        }
+        const auto s = Sprite::read(oam, i, one_d);
+        if (!s || ref.obj_tiles.contains(s->tile)) continue;
+        Screen.each_in(s->x, s->y, s->x + s->box_width - 1, s->y + s->box_height - 1, [&](int x, int y) {
+            const auto at = s->picture(x - s->x, y - s->y);
+            if (const int c = at ? s->colour(vram, at->first, at->second) : 0) out[Screen.at(x, y)] = {pal[c], s->prio};
+        });
     }
     return out;
 }
@@ -267,6 +267,110 @@ std::optional<std::array<double, 4>> solve(std::array<std::array<double, 5>, 4> 
     for (int i = 0; i < N; i++) x[i] = m[i][N] / m[i][i];
     return x;
 }
+
+/// What can be seen at a pixel: a layer's, or the backdrop.
+struct Seen {
+    int key = INT_MAX, layer = Bd;   // the lower key is in front
+    std::optional<int> colour;       // none: the field's own
+};
+
+/// The frontmost two, which the hardware blends.
+struct FrontTwo {
+    Seen top, second;
+    explicit FrontTwo(int backdrop) : top{INT_MAX, Bd, backdrop}, second(top) {}
+    void offer(const Seen& s) {
+        if (s.key < top.key) second = std::exchange(top, s);
+        else if (s.key < second.key) second = s;
+    }
+};
+
+/// One line of the screen, by the registers it was drawn with.
+class ScreenLine {
+    enum class Blend { None, Alpha, Brighten, Darken };
+    const ScanlineRegisters& regs_;
+    const FieldReference& reference_;
+    const int y_, dispcnt_, bldcnt_, mosaic_w_, mosaic_h_, bg0cnt_;
+    const bool windows_, bg0_;
+    const Window win0_, win1_;
+    int field_bg_ = -1, field_prio_ = 99;   // the field's top background
+
+    Blend blend() const { return static_cast<Blend>((bldcnt_ >> 6) & 3); }
+    /// A blending weight (0 to 1): five bits, in sixteenths.
+    static float weight(int bits) { return std::min(bits & 31, 16) / 16.0f; }
+    float top_weight() const { return weight(regs_.at(y_, BLDALPHA)); }
+    float second_weight() const { return weight(regs_.at(y_, BLDALPHA) >> 8); }
+
+    /// The layers the windows let through at x, and (bit 5) whether they blend. (The OBJ window isn't modelled.)
+    int mask(int x) const {
+        if (!windows_) return 0x3F;
+        if (win0_.contains(x)) return regs_.at(y_, WININ) & 0x3F;
+        if (win1_.contains(x)) return (regs_.at(y_, WININ) >> 8) & 0x3F;
+        return regs_.at(y_, WINOUT) & 0x3F;
+    }
+
+    void put_field(FieldComposite& out, int x, float bright, float weight) const {
+        const auto p = field_pos(regs_, reference_, y_, x, field_bg_, mosaic_w_, mosaic_h_);
+        set_field(out.field, Cells{Width, Height}.at(x, y_), p.x, p.y, bright, p.flat ? -weight : weight);
+    }
+
+public:
+    ScreenLine(const ScanlineRegisters& regs, const FieldReference& reference, int y, int field_bgs)
+        : regs_(regs),
+          reference_(reference),
+          y_(y),
+          dispcnt_(regs.at(y, DISPCNT)),
+          bldcnt_(regs.at(y, BLDCNT)),
+          mosaic_w_((regs.at(y, MOSAIC) & 15) + 1),
+          mosaic_h_(((regs.at(y, MOSAIC) >> 4) & 15) + 1),
+          bg0cnt_(regs.at(y, BG0CNT)),
+          windows_((dispcnt_ & 0xE000) != 0),
+          bg0_((field_bgs & 1) == 0 && (dispcnt_ & 0x100) != 0),
+          win0_(regs.at(y, WIN0H), regs.at(y, WIN0V), y, (dispcnt_ & 0x2000) != 0),
+          win1_(regs.at(y, WIN1H), regs.at(y, WIN1V), y, (dispcnt_ & 0x4000) != 0) {
+        for (int bg = 0; bg < 4; bg++) {
+            if ((field_bgs & (1 << bg)) == 0 || (dispcnt_ & (0x100 << bg)) == 0) continue;
+            const int prio = regs.at(y, bg_cnt(bg)) & 3;
+            if (prio < field_prio_) field_bg_ = bg, field_prio_ = prio;
+        }
+    }
+
+    bool blank() const { return (dispcnt_ & 0x80) != 0; }
+
+    FrontTwo look(const std::vector<uint8_t>& vram, const std::vector<uint16_t>& pal, const ObjPixel& obj,
+                  int x) const {
+        const int shown = mask(x);
+        FrontTwo out(pal[0]);
+        if (field_bg_ >= 0 && (shown & (1 << field_bg_)) != 0)
+            out.offer({field_prio_ * 8 + 1 + field_bg_, field_bg_, std::nullopt});
+        if (bg0_ && (shown & 1) != 0)
+            if (auto c = bg0_pixel(vram, pal, regs_, y_, x, bg0cnt_, mosaic_w_, mosaic_h_))
+                out.offer({(bg0cnt_ & 3) * 8 + 1, 0, c});
+        if ((dispcnt_ & 0x1000) != 0 && (shown & (1 << Obj)) != 0 && obj.color >= 0)
+            out.offer({obj.prio * 8, Obj, obj.color});
+        return out;
+    }
+
+    /// The pixel as the field's picture with a colour over it, or the game's own.
+    void put(FieldComposite& out, int x, const FrontTwo& front) const {
+        const auto& [top, second] = front;
+        const size_t i = Cells{Width, Height}.at(x, y_);
+        const bool effects = (mask(x) & 0x20) != 0 && (bldcnt_ & (1 << top.layer)) != 0;
+        const Blend how = effects ? blend() : Blend::None;
+        const bool blended = how == Blend::Alpha && (bldcnt_ & (0x100 << second.layer)) != 0;
+        if (!top.colour) {
+            if (blended && second.colour) {
+                put_field(out, x, 0, top_weight());
+                set_overlay(out.overlay, i, *second.colour, second_weight());
+                return;
+            }
+            const float bright = weight(regs_.at(y_, BLDY));
+            put_field(out, x, how == Blend::Brighten ? bright : how == Blend::Darken ? -bright : 0, 1);
+        } else if (blended && !second.colour) {
+            put_field(out, x, 0, second_weight());
+            set_overlay(out.overlay, i, *top.colour, top_weight());
+        } else game_pixel(out.overlay, i);
+    }
+};
 
 }  // namespace
 
@@ -310,7 +414,7 @@ FieldReference FieldReference::capture(Memory& mem, int field_palettes) {
 
 FieldComposite compose(Memory& mem, const ScanlineRegisters& regs, const FieldReference& reference, int field_bgs,
                        int field_palettes) {
-    constexpr int W = Width, H = Height;
+    constexpr Cells Screen{Width, Height};
     auto vram = mem.bytes(Vram, 0x18000);
     auto pal_raw = mem.bytes(Palette, 0x400);
     std::vector<uint16_t> pal(0x200);
@@ -318,80 +422,14 @@ FieldComposite compose(Memory& mem, const ScanlineRegisters& regs, const FieldRe
     auto objs = sprite_layer(mem, vram, pal, reference, regs);
 
     FieldComposite out;
-    out.field.assign(W * H * 4, 0.0f);
-    out.overlay.assign(W * H * 4, 0);
-    for (int y = 0; y < H; y++) {
-        int dispcnt = regs.at(y, DISPCNT);
-        bool forced_blank = (dispcnt & 0x80) != 0;
-        int mosaic = regs.at(y, MOSAIC);
-        int mos_w = (mosaic & 15) + 1, mos_h = ((mosaic >> 4) & 15) + 1;
-        Window win0(regs.at(y, WIN0H), regs.at(y, WIN0V), y, (dispcnt & 0x2000) != 0);
-        Window win1(regs.at(y, WIN1H), regs.at(y, WIN1V), y, (dispcnt & 0x4000) != 0);
-        bool windows = (dispcnt & 0xE000) != 0;
-        int win_in = regs.at(y, WININ), win_out = regs.at(y, WINOUT);
-        int bldcnt = regs.at(y, BLDCNT), bld_mode = (bldcnt >> 6) & 3;
-        int eva = std::min(regs.at(y, BLDALPHA) & 31, 16), evb = std::min((regs.at(y, BLDALPHA) >> 8) & 31, 16);
-        int bldy = std::min(regs.at(y, BLDY) & 31, 16);
-        // the field's top background, and where it's scrolled to against the reference
-        int field_bg = -1, field_prio = 99;
-        for (int bg = 0; bg < 4; bg++) {
-            if ((field_bgs & (1 << bg)) == 0 || (dispcnt & (0x100 << bg)) == 0) continue;
-            int p = regs.at(y, bg_cnt(bg)) & 3;
-            if (p < field_prio) {
-                field_bg = bg;
-                field_prio = p;
-            }
-        }
-        int bg0cnt = regs.at(y, BG0CNT);
-        bool bg0 = (field_bgs & 1) == 0 && (dispcnt & 0x100) != 0;
-
-        for (int x = 0; x < W; x++) {
-            size_t i = static_cast<size_t>(y) * W + x;
-            if (forced_blank) {
-                game_pixel(out.overlay, i);
-                continue;
-            }
-            int mask = !windows           ? 0x3F
-                       : win0.contains(x) ? win_in & 0x3F
-                       : win1.contains(x) ? (win_in >> 8) & 0x3F
-                                          : win_out & 0x3F;   // (the OBJ window isn't modelled)
-            // candidates: (sort key, layer bit, colour or -1 for the field)
-            struct Cand {
-                int key, layer, color;
-            };
-            Cand top{INT_MAX, Bd, pal[0]}, second = top;
-            auto offer = [&](int key, int layer, int color) {
-                if (key < top.key) {
-                    second = top;
-                    top = {key, layer, color};
-                } else if (key < second.key) second = {key, layer, color};
-            };
-            if (field_bg >= 0 && (mask & (1 << field_bg)) != 0) offer(field_prio * 8 + 1 + field_bg, field_bg, -1);
-            if (bg0 && (mask & 1) != 0)
-                if (auto c0 = bg0_pixel(vram, pal, regs, y, x, bg0cnt, mos_w, mos_h))
-                    offer((bg0cnt & 3) * 8 + 1, 0, *c0);
-            if ((dispcnt & 0x1000) != 0 && (mask & (1 << Obj)) != 0 && objs[i].color >= 0)
-                offer(objs[i].prio * 8, Obj, objs[i].color);
-
-            bool effects = !windows || (mask & 0x20) != 0;
-            bool t1_top = (bldcnt & (1 << top.layer)) != 0, t2_second = (bldcnt & (0x100 << second.layer)) != 0;
-            if (top.color < 0) {
-                // the field on top
-                auto p = field_pos(regs, reference, y, x, field_bg, mos_w, mos_h);
-                float bright = 0, weight = 1;
-                if (effects && t1_top && bld_mode == 2) bright = bldy / 16.0f;
-                else if (effects && t1_top && bld_mode == 3) bright = -bldy / 16.0f;
-                else if (effects && t1_top && bld_mode == 1 && t2_second && second.color >= 0) {
-                    weight = eva / 16.0f;
-                    set_overlay(out.overlay, i, second.color, evb / 16.0f);
-                }
-                set_field(out.field, i, p.x, p.y, bright, p.flat ? -weight : weight);
-            } else if (effects && bld_mode == 1 && t1_top && t2_second && second.color < 0 && second.key != INT_MAX) {
-                // something blended over the field
-                auto p = field_pos(regs, reference, y, x, field_bg, mos_w, mos_h);
-                set_field(out.field, i, p.x, p.y, 0, (p.flat ? -1 : 1) * evb / 16.0f);
-                set_overlay(out.overlay, i, top.color, eva / 16.0f);
-            } else game_pixel(out.overlay, i);
+    out.field.assign(Screen.count() * 4, 0.0f);
+    out.overlay.assign(Screen.count() * 4, 0);
+    for (int y = 0; y < Height; y++) {
+        const ScreenLine line(regs, reference, y, field_bgs);
+        for (int x = 0; x < Width; x++) {
+            const size_t i = Screen.at(x, y);
+            if (line.blank()) game_pixel(out.overlay, i);
+            else line.put(out, x, line.look(vram, pal, objs[i], x));
         }
     }
     out.field_fade = field_fade(pal.data(), pal.size(), reference, field_palettes);
