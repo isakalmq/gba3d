@@ -48,6 +48,8 @@ CharacterLooks CharacterLooks::load(const std::string& game_code) {
         }
         out.by_gfx_[gfx] = std::move(look);
     }
+    for (const auto& gfx : file.player)
+        if (!out.by_gfx_.contains(gfx)) UtilityFunctions::push_error("player: no look ", gfx.c_str());
     out.player_ = std::move(file.player);
     out.plants_ = std::move(file.plants);
     return out;

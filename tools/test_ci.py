@@ -20,6 +20,8 @@ class LintTests(unittest.TestCase):
         self.bin.mkdir()
         shutil.copy(Path(__file__).with_name("lint.sh"), self.bin)
         (self.bin / "check_rules.py").touch()
+        (self.bin / "check_functions.py").touch()
+        self.stub("lizard", "exit 0")
         self.stub("ruff", "exit 0")
         self.stub("cmake", "mkdir -p build/tidy; echo '[]' >build/tidy/compile_commands.json")
         self.stub("clang-format-18", 'test "$3" = "native/src/test file.cpp"')

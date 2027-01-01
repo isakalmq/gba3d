@@ -29,6 +29,13 @@
 
 namespace emerald {
 
+/// Where a cable is fastened to a model (a pylon's head, the wall of a cable car's station), and the
+/// mesh of the cable, which lies along x from 0 to 1.
+struct Fastening {
+    std::array<float, 3> at{};   // from the model's origin: east, up and south
+    std::string mesh;
+};
+
 /// How a model stands in its footprint (object_types.json "model").
 struct Placement {
     std::pair<float, float> at{0.5f, 0.5f};   // where its origin stands, in tiles from the footprint's top-left
@@ -42,12 +49,6 @@ struct Placement {
     Turn turn = Turn::None;
     bool flat = false;   // lies on the ground (a puddle), with no foot to shade the ground round
 
-    /// Where a cable is fastened to it (a pylon's head, the wall of a cable car's station), and the
-    /// mesh of the cable, which lies along x from 0 to 1.
-    struct Fastening {
-        std::array<float, 3> at{};   // from the model's origin: east, up and south
-        std::string mesh;
-    };
     std::optional<Fastening> cable;
 
     std::pair<int, int> ground(int width, int height) const;

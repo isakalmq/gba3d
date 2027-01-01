@@ -58,6 +58,15 @@ have caught locally. Each failure says which rule it is and how to fix it.
   each). A deliberate exception goes in `tools/check_rules_allow.txt` with the reason, never as
   a comment in the source. When you add a rule here that can be checked by reading files, add
   it to the checker too.
+- `tools/check_functions.py` fails on a function past 80 lines, 15 branches or 7 parameters. The
+  older ones in `tools/function_limits.txt` may only shrink (`--update` after making one
+  smaller); never add one there.
+- **Data with several shapes is a `std::variant`**, one struct per shape with only the fields it
+  uses, not one struct with flags that exclude each other. Handle it with overloads or a
+  `switch` over an enum without a `default`, so the compiler finds a case you forgot.
+- **JSON is read into typed structs once, where it is loaded**, through `native/src/decode.hpp`
+  (`fields(Tag<T>)`, `names(Tag<E>)`): unknown keys and wrong types are errors. Don't pass
+  `Json` around or look keys up elsewhere.
 - Formatting is `.clang-format` (clang-format 18) and `ruff format` (`ruff.toml`), and the whole
   tree follows it: run `clang-format -i` on the C and C++ files you change (`make lint` prints
   the command) and `ruff format` for Python.

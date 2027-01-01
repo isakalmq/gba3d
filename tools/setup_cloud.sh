@@ -22,10 +22,11 @@ set -euo pipefail
 GODOT_VERSION=4.7.2
 BLENDER_VERSION=4.5.17
 EMSDK_VERSION=4.0.20
-# The linters (tools/lint.sh): clang-format and clang-tidy from apt, ruff from PyPI. Their
+# The linters (tools/lint.sh): clang-format and clang-tidy from apt, ruff and lizard from PyPI. Their
 # versions decide formatting, so CI and every session use these.
 CLANG_VERSION=18
 RUFF_VERSION=0.17.8
+LIZARD_VERSION=1.26.3
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 build=""
@@ -97,6 +98,10 @@ if [ -z "$ci" ]; then
     if [ "$(ruff --version 2>/dev/null)" != "ruff $RUFF_VERSION" ]; then
         python3 -m pip install -q --break-system-packages "ruff==$RUFF_VERSION" 2>/dev/null ||
             python3 -m pip install -q "ruff==$RUFF_VERSION" || echo "setup_cloud: pip install ruff failed" >&2
+    fi
+    if [ "$(lizard --version 2>/dev/null)" != "$LIZARD_VERSION" ]; then
+        python3 -m pip install -q --break-system-packages "lizard==$LIZARD_VERSION" 2>/dev/null ||
+            python3 -m pip install -q "lizard==$LIZARD_VERSION" || echo "setup_cloud: pip install lizard failed" >&2
     fi
     # `make lint` before every push (tools/git-hooks/pre-push), in the clone this script belongs to
     git -C "$root" config core.hooksPath tools/git-hooks

@@ -21,8 +21,8 @@ constexpr auto names(Tag<ObjectType::Ground>) {
                       "boulder", "recess", "overpass", "niche",   "burrow"};
 }
 
-constexpr auto fields(Tag<Placement::Fastening>) {
-    return std::tuple{required("at", &Placement::Fastening::at), required("mesh", &Placement::Fastening::mesh)};
+constexpr auto fields(Tag<Fastening>) {
+    return std::tuple{required("at", &Fastening::at), required("mesh", &Fastening::mesh)};
 }
 /// A placed model's own fields, and its Placement's.
 constexpr auto placed(auto... own) {
