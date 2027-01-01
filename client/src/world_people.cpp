@@ -104,19 +104,36 @@ const Color EmoteColour(0.90f, 0.20f, 0.18f), EmoteRim(1, 1, 1);
 
 /// The heart, in the letters' colours. It is drawn here because the fonts have none.
 MeshInstance3D* make_heart() {
-    constexpr int N = 96;
+    constexpr int N = 64, Samples = 3, Around = 12;
+    constexpr float Size = 0.62f, Rim = 0.15f;
     Ref<Image> img = Image::create_empty(N, N, true, Image::FORMAT_RGBA8);
-    // how deep inside a heart of this size a point is, from 0 to 1 over about a pixel at its edge
-    auto inside = [](float x, float y, float size) {
-        x /= size, y /= size;
+    auto inside = [](float x, float y) {
+        x /= Size, y = y / Size + 0.1f;
         const float r = x * x + y * y - 1;
-        return std::clamp(0.5f - (r * r * r - x * x * y * y * y) * 12.f, 0.f, 1.f);
+        return r * r * r <= x * x * y * y * y;
+    };
+    // the rim is wherever a heart is that close
+    auto near = [&](float x, float y) {
+        for (int i = 0; i < Around; i++) {
+            const float a = static_cast<float>(i) * static_cast<float>(Math::TAU) / Around;
+            if (inside(x + Rim * std::cos(a), y + Rim * std::sin(a))) return true;
+        }
+        return false;
     };
     for (int y = 0; y < N; y++)
         for (int x = 0; x < N; x++) {
-            const float u = (static_cast<float>(x) + 0.5f) / N * 2 - 1, v = 1 - (static_cast<float>(y) + 0.5f) / N * 2;
-            Color c = EmoteRim.lerp(EmoteColour, inside(u, v + 0.05f, 0.56f));
-            c.a = inside(u, v + 0.05f, 0.78f);
+            int red = 0, covered = 0;
+            for (int s = 0; s < Samples * Samples; s++) {
+                auto at = [](int pixel, int sample) {
+                    return (static_cast<float>(pixel) + (static_cast<float>(sample) + 0.5f) / Samples) / N * 2 - 1;
+                };
+                const float u = at(x, s % Samples), v = -at(y, s / Samples);
+                const bool heart = inside(u, v);
+                red += heart;
+                covered += heart || near(u, v);
+            }
+            Color c = EmoteRim.lerp(EmoteColour, covered ? static_cast<float>(red) / static_cast<float>(covered) : 0.f);
+            c.a = static_cast<float>(covered) / (Samples * Samples);
             img->set_pixel(x, y, c);
         }
     img->generate_mipmaps();
