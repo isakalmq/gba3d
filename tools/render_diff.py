@@ -95,15 +95,22 @@ def render(args):
         # one Xvfb for every Godot: two starting together can pick the same display
         xvfb = ["xvfb-run", "-a", "-s", "-screen 0 1280x800x24", sys.executable]
         sys.exit(subprocess.run(xvfb + sys.argv).returncode)
-    out = Path(args.out).resolve()
-    shutil.rmtree(out, ignore_errors=True)
-    out.mkdir(parents=True)
+    names = [m for m in args.maps.split(",") if m]
+    views = [v for v in args.views.split(",") if v]
+    if not names or not views:
+        sys.exit("render_diff: select at least one map and view")
     rom = Path(args.rom).resolve()
     if not rom.exists():
         sys.exit(f"render_diff: no ROM at {rom} (make rom)")
+    out = Path(args.out).resolve()
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
     project = Path(args.project).resolve()
     cmd = [
         args.godot,
+        "--audio-driver",
+        "Dummy",
         "--fixed-fps",
         "60",
         "--path",
@@ -120,7 +127,6 @@ def render(args):
         "--maps",
     ]
     # Every --jobs'th map to each process
-    names = [m for m in args.maps.split(",") if m]
     jobs = max(1, min(args.jobs, len(names)))
     procs = [
         subprocess.Popen(cmd + [",".join(names[i::jobs])], stdin=subprocess.DEVNULL, env=user_folder(project, i))
@@ -128,6 +134,18 @@ def render(args):
     ]
     if any([p.wait() != 0 for p in procs]):
         sys.exit("render_diff: the renderer failed (did `make client` and `make godot` run for that project?)")
+
+    # The base revision can predate the renderer's output checks.
+    check_outputs(out, names, views)
+
+
+def check_outputs(folder: Path, maps: list[str], views: list[str]) -> None:
+    rendered = load(folder)
+    for name in maps:
+        for view in views:
+            image = rendered.get((name, view))
+            if image is None or not image.is_file() or not image.stat().st_size:
+                sys.exit(f"render_diff: missing render for {name} ({view}) in {folder}")
 
 
 def load(folder: Path):

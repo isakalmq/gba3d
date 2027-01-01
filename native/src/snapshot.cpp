@@ -202,6 +202,7 @@ std::string snapshot_json(const Snapshot& s) {
                    {"opacity", s.clouds.opacity}};
     j["weather"] = {{"kind", weather_kind_name(s.weather.kind)},
                     {"rain", s.weather.rain},
+                    {"haze", s.weather.haze},
                     {"dark", s.weather.dark},
                     {"flash", s.weather.flash},
                     {"glare", s.weather.glare}};

@@ -88,38 +88,36 @@ void read_layout_extras(Memory& mem, const Constants& c, uint32_t layout, const 
 
 }  // namespace
 
-std::optional<GridReader::RawBuffer> GridReader::raw_buffer(Memory& mem) const {
+std::optional<MapGrid> GridReader::read_if_changed(Memory& mem) {
     const Constants& c = d_.consts;
     uint32_t bml = d_.symbols.gBackupMapLayout;
-    RawBuffer r;
+    auto& r = scratch_;
     r.width = mem.u32(bml + c.BACKUP_MAP_LAYOUT_WIDTH), r.height = mem.u32(bml + c.BACKUP_MAP_LAYOUT_HEIGHT);
     r.map = mem.u32(bml + c.BACKUP_MAP_LAYOUT_MAP);
     if (r.width == 0 || r.width > 0x200 || r.height == 0 || r.height > 0x200 || r.map < 0x02000000 ||
-        r.map >= 0x02040000)
+        r.map >= 0x02040000) {
+        forget();
         return std::nullopt;
-    r.bytes = mem.bytes(r.map, r.width * r.height * 2);
+    }
+    r.bytes.resize(r.width * r.height * 2);
+    mem.read_checked(r.map, r.bytes.data(), r.bytes.size());
     r.layout = mem.u32(d_.symbols.gMapHeader + c.MAPHEADER_MAP_LAYOUT);
     r.connections = mem.u8(d_.symbols.sMapConnectionFlags);
-    return r;
-}
+    if (!mem.error().empty() || r == last_) return std::nullopt;
 
-bool GridReader::changed(Memory& mem) { return raw_buffer(mem) != last_; }
-
-std::optional<MapGrid> GridReader::read(Memory& mem) {
-    last_ = raw_buffer(mem);
-    if (!last_) return std::nullopt;
-    const RawBuffer& raw = *last_;
     MapGrid g;
     g.data = &d_;
-    g.width = static_cast<int>(raw.width);
-    g.height = static_cast<int>(raw.height);
-    g.blocks.resize(static_cast<size_t>(raw.width) * raw.height);
+    g.width = static_cast<int>(r.width);
+    g.height = static_cast<int>(r.height);
+    g.blocks.resize(static_cast<size_t>(r.width) * r.height);
     for (size_t i = 0; i < g.blocks.size(); i++)
-        g.blocks[i] = static_cast<uint16_t>(raw.bytes[2 * i] | raw.bytes[2 * i + 1] << 8);
-    const auto& lut = attributes(mem, raw.layout);
+        g.blocks[i] = static_cast<uint16_t>(r.bytes[2 * i] | r.bytes[2 * i + 1] << 8);
+    const auto& lut = attributes(mem, r.layout);
     fill_behaviors(g, lut);
-    read_layout_extras(mem, d_.consts, raw.layout, lut, g);
-    g.connections = raw.connections;
+    read_layout_extras(mem, d_.consts, r.layout, lut, g);
+    g.connections = r.connections;
+    if (!mem.error().empty()) return std::nullopt;
+    std::swap(last_, scratch_);
     return g;
 }
 

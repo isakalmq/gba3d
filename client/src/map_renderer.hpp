@@ -61,7 +61,7 @@ private:
     };
     void start_map();
     void frame_view();
-    void save_view();
+    bool save_view();
     void finish_map();
 
     std::string out_;
@@ -74,7 +74,7 @@ private:
     int map_w_ = 0, map_h_ = 0;   // the current map's size
     std::vector<float> ground_;   // and each of its tiles' ground height, row by row
     int wait_ = 0;
-    bool started_ = false;
+    bool started_ = false, explicit_maps_ = false;
     std::string sidecar_;   // the current map's JSON, its views so far
     godot::SubViewport* viewport_ = nullptr;
     WorldView3D* world_ = nullptr;

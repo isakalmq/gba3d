@@ -38,3 +38,30 @@ TEST_CASE("paving that goes on as another kind is a seam, not an edge") {
     CHECK(slateport(19, 39, 0) == P::Seam); // 0x277, with the quay (0x202) to its east
     CHECK(slateport(19, 39, 1) == P::Seam);
 }
+
+TEST_CASE("unknown centers and neighbors do not create paving edges") {
+    const std::vector<emerald::GroundClass> classes{{"paving.cobbles", {}}, {"grass", {}}};
+    CHECK(ground_piece({0, -1, 1}, 3, 1, 1, 0, classes) == P::Middle);
+    CHECK(ground_piece({0}, 1, 1, 0, 0, classes) == P::Middle);
+    CHECK(ground_piece({0, 0, -1}, 3, 1, 1, 0, classes) == P::Middle);
+    CHECK(ground_piece({0, -1, 1}, 3, 1, 1, 0, classes) == P::Middle);
+}
+
+TEST_CASE("southern paving corners depend on the outside quarters, with seams before diagonal cuts") {
+    const std::vector<emerald::GroundClass> classes{{"paving.cobbles", {}}, {"grass", {}}, {"paving.quay", {}}};
+    // The central tile spans columns 2 and 3. Row two is just beyond its south edge.
+    std::vector<int> cells(18, 0);
+    auto piece = [&](int x) { return ground_piece(cells, 6, 3, x, 1, classes); };
+    cells[12 + 1] = cells[12 + 4] = 1;
+    CHECK(piece(2) == P::InnerSouthWest);
+    CHECK(piece(3) == P::InnerSouthEast);
+    cells[6 + 4] = 2;
+    CHECK(piece(2) == P::Seam);
+    CHECK(piece(3) == P::Seam);
+    cells[12 + 2] = cells[12 + 3] = 1;
+    CHECK(piece(2) == P::South);
+    CHECK(piece(3) == P::South);
+    cells[6 + 1] = cells[6 + 4] = 1;
+    CHECK(piece(2) == P::SouthWest);
+    CHECK(piece(3) == P::SouthEast);
+}

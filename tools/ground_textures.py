@@ -63,6 +63,7 @@ from PIL import Image
 from turf_texture import ATLAS, GUTTER, smooth
 
 COLUMNS = 4  # cells across the atlas, whose lower half has two rows of them
+COBBLE_CELL = 7  # reserved for the paving pieces in the last cell of the lower half
 TILE = 48  # pixels a tile is drawn at, about, when its contrast is measured
 TILES = 4  # that a picture covers (`tiles` in the shader)
 # Each ground, in GroundLook::Pattern's order: its contrast (the standard deviation, 0-255, at TILE), the
@@ -81,10 +82,15 @@ CELLS = {
 def detail(path: Path, contrast: float, patch: float, times: int) -> np.ndarray:
     """The picture's differences from its mean, on 0-255, with this contrast at the size it is seen."""
     image = Image.open(path).convert("RGB")
+    if image.width != image.height:
+        raise ValueError(f"{path} must be square")
     a = np.asarray(image).astype(np.float64)
     seen = np.asarray(image.resize((TILE * TILES // times,) * 2, Image.LANCZOS)).astype(np.float64)
     out = np.stack([c - (smooth(c, patch) if patch else c.mean()) for c in np.moveaxis(a, 2, 0)], 2)
-    return out * contrast / seen.std((0, 1)).mean()
+    spread = seen.std((0, 1)).mean()
+    if not spread:
+        raise ValueError(f"{path} has no contrast at gameplay size")
+    return out * contrast / spread
 
 
 def main() -> None:
@@ -92,10 +98,14 @@ def main() -> None:
     ap.add_argument("ground", choices=CELLS)
     ap.add_argument("texture", type=Path, help="a square picture that repeats")
     args = ap.parse_args()
+    if len(CELLS) > COBBLE_CELL:
+        ap.error("painted grounds overlap the reserved cobble cell")
     atlas = np.array(Image.open(ATLAS).convert("RGBA"))
     width = atlas.shape[1]
     if atlas.shape[0] == width // 2:  # only the upper half yet
         atlas = np.concatenate([atlas, np.full_like(atlas, 128)])
+    if atlas.shape[0] != width:
+        ap.error("expected a square atlas or its upper half")
     square = detail(args.texture, *CELLS[args.ground])
     side = square.shape[0]
     times = CELLS[args.ground][2]

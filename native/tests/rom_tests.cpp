@@ -295,23 +295,21 @@ TEST_SUITE("rom") {
     TEST_CASE("the grid reader sees when the map buffer changes, and only then") {
         auto hp = open(State::RunningShoes);
         GridReader reader(hp->data());
-        auto first = reader.read(hp->core());
+        auto first = reader.read_if_changed(hp->core());
         REQUIRE(first);
-        CHECK_FALSE(reader.changed(hp->core()));
+        CHECK_FALSE(reader.read_if_changed(hp->core()));
         for (int i = 0; i < 30; i++) hp->host().step();   // standing still: the same buffer
-        CHECK_FALSE(reader.changed(hp->core()));
+        CHECK_FALSE(reader.read_if_changed(hp->core()));
         reader.forget();
-        CHECK(reader.changed(hp->core()));
-        reader.read(hp->core());
+        REQUIRE(reader.read_if_changed(hp->core()));
         // across the connection into Route 101 the buffer holds another map
         RomPlay(*hp).walk_to(10, 0);
         std::vector<FrameResult> seen;
         until(*hp, keys::Up, [](auto& s) { return s.map_name == "ROUTE101"; }, seen);
-        CHECK(reader.changed(hp->core()));
-        auto route = reader.read(hp->core());
+        auto route = reader.read_if_changed(hp->core());
         REQUIRE(route);
         CHECK(route->blocks != first->blocks);
-        CHECK_FALSE(reader.changed(hp->core()));
+        CHECK_FALSE(reader.read_if_changed(hp->core()));
     }
 
     TEST_CASE("the host widens the grid it reads by the margin a view asks for") {
@@ -2169,4 +2167,40 @@ TEST_CASE("rain comes in over Route 120") {
     CHECK(rain == 10.f / 24.f);
     CHECK(dark == 1);
     CHECK(steps == 3);
+}
+
+// data/maps/Route113/map.json: COORD_EVENT_WEATHER_VOLCANIC_ASH at x 19, y 10 to 14, and SUNNY at x 14.
+// Ash_Main fades it in from 0 to 16 (Weather_SetTargetBlendCoeffs(16, 0, 1)); Weather_UpdateBlend moves
+// it a step every fourth frame. Its colour map is 0: no dark.
+TEST_CASE("ash comes in over Route 113 and goes again") {
+    auto hp = rom_states::finished();
+    auto& host = *hp;
+    fly_to(host, 3, 0, "FALLARBOR_TOWN");
+    RomPlay play(host);
+    play.settle();
+    play.cross(keys::Right, "ROUTE113");
+    CHECK(host.s().weather.kind != WeatherKind::Ash);
+    CHECK(host.s().weather.haze == 0);
+    play.walk_to(19, 11);
+    REQUIRE(host.run_until([](const FrameResult& r) { return r.snapshot->weather.kind == WeatherKind::Ash; }, 300));
+
+    float haze = host.s().weather.haze;
+    CHECK(haze < 0.2f);
+    int steps = 0;
+    for (int f = 0; f < 120; f++) {
+        host.step();
+        const Weather& now = host.s().weather;
+        CHECK(now.haze >= haze);
+        CHECK(now.haze - haze <= 1 / 16.f);
+        CHECK(now.dark == 0);
+        CHECK(now.rain == 0);
+        steps += now.haze > haze;
+        haze = now.haze;
+    }
+    CHECK(haze == 1);
+    CHECK(steps >= 14);
+
+    play.walk_to(14, 11);
+    REQUIRE(host.run_until([](const FrameResult& r) { return r.snapshot->weather.kind == WeatherKind::None; }, 300));
+    CHECK(host.s().weather.haze == 0);
 }

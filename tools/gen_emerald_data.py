@@ -342,6 +342,7 @@ CONSTANTS = {
     "WEATHER_PAL_STATE": 0x6C6,  # palProcessingState
     "WEATHER_CURRENT": 0x6D0,  # currWeather
     "WEATHER_RAIN_SPRITES": 0x6D8,  # curRainSpriteIndex: how many drops fall
+    "WEATHER_BLEND": 0x730,  # currBlendEVA: how strongly sprites such as ash are blended in
     # include/pokedex.h: struct Pokedex (at SAVEBLOCK2_POKEDEX)
     "POKEDEX_NATIONAL_MAGIC": 0x02,
     "POKEDEX_OWNED": 0x10,
@@ -665,12 +666,20 @@ def parse_weather(root: Path) -> dict:
             raise SystemExit(f"the weather's colour steps: {pattern} not found")
         return int(found[1])
 
+    # ash and sand fade in to the same strength
+    blends = {
+        step(rf"void {name}_Main\(void\).*?SetTargetBlendCoeffs\((\d+),", effects) for name in ("Ash", "Sandstorm")
+    }
+    if len(blends) != 1:
+        raise SystemExit(f"the weather's blends: ash and sand differ ({blends})")
+
     return {
         "kinds": {str(values[f"WEATHER_{name}"]): kind for name, kind in WEATHER_KINDS.items()},
         "most_drops": constants["MAX_RAIN_SPRITES"],
         "dark_step": step(r"void Rain_InitVars\(void\)\s*{[^}]*targetColorMapIndex = (\d+);", effects),
         "flash_step": step(r"case THUNDER_STATE_SHORT_BOLT:.*?ApplyWeatherColorMapIfIdle\((\d+)\);", effects),
         "glare_step": step(r"FadeInScreen_Drought\(\) == FALSE\)\s*{\s*gWeatherPtr->colorMapIndex = (-\d+);", source),
+        "haze_blend": blends.pop(),
         # while the screen fades in, the colours go straight to the weather's
         "fading_in": constants["WEATHER_PAL_STATE_SCREEN_FADING_IN"],
     }

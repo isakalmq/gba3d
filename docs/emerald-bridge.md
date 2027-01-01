@@ -138,7 +138,7 @@ grows there and how far it has grown), the mode and the screen
   way it goes, and how old it is against how long it lasts;
 - `clouds`: the clouds mirrored in still water in some weather: where each is on the map, how
   far apart its copies lie (`repeat_x`, `repeat_y`), how fast they drift and how strongly they show;
-- `weather`: its kind, how many drops fall (of the heaviest rain's), and how far the game has coloured the
+- `weather`: its kind, how many drops fall (of the heaviest rain's), how much of the ash or sand in the air has come in (`haze`), and how far the game has coloured the
   field for it, each from 0 to 1: rain's `dark`, a lightning bolt's `flash`, a drought's `glare`;
 - `doors`: every door that isn't closed, with its tile, how far open it is (0 to 1) and how
   fast that changes: the player's as they go in or come out, or one a script opens.
@@ -168,8 +168,9 @@ Other reasons: `script`, `screen:BattleMainCB2`, `transition` (the game took con
 ## Map grid
 
 `native/src/map_grid.cpp` reads `gBackupMapLayout`, the current map plus a 7-tile margin that
-holds the connected maps. The host compares the buffer's raw bytes every frame the map is
-loaded (`GridReader::changed`) and decodes it only when they changed. For each tile it gives the collision bits,
+holds the connected maps. On each loaded frame, `GridReader::read_if_changed` samples the
+buffer once into reusable storage. It compares the bytes and layout with the last successful
+decode and decodes that sample only on a change. For each tile it gives the collision bits,
 elevation and metatile behavior (grass, water, ledge, door…), which the views use to
 build their world. Runtime changes (opened doors, cut trees, `setmetatile`) are always
 current, and `Host::grid_version()` changes whenever the grid does. It also carries
