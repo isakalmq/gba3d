@@ -396,9 +396,20 @@ Littleroot’s grass is the default lawn across the world. The `lawn` weight in
 The class supplies its colour, so long grass stays darker and Fortree keeps its leaf
 litter. Sand at doorsteps, worn paths, ash and thick turf use their own looks.
 
-Open **F1** or tap **DBG** and switch **Enhanced scenery** off to skip the wider
-moving shade around trees and buildings and the optional decorative meshes.
-The grass texture stays on. The choice takes effect immediately and is saved.
+The client estimates grass length when it plans the terrain (`grass_growth.hpp`).
+Tree footprints reach full height, then taper over roughly four tiles. Grass grows
+longer beside paths and shorter near buildings. A flood from streets and paving
+finds walkable approaches up to ten steps from doorways. The grass on those
+approaches looks slightly worn, even in towns without a drawn path to every door.
+This is a visual estimate. It does not record player movement or affect encounters.
+
+A single byte per tile drives tuft height and density, lawn colour and surface
+relief. The shader adds noise in connected world coordinates, fading it out at
+maximum growth so the forest floor blends smoothly.
+
+Open **F1** or tap **DBG** and switch **Enhanced scenery** off to skip the extra
+painted blades, moving shade and optional decorative meshes. The grass texture
+and colour variation stay on. The choice takes effect immediately and is saved.
 
 - Run `python3 tools/lawn_texture.py` with NumPy and Pillow to regenerate the lawn
   in the upper left RGB cell of `meadow.png`. Reimport the atlas with mipmaps.

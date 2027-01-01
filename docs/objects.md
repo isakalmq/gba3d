@@ -11,13 +11,14 @@ are a separate system: these are the objects drawn into the map's metatiles.
 holds each type's label and model:
 
 ```json
-"tree": {"label": "Tree", "ground": "free", "fragments": "hide",
+"tree": {"canopy": true, "label": "Tree", "ground": "free", "fragments": "hide",
          "model": {"props": ["nature/tree", "nature/tree_b"], "at": [1.0, 1.35], "ground": [0, 1],
                    "scale": 0.97, "scale_jitter": 0.1, "nudge": 0.1, "turn": "random"}},
 "pokemon_center": {"label": "Pokémon Center",
                    "model": {"scene": "overworld/pokemon_center", "at": [2.0, 2.5]}}
 ```
 
+- **`canopy`** marks a tree footprint where the grass reaches maximum length.
 - **`props`** are meshes of the view's kits under `godot/assets` (one is picked per
   object); a **`scene`** is a whole `.glb` under `godot/assets`.
 - **`at`** is where the model's origin stands, in tiles from the footprint's top-left.
