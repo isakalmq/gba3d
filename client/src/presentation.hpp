@@ -75,6 +75,8 @@ public:
         /// How far up from its place over the head the emote's icon is, in tiles: it pops up and drops back
         /// (SpriteCB_TrainerIcons: 5 pixels up at first, and one less every frame until it is back).
         float emote_rise(double frame) const;
+        /// Takes over what the object is and looks like at frame: everything but where it is.
+        void show(const emerald::ObjectInfo& o, uint32_t frame, bool snap);
     };
 
     /// Tracks by object slot.

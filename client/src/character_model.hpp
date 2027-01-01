@@ -80,6 +80,8 @@ private:
     void find_face(godot::Node* node);
     void show(Expression e);
     void update_face(const Presentation::Track& t, double delta);
+    /// Seated (see mount()): the wheels roll as far as the character moved.
+    void ride(TileVec tile, double delta);
 
     std::optional<CharacterLook> look_;
     godot::AnimationPlayer* player_ = nullptr;

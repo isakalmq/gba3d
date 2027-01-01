@@ -162,7 +162,9 @@ void WorldPeople::update(const GameSession& session, const MapGrid* grid, const 
     player_animation_.clear();
     for (const auto& [slot, t] : session.presentation().tracks()) {
         seen.insert(slot);
-        update_person(person_for(slot, session, t, parent), session, t, grid, ground, frame, delta, parent);
+        Person& p = person_for(slot, session, t, parent);
+        update_person(p, session, t, grid, ground, frame, delta, parent);
+        update_emote(p, t, frame);
     }
     update_surf_mount(session, grid, ground, frame, parent);
     for (auto it = people_.begin(); it != people_.end();) {
@@ -186,6 +188,18 @@ WorldPeople::Person& WorldPeople::person_for(int slot, const GameSession& sessio
     auto it = people_.find(slot);
     if (it == people_.end()) it = people_.emplace(slot, make_person(look, mount, parent)).first;
     return it->second;
+}
+
+void WorldPeople::update_emote(Person& p, const Presentation::Track& t, double frame) {
+    const bool heart = t.emote == Emote::Heart;
+    if (heart && !p.heart) p.root->add_child(p.heart = make_heart());
+    const Vector3 over(0, head_height(p) + EmoteAbove + t.emote_rise(frame), 0);
+    p.emote->set_visible(t.emote != Emote::None && !heart);
+    p.emote->set_text(t.emote == Emote::Question ? "?" : "!");
+    p.emote->set_position(over);
+    if (!p.heart) return;
+    p.heart->set_visible(heart);
+    p.heart->set_position(over);
 }
 
 void WorldPeople::update_person(Person& p, const GameSession& session, const Presentation::Track& t,
@@ -217,16 +231,6 @@ void WorldPeople::update_person(Person& p, const GameSession& session, const Pre
     p.shadow->set_scale(Vector3(size, 1, size));
     p.label->set_visible(session.debug.npc_ids && !t.is_player);
     if (p.label->is_visible()) p.label->set_text(String::num_int64(t.local_id));
-    const bool heart = t.emote == Emote::Heart;
-    if (heart && !p.heart) p.root->add_child(p.heart = make_heart());
-    const Vector3 over(0, head_height(p) + EmoteAbove + t.emote_rise(frame), 0);
-    p.emote->set_visible(t.emote != Emote::None && !heart);
-    p.emote->set_text(t.emote == Emote::Question ? "?" : "!");
-    p.emote->set_position(over);
-    if (p.heart) {
-        p.heart->set_visible(heart);
-        p.heart->set_position(over);
-    }
     if (t.is_player) update_fly_bird(session, p, p.root->get_position(), delta, parent);
     // on the water (surfing), the reflection stays under them; eased as they jump on or off
     int bx = static_cast<int>(std::floor(t.to.x)) + (grid ? grid->offset : 0);

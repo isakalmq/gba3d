@@ -277,6 +277,22 @@ void CharacterModel::update_face(const Presentation::Track& t, double delta) {
     show(blink_in_ < 0 ? Expression::Shut : Expression::Neutral);
 }
 
+void CharacterModel::ride(TileVec tile, double delta) {
+    Vector2 at(tile.x, tile.y);
+    float moved = last_at_set_ ? (at - last_at_).length() : 0.f;
+    last_at_ = at;
+    last_at_set_ = true;
+    if (moved < 1.f) {
+        wheel_turn_ = std::fmod(wheel_turn_ + moved / wheel_radius_, Turn);
+        crank_turn_ = std::fmod(crank_turn_ + moved / wheel_radius_ * PedalGear, Turn);
+    }
+    for (auto* w : wheels_)
+        if (w) w->set_rotation(Vector3(wheel_turn_, 0, 0));
+    rider_.pose(crank_turn_);
+    flap_time_ += delta;
+    flap_wings(mount_, flap_time_);
+}
+
 void CharacterModel::update_from(const Presentation::Track& t, double frame, double delta) {
     update_face(t, delta);
     // turn toward the facing direction (fast, like the GBA's instant turn, but not a snap); a
@@ -286,21 +302,7 @@ void CharacterModel::update_from(const Presentation::Track& t, double frame, dou
     yaw_set_ = true;
     set_rotation(Vector3(0, yaw_, 0));
     if (mount_) {
-        // seated (see mount()); the wheels roll as far as the character moved
-        TileVec tile = t.at(frame);
-        Vector2 at(tile.x, tile.y);
-        float moved = last_at_set_ ? (at - last_at_).length() : 0.f;
-        last_at_ = at;
-        last_at_set_ = true;
-        if (moved < 1.f) {
-            wheel_turn_ = std::fmod(wheel_turn_ + moved / wheel_radius_, Turn);
-            crank_turn_ = std::fmod(crank_turn_ + moved / wheel_radius_ * PedalGear, Turn);
-        }
-        for (auto* w : wheels_)
-            if (w) w->set_rotation(Vector3(wheel_turn_, 0, 0));
-        rider_.pose(crank_turn_);
-        flap_time_ += delta;
-        flap_wings(mount_, flap_time_);
+        ride(t.at(frame), delta);
         return;
     }
     if (!player_) return;

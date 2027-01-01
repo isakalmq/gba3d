@@ -127,6 +127,16 @@ constexpr auto fields(Tag<File>) {
                       decode::Unread{"outdoor_map_types"}};
 }
 
+/// The sprite templates that the file names, by their address.
+MarkData with_templates(File::Marks m, const Data& d) {
+    for (const auto& [name, kind] : m.kinds) m.templates[d.symbol(name)] = kind;
+    return m;
+}
+EmoteData with_templates(File::Emotes e, const Data& d) {
+    for (const auto& name : e.template_names) e.templates.insert(d.symbol(name));
+    return e;
+}
+
 /// Adds the values that the bridge reads by name to `missing` where the file lacks them.
 struct Resolver {
     std::string missing;
@@ -178,16 +188,14 @@ Data Data::parse(std::string_view text) {
     for (const auto& [code, character] : file.characters) d.charset.chars[code.value] = character;
     for (const auto& [code, icon] : file.keypad_icons) d.charset.keypad_icons[code.value] = icon;
     for (const auto& name : file.callbacks) d.start_menu_callbacks.insert(d.symbol(name));
-    d.marks = file.marks_file;
-    for (const auto& [name, kind] : file.marks_file.kinds) d.marks.templates[d.symbol(name)] = kind;
+    d.marks = with_templates(file.marks_file, d);
     d.clouds = file.clouds_file;
     d.clouds.sprite_template = d.symbol(file.clouds_file.template_name);
     d.surf_mount = file.mount_file;
     d.surf_mount.sprite_template = d.symbol(file.mount_file.template_name);
     d.plants = file.plants_file;
     for (const auto& [kind, address] : file.plants_file.images) d.plants.kinds[address] = kind;
-    d.emotes = file.emotes_file;
-    for (const auto& name : file.emotes_file.template_names) d.emotes.templates.insert(d.symbol(name));
+    d.emotes = with_templates(file.emotes_file, d);
     d.buried_movement_type = file.buried.movement_type;
     d.buried_trainer_type = file.buried.trainer_type;
 

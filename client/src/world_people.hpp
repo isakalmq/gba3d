@@ -64,6 +64,8 @@ private:
     Person make_person(const std::optional<CharacterLook>& look, const std::string& mount, godot::Node* parent);
     /// The track's person, made anew when their sprite or what they ride changed.
     Person& person_for(int slot, const GameSession& session, const Presentation::Track& t, godot::Node* parent);
+    /// The icon over their head.
+    void update_emote(Person& p, const Presentation::Track& t, double frame);
     void update_person(Person& p, const GameSession& session, const Presentation::Track& t,
                        const emerald::MapGrid* grid, const WorldGround& ground, double frame, double delta,
                        godot::Node* parent);
