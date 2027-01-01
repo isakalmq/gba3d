@@ -73,7 +73,7 @@ void fragment() {
 	// Mix independent phases rather than varying time across a transition.
 	float small_wave = sin(3.3 * pos.x + sin(pos.y * 4.7) + TIME * 1.4)
 	                 + sin(5.5 * pos.y - 1.7 * pos.x - TIME * 1.1);
-	float swell = sin(4.2 * pos.y + 0.85 * pos.x + sin(2.2 * pos.x + TIME * 0.55) - TIME * 1.75);
+	float swell = sea_swell(pos);
 	float still = sin(2.5 * pos.y + sin(pos.x * 2.2) + TIME * 0.32);
 	float wave = mix(small_wave + sea * swell, still * 0.22, pond);
 	float depth = max(0.0, bank_distances.g + wave * 0.055);

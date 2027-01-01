@@ -416,17 +416,28 @@ and decrease of each kind count, so a row of fences has the same reach as
 one fence. Effects stay on the same level except where a wall exposes the
 higher terrace.
 
-Two bytes per tile hold height and moisture. Height drives tuft size, density,
-colour and surface relief. Moisture makes fresh banks greener and saltwater
-banks warmer, independently of height. Water connected to open sea borders
-or offshore rocks counts as saltwater. Ponds and waterfalls stop the search,
-so enclosed lakes can stay fresh even when the game uses ocean tiles.
-The shader adds noise in connected
-world coordinates, fading it out at maximum growth.
+One filtered texture holds two stacked RGBA8 images at one pixel per tile.
+The upper image stores grass height, moisture, traffic and proximity to water.
+The lower image tracks canopy, rock, fresh water and salt water separately.
+Both images use the same terrain levels and effect radii. Distance falls off
+linearly so the shader can place a wet band within the first tile of sand.
 
-Open **F1** or tap **DBG** and switch **Enhanced scenery** off to skip the extra
-painted blades, moving shade and optional decorative meshes. The grass texture
-and colour variation stay on. The choice takes effect immediately and is saved.
+Enhanced scenery uses these fields to lighten the centres of existing roads,
+scatter stones near cliffs and leaves near trees, and darken damp soil.
+The sea leaves a moving sheen on sand. Rock faces pick up water stains and
+sheltered shelves grow moss. Turning the setting off skips those shader effects.
+
+Height drives tuft size, density, colour and surface relief. Moisture makes
+fresh banks greener and saltwater banks warmer, independently of height. Water
+connected to open sea borders or offshore rocks counts as saltwater. Ponds and
+waterfalls stop the search, so enclosed lakes can stay fresh even when the game
+uses ocean tiles. The shader adds noise in connected world coordinates, fading
+it out at maximum growth.
+
+Open **F1** or tap **DBG** and switch **Enhanced scenery** off to skip the
+extra painted blades, moving shade, ground weathering and optional decorative
+meshes. The grass texture and colour variation stay on. The choice takes effect
+immediately and is saved.
 
 - Run `python3 tools/lawn_texture.py` with NumPy and Pillow to regenerate the lawn
   in the upper left RGB cell of `meadow.png`. Reimport the atlas with mipmaps.

@@ -1,5 +1,4 @@
-// A visual estimate of how much grass grows between mowing and foot traffic.
-// All distances are in map tiles. The result is a linearly filtered RG8 texture.
+// Environmental influences shared by grass, loose ground and rock. Distances are in tiles.
 #pragma once
 
 #include <cstdint>
@@ -31,8 +30,10 @@ struct GrassSite {
     }
 };
 
-/// Two bytes a tile: how long the grass is, and how moist the ground.
-std::vector<uint8_t> grass_growth(const std::vector<GrassSite>& sites, int width, int height,
-                                  const emerald::GrassProfiles& profiles);
+/// Two stacked RGBA8 images, one pixel per tile. The first carries grass height, signed
+/// moisture (128 neutral), traffic and proximity to water. The second carries canopy,
+/// loose rock, fresh water and salt water separately. See ground.gdshaderinc.
+std::vector<uint8_t> ground_environment(const std::vector<GrassSite>& sites, int width, int height,
+                                        const emerald::GrassProfiles& profiles);
 
 }  // namespace gba3d
