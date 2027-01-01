@@ -157,7 +157,7 @@ struct WorldPlan {
     /// (RGB and pattern index) and its look (RGBA: meadow, sand, litter, stones).
     bool ground_textures = false;
     std::vector<uint8_t> ground_rgba, ground_coverage;
-    std::vector<uint8_t> grass_growth;   // short to long, one byte per terrain tile
+    std::vector<uint8_t> grass_growth;   // height and moisture, two bytes per terrain tile
     /// The same for the water, where water quarters take the land's ground around them: the
     /// water draws it where a gentle coast reaches over it (Shoreline). Only with water.
     std::vector<uint8_t> shore_rgba, shore_coverage;

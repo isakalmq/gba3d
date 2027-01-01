@@ -396,16 +396,30 @@ Littleroot’s grass is the default lawn across the world. The `lawn` weight in
 The class supplies its colour, so long grass stays darker and Fortree keeps its leaf
 litter. Sand at doorsteps, worn paths, ash and thick turf use their own looks.
 
-The client estimates grass length when it plans the terrain (`grass_growth.hpp`).
-Tree footprints reach full height, then taper over roughly four tiles. Grass grows
-longer beside paths and shorter near buildings. A flood from streets and paving
-finds walkable approaches up to ten steps from doorways. The grass on those
-approaches looks slightly worn, even in towns without a drawn path to every door.
-This is a visual estimate. It does not record player movement or affect encounters.
+The client estimates lawn growth when it plans the terrain (`grass_growth.hpp`).
+Trees give full height. Sheltered rock faces, fences, hedges, rear gardens and
+encounter grass favour taller blades. Cliff tops, beaches, volcanic ground and
+ash favour shorter, drier grass. Paths, paving, stairs and building fronts
+wear grass down. A flood from streets finds walkable approaches up to ten
+steps from doorways. This estimate never changes collision or encounters.
 
-A single byte per tile drives tuft height and density, lawn colour and surface
-relief. The shader adds noise in connected world coordinates, fading it out at
-maximum growth so the forest floor blends smoothly.
+The `grass_growth` section of `native/data/ground_looks.json` supplies effects
+for ground classes, object types and terrain features. Ground and object names
+match exactly first, then by family (before the first dot). Each effect has a
+`radius` in tiles (0 < radius ≤ 10). Optional `growth` and `moisture` values
+range from −1 to 1. `wear` removes a fraction of growth (0–1) after other
+effects. `path` marks destinations for doorway traffic. The strongest increase
+and decrease of each kind count, so a row of fences has the same reach as
+one fence. Effects stay on the same level except where a wall exposes the
+higher terrace.
+
+Two bytes per tile hold height and moisture. Height drives tuft size, density,
+colour and surface relief. Moisture makes fresh banks greener and saltwater
+banks warmer, independently of height. Water connected to open sea borders
+or offshore rocks counts as saltwater. Ponds and waterfalls stop the search,
+so enclosed lakes can stay fresh even when the game uses ocean tiles.
+The shader adds noise in connected
+world coordinates, fading it out at maximum growth.
 
 Open **F1** or tap **DBG** and switch **Enhanced scenery** off to skip the extra
 painted blades, moving shade and optional decorative meshes. The grass texture

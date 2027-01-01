@@ -457,11 +457,15 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
             auto& site = sites.emplace_back();
             site.canopy = object && object->canopy;
             site.building = object && object->model && !object->model->scene.empty() && !object->model->flat;
-            for (int c : f.ground) {
-                if (c < 0) continue;
-                const auto& name = heights.ground_classes[static_cast<size_t>(c)].name;
-                site.path |= name == "path" || name.starts_with("path.") || name.ends_with(".path") ||
-                             name.starts_with("paving.");
+            if (object) {
+                site.stairs = !object->risers.empty();
+                site.object = GrassProfiles::match(game.grass_profiles.objects, object->name);
+            }
+            for (int q = 0; q < 4; ++q) {
+                if (f.ground[q] < 0) continue;
+                const auto& name = heights.ground_classes[static_cast<size_t>(f.ground[q])].name;
+                site.ground[q] = GrassProfiles::match(game.grass_profiles.ground, name);
+                site.path |= site.ground[q] && site.ground[q]->path;
             }
         }
         if (!defined_at(x, y)) {
@@ -470,6 +474,7 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
             f.water = !object && d.surfable.contains(grid.drawn_behavior(bx, by));
             f.top = BorderGround;
             if (f.water) f.height = border_sea;
+            if (grow && f.water) sites.back().open_sea = true;
             if (f.water || object) f.source = Source::Border;
             return f;
         }
@@ -496,6 +501,8 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
         if (grow) {
             auto& site = sites.back();
             site.door = cls == TileClass::Door;
+            site.freshwater = cls == TileClass::Pond || f.waterfall;
+            site.water = cls == TileClass::Ocean;
             site.walkable = !f.blocked && !f.water && !f.ledge && !site.canopy && !site.building;
         }
         if (auto deck = decks.find({x, y}); deck != decks.end()) f.under_bridge = deck->second.water;
@@ -526,7 +533,10 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
     TerrainPlan ground = classify_terrain(facts);
     auto window = [&](int x, int y) { return static_cast<size_t>(y - y0) * facts.width + (x - x0); };
 
-    if (grow) plan.grass_growth = grass_growth(sites, tin.width, tin.height);
+    if (grow) {
+        for (size_t i = 0; i < sites.size(); ++i) sites[i].terrain(ground.tiles[i]);
+        plan.grass_growth = grass_growth(sites, tin.width, tin.height, game.grass_profiles);
+    }
 
     using Surface = ShoreSurface;
     std::vector<ShoreCell> surfaces;
@@ -572,7 +582,7 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
             else if (shaped) continue;
             else if (!terrain && f.blocked) at("wall").push_back(translate(cx, h + 0.6f, cz));
             else if (features::is_plain_grass(grid, x, y)) {
-                float growth = grow ? plan.grass_growth[window(x, y)] / 255.f : 0.42f;
+                float growth = grow ? plan.grass_growth[2 * window(x, y)] / 255.f : 0.42f;
                 if (wh(x, y, 7) < 0.28f * growth) {
                     float px = cx + (wh(x, y, 8) - 0.5f) * 0.6f, pz = cz + (wh(x, y, 9) - 0.5f) * 0.6f;
                     prop(GrassTuft, Xform::place(px, h, pz, wh(x, y, 11) * Tau, 1.4f).scaled(1, 0.5f + growth, 1));

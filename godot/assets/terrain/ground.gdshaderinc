@@ -402,9 +402,11 @@ vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation, out
 	vec2 slope = vec2(dot(lawn_sample(p.xz - dx, du, dv) - lawn_sample(p.xz + dx, du, dv), luma),
 	                  dot(lawn_sample(p.xz - dx.yx, du, dv) - lawn_sample(p.xz + dx.yx, du, dv), luma));
 	// Mint paths carry 155/255 grass coverage. Leave them almost flat.
-	float growth = 0.42;
+	float growth = 0.42, moisture = 0.0;
 	if (weights.r > 0.0) {
-		growth = textureLod(grass_growth, ground_uv(p - world_offset), 0.0).r;
+		vec2 field = textureLod(grass_growth, ground_uv(p - world_offset), 0.0).rg;
+		growth = field.r;
+		moisture = (field.g * 255.0 - 128.0) / 127.0;
 		// Connected coordinates keep patches still across map boundaries.
 		// Noise vanishes at both extremes, preserving the forest plateau.
 		float patchiness = vnoise(vec3(p.xz * 0.78, 3.9)) - 0.5;
@@ -417,7 +419,10 @@ vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation, out
 	vec3 grass_detail = lawn - vec3(158.0, 200.0, 165.0) / 255.0;
 	// Worn grass is warm and low contrast. Longer grass cools and deepens.
 	grass_detail *= 0.57 + growth;
-	grass_detail += max(0.42 - growth, 0.0) * vec3(0.27, 0.10, -0.12);
+	// Even a closely cut verge can stay green beside fresh water.
+	grass_detail += max(0.42 - growth, 0.0) * vec3(0.20, 0.06, -0.09) * (1.0 - max(moisture, 0.0));
+	grass_detail += max(moisture, 0.0) * vec3(-0.056, 0.026, 0.023);
+	grass_detail += max(-moisture, 0.0) * vec3(0.068, 0.005, -0.066);
 	grass_detail -= max(growth - 0.42, 0.0) * vec3(0.19, 0.095, 0.055);
 	if (enhanced_shade && weights.r > 0.0) {
 		grass_detail += lawn_blades(p.xz, growth, pixel);
