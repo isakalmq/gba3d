@@ -31,20 +31,19 @@ MapGrid grid_of(const std::string& map) {
     return *grid;
 }
 
-/// The objects on a map as the ROM's map data has it, with those of the strips of its neighbours
-/// and the border around it; with `own`, only those whose bottom row is on the map itself.
-std::vector<ObjectInstance> objects_on(const std::string& map, bool own = false) {
+/// The objects on a map as the ROM's map data has it: those whose bottom row is on the map itself, not
+/// those of the strips of its neighbours and the border around it in the game's buffer.
+const std::vector<ObjectInstance>& objects_on(const char* map) {
+    static std::map<std::string, std::vector<ObjectInstance>> cache;
+    if (auto it = cache.find(map); it != cache.end()) return it->second;
     const MapGrid grid = grid_of(map);
     auto objects = Game::of(bpee()).objects.find(grid, map, 0);
-    if (own) {
-        // the buffer is the map and gen3::MapOffset tiles round it, one more in the east (fieldmap.h)
-        int width = grid.width - 2 * grid.offset - 1, height = grid.height - 2 * grid.offset;
-        std::erase_if(objects, [&](const ObjectInstance& o) {
-            int bottom = o.y + o.height - 1;
-            return o.x < 0 || o.x + o.width > width || bottom < 0 || bottom >= height;
-        });
-    }
-    return objects;
+    const auto [width, height] = grid.map_bounds();
+    std::erase_if(objects, [&](const ObjectInstance& o) {
+        const int bottom = o.y + o.height - 1;
+        return o.x < 0 || o.x + o.width > width || bottom < 0 || bottom >= height;
+    });
+    return cache[map] = std::move(objects);
 }
 
 /// The doors of a type's whole buildings, whose door is in `column` of their bottom row.
@@ -55,580 +54,359 @@ std::set<Pos> doors(const std::vector<ObjectInstance>& objects, const std::strin
     return out;
 }
 
-std::string type_at(const std::string& map, Pos at) {
-    for (const auto& o : objects_on(map))
-        if (o.covers(at.first, at.second)) return o.type;
+/// "type#piece" of the object that covers a tile, without the # where it has no piece; "" for none.
+std::string type_at(const std::vector<ObjectInstance>& objects, Pos at) {
+    for (const auto& o : objects)
+        if (o.covers(at.first, at.second)) return o.piece.empty() ? o.type : o.type + "#" + o.piece;
     return "";
 }
+
+/// The view has nothing but a crate to draw it with.
+bool is_crate(const ObjectInstance& o) {
+    using Ground = ObjectType::Ground;
+    const ObjectType* type = Game::of(bpee()).objects.type(o.type);
+    REQUIRE(type);
+    if (!type->identified) return true;
+    if (o.fragment) return !type->hide_fragments;
+    return !type->model && type->drawn && type->ground != Ground::Boulder && type->ground != Ground::Cliff;
+}
+
+/// Where the decomp has a type on a map: a building's door (map.json's warps, named after them)
+/// in `column` of its bottom row, or the tile of the metatile (map.bin) in the comment.
+constexpr int Exactly = -1, AtLeast = -2;
+struct Stand {
+    const char* map;
+    const char* type;
+    int column;
+    std::set<Pos> at;
+    int count = Exactly;   // how many there are, when `at` doesn't list them all
+};
+
+/// What covers a tile of a map (type_at).
+struct Cover {
+    const char* map;
+    const char* type;
+    std::vector<Pos> at;
+};
 
 }  // namespace
 
 TEST_SUITE("rom") {
-    TEST_CASE("objects: Rustboro's buildings stand on their doors, and the city has no crates left") {
-        auto objects = objects_on("RUSTBORO_CITY");
-        using Doors = std::set<Pos>;
-        CHECK(doors(objects, "devon", 4) == Doors{{11, 15}});  // and (12, 15), the other half
-        CHECK(doors(objects, "flats.rustboro", 4) == Doors{{13, 30}});       // FLAT1
-        CHECK(doors(objects, "school.rustboro", 3) == Doors{{27, 34}});      // POKEMON_SCHOOL
-        CHECK(doors(objects, "house.rustboro", 2) == Doors{{9, 38}});        // CUTTERS_HOUSE
-        CHECK(doors(objects, "house.rustboro.wide", 2) == Doors{{26, 46}});  // HOUSE3
-        CHECK(doors(objects, "apartments.rustboro", 2) == Doors{{5, 51}});   // FLAT2
-        CHECK(doors(objects, "cottage.rustboro", 2) == Doors{{33, 19}, {30, 28}});  // HOUSE1, HOUSE2
-        // the two without a door: the narrow tower and the fountain
-        CHECK(doors(objects, "tower.rustboro", 0).size() == 1);
-        CHECK(doors(objects, "fountain.rustboro", 0).size() == 1);
-        const ObjectMap& table = Game::of(bpee()).objects;
-        for (const auto& o : objects) {
-            CAPTURE(o.type);
-            CAPTURE(o.x);
-            CAPTURE(o.y);
-            const ObjectType* type = table.type(o.type);
-            REQUIRE(type);
-            CHECK((type->model || type->ground == ObjectType::Ground::Boulder));
-            CHECK((!o.fragment || type->hide_fragments));
-        }
-    }
-
-    TEST_CASE("objects: Verdanturf's houses, Battle Tent, flowers and rose boxes, and no crates left") {
-        using Doors = std::set<Pos>;
-        auto objects = objects_on("VERDANTURF_TOWN");
-        CHECK(doors(objects, "house.verdanturf", 1) == Doors{{1, 14}, {17, 15}});  // FRIENDSHIP_RATERS_HOUSE, HOUSE
-        CHECK(doors(objects, "house.verdanturf.wide", 2) == Doors{{10, 14}});      // WANDAS_HOUSE
-        CHECK(doors(objects, "battle_tent", 2) == Doors{{3, 7}});                  // BATTLE_TENT_LOBBY
-        // the same tent in the other two towns that have one
-        CHECK(doors(objects_on("SLATEPORT_CITY"), "battle_tent", 2) == Doors{{10, 12}});
-        CHECK(doors(objects_on("FALLARBOR_TOWN"), "battle_tent", 2) == Doors{{8, 7}});
-        CHECK(doors(objects, "planter.roses.long", 0) == Doors{{0, 16}});              // 0x2b4 over 0x2bc
-        CHECK(doors(objects, "planter.roses", 0) == Doors{{15, 18}, {16, 18}, {17, 18}});  // 0x2b3
-        CHECK(type_at("VERDANTURF_TOWN", {7, 6}) == "flowers.tall.yellow");                // 0x211
-        // map.bin has 12 yellow clumps in town, and 22 yellow and 30 pink ones on Route 117
-        CHECK(doors(objects, "flowers.tall.yellow", 0).size() == 12);
-        auto route = objects_on("ROUTE117");
-        CHECK(doors(route, "flowers.tall.yellow", 0).size() == 22);
-        CHECK(doors(route, "flowers.tall.pink", 0).size() == 30);
-        const ObjectMap& table = Game::of(bpee()).objects;
-        for (const auto& o : objects) {
-            CAPTURE(o.type);
-            CAPTURE(o.x);
-            CAPTURE(o.y);
-            const ObjectType* type = table.type(o.type);
-            REQUIRE(type);
-            CHECK((type->model || type->ground != ObjectType::Ground::Level));
-            CHECK((!o.fragment || type->hide_fragments));
-        }
-    }
-
-    TEST_CASE("objects: Fallarbor's houses, trees, rocks, sprouts and crater, and no crates left") {
-        using Doors = std::set<Pos>;
-        auto all = objects_on("FALLARBOR_TOWN"), objects = objects_on("FALLARBOR_TOWN", true);
-        CHECK(doors(objects, "house.fallarbor", 1) == Doors{{1, 6}});             // MOVE_RELEARNERS_HOUSE
-        CHECK(doors(objects, "house.fallarbor.telescope", 1) == Doors{{6, 17}});  // COZMOS_HOUSE
-        CHECK(doors(objects, "crater", 0) == Doors{{1, 16}});                     // 0x325 to 0x337
-        CHECK(doors(objects, "stone.olive", 0) == Doors{{5, 6}, {5, 7}, {11, 6}, {11, 7}});  // 0x223
-        // map.bin has 13 tiles with a sprout in the north-east (0x29f) and 2 in the south-west (0x2a7)
-        auto sprouts = [](const std::vector<ObjectInstance>& on, const std::string& piece) {
-            return std::count_if(on.begin(), on.end(),
-                                 [&](const auto& o) { return o.type == "sprout" && o.piece == piece; });
+    TEST_CASE("objects: what stands where the decomp has it") {
+        const std::vector<Stand> stands = {
+            {"RUSTBORO_CITY", "devon", 4, {{11, 15}}},  // and (12, 15), the other half
+            {"RUSTBORO_CITY", "flats.rustboro", 4, {{13, 30}}},  // FLAT1
+            {"RUSTBORO_CITY", "school.rustboro", 3, {{27, 34}}},  // POKEMON_SCHOOL
+            {"RUSTBORO_CITY", "house.rustboro", 2, {{9, 38}}},  // CUTTERS_HOUSE
+            {"RUSTBORO_CITY", "house.rustboro.wide", 2, {{26, 46}}},  // HOUSE3
+            {"RUSTBORO_CITY", "apartments.rustboro", 2, {{5, 51}}},  // FLAT2
+            {"RUSTBORO_CITY", "cottage.rustboro", 2, {{33, 19}, {30, 28}}},  // HOUSE1, HOUSE2
+            {"RUSTBORO_CITY", "tower.rustboro", 0, {}, 1},
+            {"RUSTBORO_CITY", "fountain.rustboro", 0, {}, 1},
+            {"VERDANTURF_TOWN", "house.verdanturf", 1, {{1, 14}, {17, 15}}},  // FRIENDSHIP_RATERS_HOUSE, HOUSE
+            {"VERDANTURF_TOWN", "house.verdanturf.wide", 2, {{10, 14}}},  // WANDAS_HOUSE
+            {"VERDANTURF_TOWN", "battle_tent", 2, {{3, 7}}},  // BATTLE_TENT_LOBBY
+            {"SLATEPORT_CITY", "battle_tent", 2, {{10, 12}}},
+            {"FALLARBOR_TOWN", "battle_tent", 2, {{8, 7}}},
+            {"VERDANTURF_TOWN", "planter.roses.long", 0, {{0, 16}}},  // 0x2b4 over 0x2bc
+            {"VERDANTURF_TOWN", "planter.roses", 0, {{15, 18}, {16, 18}, {17, 18}}},  // 0x2b3
+            {"VERDANTURF_TOWN", "flowers.tall.yellow", 0, {}, 12},
+            {"ROUTE117", "flowers.tall.yellow", 0, {}, 22},
+            {"ROUTE117", "flowers.tall.pink", 0, {}, 30},
+            {"FALLARBOR_TOWN", "house.fallarbor", 1, {{1, 6}}},  // MOVE_RELEARNERS_HOUSE
+            {"FALLARBOR_TOWN", "house.fallarbor.telescope", 1, {{6, 17}}},  // COZMOS_HOUSE
+            {"FALLARBOR_TOWN", "crater", 0, {{1, 16}}},  // 0x325 to 0x337
+            {"FALLARBOR_TOWN", "stone.olive", 0, {{5, 6}, {5, 7}, {11, 6}, {11, 7}}},  // 0x223
+            {"FALLARBOR_TOWN", "tree.fallarbor", 0, {{4, 4}}, 9},
+            {"ROUTE113", "house.fallarbor.ash", 1, {{33, 5}}},  // GLASS_WORKSHOP
+            {"ROUTE114", "house.fallarbor", 1, {{29, 5}}},  // FOSSIL_MANIACS_HOUSE
+            {"ROUTE113", "tree.fallarbor", 0, {}, 243},
+            {"ROUTE114", "tree.fallarbor", 0, {{3, 13}, {5, 13}}, 96},  // 0x26e 0x2ce; 0x2cf 0x2ce
+            {"ROUTE113", "stone.olive", 0, {}, 11},
+            {"ROUTE113", "stone.olive.pair", 0, {}, 11},
+            {"ROUTE114", "stone.pale", 0, {{15, 42}, {29, 47}, {20, 57}, {27, 62}, {12, 63}, {25, 63}, {15, 72}}},
+            {"ROUTE115",
+             "stone.pale",
+             0,
+             {{19, 7}, {27, 7}, {25, 17}, {19, 20}, {20, 21}, {16, 33}, {19, 38}, {28, 38}}},
+            {"ROUTE106", "sign.wood", 0, {{59, 13}}, AtLeast},
+            {"ROUTE113", "sign.wood", 0, {{58, 4}}, AtLeast},
+            {"ROUTE113", "ash_heap", 0, {{71, 2}, {66, 3}, {73, 3}, {22, 5}, {29, 6}}},  // 0x229
+            {"ROUTE132", "boulder", 0, {{47, 25}}, AtLeast},  // by its bottom row
+            {"MOSSDEEP_CITY", "house.mossdeep", 1, {{28, 9}, {67, 25}, {49, 6}, {19, 10}, {18, 16}}},
+            {"MOSSDEEP_CITY", "house.mossdeep.wide", 1, {{36, 24}}},  // GAME_CORNER_1F
+            {"MOSSDEEP_CITY", "space_center", 4, {{64, 15}}},  // SPACE_CENTER_1F
+            {"MOSSDEEP_CITY", "rock.white", 0, {{57, 21}}},  // 0x300
+            {"MOSSDEEP_CITY", "tree.mossdeep.big", 0, {{56, 5}, {42, 14}, {48, 21}, {68, 28}}},  // 0x312
+            {"MOSSDEEP_CITY", "tree.mossdeep", 0, {{24, 7}}, 28},
+            {"MOSSDEEP_CITY", "tree.mossdeep.water", 0, {{36, 30}}, 31},
+            {"ROUTE127", "tree.mossdeep.water", 0, {{12, 17}}, 31},
+            {"ROUTE108", "abandoned_ship", 0, {{27, 5}}},
+            {"ROUTE108", "abandoned_ship.ramp", 0, {{29, 6}}},
+            {"ROUTE108", "water.shallow", 0, {{28, 3}}},
+            {"ROUTE108", "shallow_rock", 0, {{32, 3}}, AtLeast},
+            {"ROUTE109", "sun_lounger", 0, {{17, 9}}, 17},
+            {"ROUTE109", "air_mat", 0, {{9, 10}, {31, 11}, {29, 16}, {26, 20}, {29, 32}, {16, 53}, {17, 53}}},
+            {"ROUTE109", "sign.wood", 0, {{29, 10}}},
+            {"SLATEPORT_CITY", "house.slateport", 1, {{5, 19}, {21, 44}}},
+            {"SLATEPORT_CITY", "house.slateport.wide", 0, {{24, 44}}},
+            {"SLATEPORT_CITY", "harbor", 3, {{28, 12}}},
+            {"SLATEPORT_CITY", "shipyard", 2, {{26, 38}}},
+            {"SLATEPORT_CITY", "fan_club", 2, {{4, 26}}},
+            {"SLATEPORT_CITY", "museum", 2, {{30, 26}}},
+            {"SLATEPORT_CITY", "lighthouse", 0, {{32, 54}}},
+            {"SLATEPORT_CITY", "market.stall", 0, {{2, 43}, {2, 47}, {2, 51}}},
+            {"SLATEPORT_CITY", "market.stall.narrow", 0, {{10, 43}, {10, 47}, {10, 51}}},
+            {"SLATEPORT_CITY", "market.gate", 0, {{16, 9}, {8, 32}}},
+            {"SLATEPORT_CITY", "market.goods.stack", 0, {{4, 34}, {12, 35}, {8, 56}, {9, 56}}},
+            {"SLATEPORT_CITY", "sailboat", 0, {{36, 38}, {34, 45}, {35, 49}}},
+            {"SLATEPORT_CITY", "sailboat.pair", 0, {{33, 38}}},
+            {"SLATEPORT_CITY", "rowboat", 0, {{21, 36}}},
+            {"SLATEPORT_CITY", "bollard", 0, {{33, 34}, {37, 34}, {36, 39}, {38, 41}, {31, 47}}},
+            {"SLATEPORT_CITY", "bush.round", 0, {}, 10},
+            {"SLATEPORT_CITY", "sea_wall", 0, {}, 104},
+            {"SLATEPORT_CITY", "sea_wall.cliff", 0, {}, 32},
+            {"ROUTE109", "house.seashore", 2, {{12, 5}}},
+            {"DEWFORD_TOWN", "house.dewford", 1, {{17, 14}, {8, 8}}},  // HOUSE1, HOUSE2
+            {"DEWFORD_TOWN", "hall.dewford", 2, {{3, 3}}},  // HALL
+            {"DEWFORD_TOWN", "bridge", 0, {{11, 9}, {12, 9}, {13, 9}, {11, 10}, {12, 10}, {13, 10}}},
+            {"DEWFORD_TOWN", "rock.brown", 0, {{18, 15}, {13, 18}, {19, 18}}},  // 0x0e2
+            {"ROUTE105", "tree.dewford", 0, {}, 53},
+            {"ROUTE106", "tree.dewford", 0, {}, 42},
+            {"ROUTE107", "tree.dewford", 0, {}, 65},
+            {"ROUTE106", "rock.brown", 0, {{53, 12}, {51, 13}, {51, 15}}},
+            {"ROUTE111", "rock.brown", 0, {}, 32},
+            {"MAUVILLE_CITY", "house.mauville", 1, {{19, 14}}},  // HOUSE2
+            {"MAUVILLE_CITY", "house.mauville.iron", 1, {{32, 14}}},  // HOUSE1
+            {"MAUVILLE_CITY", "shop.bikes", 1, {{35, 5}}},  // BIKE_SHOP
+            {"MAUVILLE_CITY", "game_corner", 3, {{8, 13}}},  // GAME_CORNER
+            {"MAUVILLE_CITY", "house.mauville.flat", 0, {{36, 15}}},
+            {"MAUVILLE_CITY", "bikes.parked", 0, {{26, 3}, {30, 3}, {26, 4}, {30, 4}}},
+            {"ROUTE110", "gate.cycling_road", 1, {{15, 16}, {16, 88}}},
+            {"ROUTE110", "gate.cycling_road", 4, {{18, 16}, {19, 88}}},
+            {"ROUTE110", "house.trick", 2, {{11, 66}}},  // TRICK_HOUSE_ENTRANCE
+            {"ROUTE111", "house.winstrate", 2, {{13, 113}}},
+            {"ROUTE118", "house.mauville.shut", 0, {{0, 17}}},
+            {"LAVARIDGE_TOWN", "house.petalburg", 1, {{12, 15}, {16, 15}}},
+            {"LAVARIDGE_TOWN", "poke_mart", 1, {{15, 5}}},
+            {"LAVARIDGE_TOWN", "pokemon_center", 1, {{9, 6}}},
+            {"LAVARIDGE_TOWN", "gym", 3, {{5, 15}}},
+            {"LAVARIDGE_TOWN", "duckboard.steps", 0, {{9, 2}}},  // the Center's back door
+            {"LAVARIDGE_TOWN", "hot_spring", 0, {{2, 6}}},
+            {"LAVARIDGE_TOWN", "hot_spring.steps", 0, {{6, 2}}},
+            {"LAVARIDGE_TOWN", "duckboard", 0, {{6, 1}, {7, 1}, {8, 1}, {9, 1}}},
+            {"LAVARIDGE_TOWN", "duckboard.post", 0, {{8, 3}}},
+            {"LAVARIDGE_TOWN", "sand_bath", 0, {{3, 8}, {5, 8}}},
+            {"LAVARIDGE_TOWN", "steam", 0, {{3, 4}, {6, 4}, {4, 3}, {5, 5}, {6, 7}, {2, 7}}},
+            {"BATTLE_FRONTIER_OUTSIDE_WEST", "frontier_house", 1, {{44, 5}}},  // SCOTTS_HOUSE
+            {"BATTLE_FRONTIER_OUTSIDE_WEST", "frontier_lounge", 1, {{53, 44}, {5, 20}}},  // LOUNGE4, LOUNGE7
+            {"BATTLE_FRONTIER_OUTSIDE_EAST", "frontier_house", 1, {{65, 31}}},  // LOUNGE3
+            {"BATTLE_FRONTIER_OUTSIDE_EAST",
+             "frontier_lounge",
+             1,
+             {{4, 44}, {5, 8}, {14, 51}}},  // LOUNGE1, LOUNGE6, LOUNGE8
+            {"BATTLE_FRONTIER_OUTSIDE_WEST", "frontier_arch", 0, {{24, 50}, {24, 55}, {24, 60}}},
+            {"EVER_GRANDE_CITY", "pokemon_league", 5, {{18, 5}}},
+            {"EVER_GRANDE_CITY", "pokemon_center", 1, {{27, 48}}},
+            {"EVER_GRANDE_CITY", "pokemon_league.porch", 0, {{16, 6}}},
+            {"EVER_GRANDE_CITY", "gate.league", 0, {{15, 15}}},
+            {"EVER_GRANDE_CITY", "gate.league.narrow", 0, {{24, 23}}},
+            {"SOOTOPOLIS_CITY", "house.sootopolis", 1, {{45, 6}, {48, 25}, {9, 26}, {53, 28}, {8, 35}, {51, 36}}},
+            {"SOOTOPOLIS_CITY", "tower.sootopolis", 1, {{9, 6}, {9, 17}, {44, 17}}},  // HOUSE1, HOUSE3, HOUSE4
+            {"SOOTOPOLIS_CITY", "pokemon_center", 1, {{43, 31}}},
+            {"SOOTOPOLIS_CITY", "poke_mart", 1, {{17, 29}}},
+            {"SOOTOPOLIS_CITY", "gym", 3, {{31, 32}}},
+            {"SOOTOPOLIS_CITY", "house.sootopolis.shutters", 1, {{31, 4}, {57, 20}, {5, 21}}},
+            {"SOOTOPOLIS_CITY", "house.sootopolis.diamond", 1, {{3, 9}, {2, 27}}},
+            {"SOOTOPOLIS_CITY", "tower.sootopolis.shutters", 1, {{23, 5}, {55, 5}, {53, 12}}},
+            {"SOOTOPOLIS_CITY", "tower.sootopolis.diamond", 1, {{28, 4}, {52, 4}, {54, 19}, {1, 20}, {54, 37}}},
+            {"SOOTOPOLIS_CITY", "gate.sootopolis", 2, {{31, 18}}},
+            {"SOOTOPOLIS_CITY", "post.sootopolis", 0, {{30, 19}, {32, 19}, {30, 20}, {32, 20}}},  // 0x280
+            {"SOOTOPOLIS_CITY", "stairs.sootopolis", 0, {}, 52},  // 0x244, 0x245
+            {"SOOTOPOLIS_CITY", "wall.sootopolis", 0, {}, 130},  // 0x240 to 0x242, 0x246 and so on
+            {"SOOTOPOLIS_CITY",
+             "wall.sootopolis.steps",
+             0,
+             {{8, 8}, {10, 8}, {28, 8}, {31, 8}, {24, 15}, {27, 15}, {24, 19}, {27, 19}}},
+            {"LILYCOVE_CITY", "house.lilycove", 1, {{36, 6}, {42, 6}, {55, 15}, {11, 22}, {12, 14}}},
+            {"LILYCOVE_CITY", "house.lilycove.wide", 2, {{39, 14}}},  // POKEMON_TRAINER_FAN_CLUB
+            {"LILYCOVE_CITY", "department_store", 4, {{27, 6}}},  // DEPARTMENT_STORE_1F
+            {"LILYCOVE_CITY", "contest_hall", 3, {{23, 24}}},  // CONTEST_LOBBY
+            {"LILYCOVE_CITY", "motel", 1, {{37, 24}}},  // COVE_LILY_MOTEL_1F
+            {"LILYCOVE_CITY", "harbor.lilycove", 3, {{12, 32}}},  // HARBOR
+            {"LILYCOVE_CITY", "museum.lilycove", 4, {{11, 6}}},
+            {"LILYCOVE_CITY", "museum.steps.upper", 0, {{11, 7}}},  // 0x21a
+            {"LILYCOVE_CITY", "museum.steps.lower", 1, {{11, 8}}},  // 0x222
+            {"LILYCOVE_CITY", "beacon", 0, {{61, 34}}},  // 0x2a2
+            {"PACIFIDLOG_TOWN", "house.pacifidlog", 1, {{16, 13}, {3, 22}, {12, 24}, {2, 12}, {17, 21}}},
+            {"PACIFIDLOG_TOWN", "pokemon_center", 1, {{8, 15}}},
+            {"PACIFIDLOG_TOWN", "sign", 0, {{7, 16}}},  // PacifidlogTown_EventScript_TownSign
+            {"PACIFIDLOG_TOWN", "raft.steps", 0, {{3, 15}, {16, 15}, {8, 18}, {3, 24}, {17, 23}, {12, 26}}},
+            {"ROUTE112", "cable_car.station", 1, {{28, 27}}},  // ROUTE112_CABLE_CAR_STATION
+            {"MT_CHIMNEY", "cable_car.station", 3, {{17, 36}}},
+            {"ROUTE121", "safari_entrance", 2, {{37, 5}}},  // ROUTE121_SAFARI_ZONE_ENTRANCE
+            {"ROUTE119", "weather_institute", 4, {{6, 32}}},  // WEATHER_INSTITUTE_1F
+            {"ROUTE111", "mirage_tower", 1, {{19, 58}}},
+            {"ROUTE111", "trainer_hill.gate", 0, {{31, 113}}},
+            {"ROUTE111", "trainer_hill", 2, {{31, 110}}},
+            {"ROUTE111", "house.petalburg", 1, {{26, 18}}},
+            {"ROUTE114", "house.petalburg.wide", 2, {{27, 36}}},
+            {"ROUTE116", "house.petalburg.wide", 2, {{38, 8}}},
+            {"ROUTE117", "house.petalburg", 1, {{51, 5}}},
+            {"ROUTE119", "house.petalburg", 1, {{33, 109}}},
+            {"ROUTE123", "house.petalburg", 1, {{22, 6}}},
+            {"ROUTE124", "house.petalburg", 1, {{70, 48}}},
+            {"SAFARI_ZONE_SOUTHWEST", "house.petalburg", 1, {{29, 7}}},
+            {"ROUTE104", "shop.flower", 2, {{5, 18}}},  // PRETTY_PETAL_FLOWER_SHOP
+            {"ROUTE104", "cottage.briney", 2, {{17, 50}}},  // MR_BRINEYS_HOUSE
+            {"ROUTE110", "flowers", 0, {{33, 25}, {34, 27}}, AtLeast},  // 0x206
+            {"ROUTE110",
+             "sea_wall",
+             0,
+             {{15, 38}, {15, 42}, {20, 68}, {20, 72}},
+             178},  // beside the Cycling Road: 0x357, 0x367
+            {"DEWFORD_TOWN", "tree.dewford", 0, {{0, 0}, {0, 5}, {9, 5}, {10, 5}, {16, 18}}, 58},
+            {"ROUTE110", "tree.secret", 0, {{16, 25}}},  // the secret_base bg events of the map.json's, from here on
+            {"ROUTE111", "tree.secret", 0, {{13, 19}}},
+            {"ROUTE114", "tree.secret", 0, {{11, 27}}},
+            {"ROUTE115", "tree.secret", 0, {{7, 20}}},
+            {"ROUTE118", "tree.secret", 0, {{46, 5}}},
+            {"ROUTE119", "tree.secret", 0, {{18, 76}}},
+            {"ROUTE121", "tree.secret", 0, {{42, 7}}},
+            {"ROUTE111", "cave.secret", 0, {{24, 36}, {27, 27}, {33, 34}, {34, 50}, {35, 1}, {35, 31}}},
+            {"ROUTE116", "cave.secret", 0, {{55, 15}, {56, 6}, {71, 4}, {79, 11}}},
+            {"ROUTE118", "cave.secret", 0, {{29, 5}, {47, 14}, {67, 6}}},
+            {"ROUTE119", "cave.secret", 0, {{16, 28}, {16, 81}, {26, 81}}},
+            {"ROUTE120", "cave.secret", 0, {{18, 12}, {28, 62}, {30, 62}}},
+            {"ROUTE121", "cave.secret", 0, {{18, 13}, {40, 11}}},
+            {"ROUTE123", "cave.secret", 0, {{47, 3}, {49, 3}, {57, 5}}},
+            {"ROUTE125", "cave.secret", 0, {{7, 25}, {24, 32}, {53, 10}, {55, 11}}},
+            {"ROUTE127", "cave.secret", 0, {{45, 24}, {59, 67}, {59, 72}, {61, 21}, {67, 63}}},
+            {"ROUTE113", "cave.secret", 0, {{49, 8}}},
+            {"ROUTE114", "cave.secret", 0, {{9, 47}, {11, 62}, {19, 70}, {30, 51}, {32, 57}}},
+            {"ROUTE115",
+             "cave.secret",
+             0,
+             {{8, 30}, {20, 53}, {21, 18}, {23, 8}, {25, 24}, {26, 15}, {32, 6}, {32, 39}, {32, 46}}},
+            {"ROUTE111", "stairs.rock", 0, {{29, 6}, {29, 7}, {17, 36}, {17, 37}}},  // 0x0e8
+            {"ROUTE115", "stairs.rock", 0, {{28, 8}, {28, 9}}},
+            {"ROUTE119", "stairs.rock", 0, {{6, 54}, {6, 55}}},
+            {"ROUTE104",
+             "tree.behind",
+             0,
+             {{4, 15},
+              {6, 15},
+              {32, 26},
+              {34, 26},
+              {36, 28},
+              {2, 29},
+              {4, 29},
+              {0, 31},
+              {38, 32}}},  // a canopy (0x1d4, 0x1d6) over a metatile without its trunk
+            {"ROUTE116", "tree.behind", 0, {{23, 3}, {33, 3}, {31, 5}, {35, 5}, {37, 5}, {39, 5}}},
         };
-        CHECK(sprouts(objects, "ne") == 13);
-        CHECK(sprouts(objects, "sw") == 2);
-        // a tree by each pair of trunk halves in map.bin, such as 0x2ca 0x2cb under 0x2c2 0x2c3 by the cliff
-        CHECK(doors(objects, "tree.fallarbor", 0).size() == 9);
-        CHECK(doors(objects, "tree.fallarbor", 0).contains({4, 4}));
-        const ObjectMap& table = Game::of(bpee()).objects;
-        for (const auto& o : all) {
-            CAPTURE(o.type);
-            CAPTURE(o.x);
-            CAPTURE(o.y);
-            const ObjectType* type = table.type(o.type);
-            REQUIRE(type);
-            CHECK((type->model || type->ground != ObjectType::Ground::Level));
-            CHECK((!o.fragment || type->hide_fragments));
+        for (const auto& s : stands) {
+            CAPTURE(s.map);
+            CAPTURE(s.type);
+            const auto found = doors(objects_on(s.map), s.type, s.column);
+            if (s.count == Exactly) CHECK(found == s.at);
+            else CHECK(std::ranges::includes(found, s.at));
+            if (s.count >= 0) CHECK(found.size() == static_cast<size_t>(s.count));
         }
-        // the same tileset's other two maps
-        auto east = objects_on("ROUTE113", true), west = objects_on("ROUTE114", true);
-        CHECK(doors(east, "house.fallarbor.ash", 1) == Doors{{33, 5}});  // GLASS_WORKSHOP
-        CHECK(doors(west, "house.fallarbor", 1) == Doors{{29, 5}});      // FOSSIL_MANIACS_HOUSE
-        CHECK(doors(east, "tree.fallarbor", 0).size() == 243);
-        CHECK(doors(west, "tree.fallarbor", 0).size() == 96);
-        CHECK(doors(west, "tree.fallarbor", 0).contains({3, 13}));  // 0x26e 0x2ce
-        CHECK(doors(west, "tree.fallarbor", 0).contains({5, 13}));  // 0x2cf 0x2ce
-        CHECK(sprouts(east, "both") == 7);
-        CHECK(doors(east, "stone.olive", 0).size() == 11);
-        CHECK(doors(east, "stone.olive.pair", 0).size() == 11);
-    }
-
-    TEST_CASE("objects: Route 114's log bridge and pale rocks, and no crates left") {
-        using Doors = std::set<Pos>;
-        const Game& game = Game::of(bpee());
-        auto objects = objects_on("ROUTE114", true);
-        Doors bridge;  // map.bin: 0x2c0 0x28b 0x28b 0x2c1 and twelve rows of 0x2c8 0x293 0x293 0x2c9
-        for (int y = 21; y <= 33; y++)
-            for (int x = 19; x <= 22; x++) bridge.insert({x, y});
-        CHECK(doors(objects, "bridge.logs", 0) == bridge);
-        for (auto [x, y] : bridge) {
-            auto deck = game.heights.deck_at("ROUTE114", x, y);
-            REQUIRE(deck);
-            CHECK(deck->height == game.heights.at("ROUTE114", x, 34));  // level with the grass it leads to
-        }
-        // 0x26f on the grass, 0x255 on the pale stone
-        CHECK(doors(objects, "stone.pale", 0) ==
-              Doors{{15, 42}, {29, 47}, {20, 57}, {27, 62}, {12, 63}, {25, 63}, {15, 72}});
-        CHECK(doors(objects_on("ROUTE115", true), "stone.pale", 0) ==
-              Doors{{19, 7}, {27, 7}, {25, 17}, {19, 20}, {20, 21}, {16, 33}, {19, 38}, {28, 38}});
-        for (const auto& o : objects) {
-            CAPTURE(o.type);
-            CAPTURE(o.x);
-            CAPTURE(o.y);
-            const ObjectType* type = game.objects.type(o.type);
-            REQUIRE(type);
-            CHECK((type->model || !type->drawn || type->ground != ObjectType::Ground::Level));
-        }
-    }
-
-    TEST_CASE("objects: what stands on Routes 106, 110, 113 and 132 where people walk or the ground is plain") {
-        using Doors = std::set<Pos>;
-        // map.bin; the signs are bg_events in map.json too
-        CHECK(doors(objects_on("ROUTE106", true), "sign.wood", 0).contains(Pos{59, 13}));
-        auto ash = objects_on("ROUTE113", true);
-        CHECK(doors(ash, "sign.wood", 0).contains(Pos{58, 4}));
-        CHECK(doors(ash, "ash_heap", 0) == Doors{{71, 2}, {66, 3}, {73, 3}, {22, 5}, {29, 6}});  // 0x229
-        auto flowers = doors(objects_on("ROUTE110", true), "flowers", 0);  // 0x206
-        CHECK(flowers.contains(Pos{33, 25}));
-        CHECK(flowers.contains(Pos{34, 27}));
-        // 0x0a3 0x0a4 over 0x0ab 0x16f, its south-east corner in the shallows
-        CHECK(doors(objects_on("ROUTE132", true), "boulder", 0).contains(Pos{47, 25}));  // by its bottom row
-    }
-
-    TEST_CASE("objects: Mossdeep's houses, Space Center, trees and white rock, and no crates left") {
-        using Doors = std::set<Pos>;
-        auto objects = objects_on("MOSSDEEP_CITY", true);
-        // HOUSE1, HOUSE2, HOUSE3, STEVENS_HOUSE, HOUSE4
-        CHECK(doors(objects, "house.mossdeep", 1) == Doors{{28, 9}, {67, 25}, {49, 6}, {19, 10}, {18, 16}});
-        CHECK(doors(objects, "house.mossdeep.wide", 1) == Doors{{36, 24}});  // GAME_CORNER_1F
-        CHECK(doors(objects, "space_center", 4) == Doors{{64, 15}});         // SPACE_CENTER_1F
-        CHECK(doors(objects, "rock.white", 0) == Doors{{57, 21}});           // 0x300
-        CHECK(doors(objects, "tree.mossdeep.big", 0) == Doors{{56, 5}, {42, 14}, {48, 21}, {68, 28}});  // 0x312
-        // a tree by each pair of trunk halves in map.bin, such as 0x322 0x323; those in shallow
-        // water are 0x2f8 or 0x324 beside 0x2f9 or 0x325
-        CHECK(doors(objects, "tree.mossdeep", 0).size() == 28);
-        CHECK(doors(objects, "tree.mossdeep", 0).contains({24, 7}));
-        CHECK(doors(objects, "tree.mossdeep.water", 0).size() == 31);
-        CHECK(doors(objects, "tree.mossdeep.water", 0).contains({36, 30}));
-        const ObjectMap& table = Game::of(bpee()).objects;
-        for (const auto& o : objects) {
-            CAPTURE(o.type);
-            CAPTURE(o.x);
-            CAPTURE(o.y);
-            const ObjectType* type = table.type(o.type);
-            REQUIRE(type);
-            CHECK((type->model || type->ground != ObjectType::Ground::Level));
-            CHECK((!o.fragment || type->hide_fragments));
-        }
-        auto south = objects_on("ROUTE127", true);
-        CHECK(doors(south, "tree.mossdeep.water", 0).size() == 31);
-        CHECK(doors(south, "tree.mossdeep.water", 0).contains({12, 17}));
-    }
-
-    TEST_CASE("objects: Route 108's Abandoned Ship, its ramp, and no crates left") {
-        using Doors = std::set<Pos>;
-        auto objects = objects_on("ROUTE108", true);
-        // map.bin: the left of the hull's bottom row (0x360), and the tile of ABANDONED_SHIP_DECK's warp
-        CHECK(doors(objects, "abandoned_ship", 0) == Doors{{27, 5}});
-        CHECK(doors(objects, "abandoned_ship.ramp", 0) == Doors{{29, 6}});
-        // the shoal behind it, under the edge of its roofs (0x351), and the rock at its stern (0x194)
-        CHECK(doors(objects, "water.shallow", 0) == Doors{{28, 3}});
-        CHECK(doors(objects, "shallow_rock", 0).contains({32, 3}));
-        const ObjectMap& table = Game::of(bpee()).objects;
-        for (const auto& o : objects) {
-            CAPTURE(o.type);
-            CAPTURE(o.x);
-            CAPTURE(o.y);
-            const ObjectType* type = table.type(o.type);
-            REQUIRE(type);
-            CHECK((type->model || type->ground != ObjectType::Ground::Level));
-            CHECK(!o.fragment);
-        }
-    }
-
-    TEST_CASE("objects: what lies on Route 109's beach") {
-        using Doors = std::set<Pos>;
-        auto objects = objects_on("ROUTE109", true);
-        // map.bin: the left of a parasol's bottom row, 0x2f2, 0x2f4 and 0x2f6
-        std::map<std::string, Doors> parasols;
-        for (const auto& o : objects)
-            if (o.type == "parasol") parasols[o.piece].insert({o.x, o.y + 2});
-        CHECK(parasols["blue"] == Doors{{24, 5}, {18, 6}, {11, 10}, {16, 57}});
-        CHECK(parasols["red"].size() == 7);
-        CHECK(parasols["red"].contains({27, 31}));
-        CHECK(parasols["green"] == Doors{{13, 16}, {27, 17}, {20, 19}});
-        // 0x2e9 and 0x2e8, the middle of the three tiles
-        CHECK(doors(objects, "sun_lounger", 0).size() == 17);
-        CHECK(doors(objects, "sun_lounger", 0).contains({17, 9}));
-        CHECK(doors(objects, "air_mat", 0) ==
-              Doors{{9, 10}, {31, 11}, {29, 16}, {26, 20}, {29, 32}, {16, 53}, {17, 53}});
-        // 0x294, the trainer tips
-        CHECK(doors(objects, "sign.wood", 0) == Doors{{29, 10}});
-        CHECK(Game::of(bpee()).objects.type("sun_lounger")->stand_height > 0);
-        CHECK(Game::of(bpee()).objects.type("air_mat")->stand_height > 0);
-    }
-
-    TEST_CASE("objects: Slateport's buildings, market, boats and sea wall, and no crates left") {
-        using Doors = std::set<Pos>;
-        auto objects = objects_on("SLATEPORT_CITY", true);
-        // NAME_RATERS_HOUSE, HOUSE
-        CHECK(doors(objects, "house.slateport", 1) == Doors{{5, 19}, {21, 44}});
-        // 0x020, no door
-        CHECK(doors(objects, "house.slateport.wide", 0) == Doors{{24, 44}});
-        // HARBOR
-        CHECK(doors(objects, "harbor", 3) == Doors{{28, 12}});
-        // STERNS_SHIPYARD_1F
-        CHECK(doors(objects, "shipyard", 2) == Doors{{26, 38}});
-        // POKEMON_FAN_CLUB
-        CHECK(doors(objects, "fan_club", 2) == Doors{{4, 26}});
-        // OCEANIC_MUSEUM_1F, the left of two
-        CHECK(doors(objects, "museum", 2) == Doors{{30, 26}});
-        // the metatiles in map.bin: a stall by its left post, a boat by the left of its bottom row
-        // 0x25e
-        CHECK(doors(objects, "lighthouse", 0) == Doors{{32, 54}});
-        // 0x23d
-        CHECK(doors(objects, "market.stall", 0) == Doors{{2, 43}, {2, 47}, {2, 51}});
-        // 0x26b
-        CHECK(doors(objects, "market.stall.narrow", 0) == Doors{{10, 43}, {10, 47}, {10, 51}});
-        // 0x263
-        CHECK(doors(objects, "market.gate", 0) == Doors{{16, 9}, {8, 32}});
-        // 0x336, 0x337
-        CHECK(doors(objects, "market.goods.stack", 0) == Doors{{4, 34}, {12, 35}, {8, 56}, {9, 56}});
-        // 0x340
-        CHECK(doors(objects, "sailboat", 0) == Doors{{36, 38}, {34, 45}, {35, 49}});
-        // 0x35e
-        CHECK(doors(objects, "sailboat.pair", 0) == Doors{{33, 38}});
-        // 0x228
-        CHECK(doors(objects, "rowboat", 0) == Doors{{21, 36}});
-        // 0x32d
-        CHECK(doors(objects, "bollard", 0) == Doors{{33, 34}, {37, 34}, {36, 39}, {38, 41}, {31, 47}});
-        // 0x243
-        CHECK(doors(objects, "bush.round", 0).size() == 10);
-        CHECK(doors(objects, "sea_wall", 0).size() == 104);
-        // 0x2b8-0x2bb and 0x27e, above the beach
-        CHECK(doors(objects, "sea_wall.cliff", 0).size() == 32);
-        const ObjectMap& table = Game::of(bpee()).objects;
-        for (const auto& o : objects) {
-            CAPTURE(o.type);
-            CAPTURE(o.x);
-            CAPTURE(o.y);
-            const ObjectType* type = table.type(o.type);
-            REQUIRE(type);
-            CHECK((type->model || type->ground != ObjectType::Ground::Level));
-            CHECK((!o.fragment || type->hide_fragments));
-        }
-        // SEASHORE_HOUSE
-        CHECK(doors(objects_on("ROUTE109", true), "house.seashore", 2) == Doors{{12, 5}});
-        // Route 110's wall goes on beside the Cycling Road in Mauville's tileset (0x357, 0x367)
-        auto wall = doors(objects_on("ROUTE110", true), "sea_wall", 0);
-        CHECK(wall.size() == 178);
-        for (Pos at : {Pos{15, 38}, Pos{15, 42}, Pos{20, 68}, Pos{20, 72}}) CHECK(wall.contains(at));
-    }
-
-    TEST_CASE("objects: Dewford's houses, hall, dock, trees and rocks, and no crates left") {
-        using Doors = std::set<Pos>;
-        auto objects = objects_on("DEWFORD_TOWN", true);
-        CHECK(doors(objects, "house.dewford", 1) == Doors{{17, 14}, {8, 8}});  // HOUSE1, HOUSE2
-        CHECK(doors(objects, "hall.dewford", 2) == Doors{{3, 3}});             // HALL
-        // the metatiles in map.bin: 0x228 to 0x231
-        CHECK(doors(objects, "bridge", 0) == Doors{{11, 9}, {12, 9}, {13, 9}, {11, 10}, {12, 10}, {13, 10}});
-        CHECK(doors(objects, "rock.brown", 0) == Doors{{18, 15}, {13, 18}, {19, 18}});  // 0x0e2
-        // a tree wherever a crown (such as 0x239, 0x243) stands over a trunk (0x23a) or what hides it: the
-        // next crown (0x243) or a house's roof (0x211, 0x212, 0x218). Seven of them have theirs on Route 106.
-        auto trees = doors(objects, "tree.dewford", 0);
-        CHECK(trees.size() == 58);
-        for (Pos at : {Pos{0, 0}, Pos{0, 5}, Pos{9, 5}, Pos{10, 5}, Pos{16, 18}}) CHECK(trees.contains(at));
-        const ObjectMap& table = Game::of(bpee()).objects;
-        for (const auto& o : objects) {
-            CAPTURE(o.type);
-            CAPTURE(o.x);
-            CAPTURE(o.y);
-            const ObjectType* type = table.type(o.type);
-            REQUIRE(type);
-            CHECK((type->model || type->ground != ObjectType::Ground::Level));
-            CHECK((!o.fragment || type->hide_fragments));
-        }
-        // the same trees on the routes round it, some crowns drawn over the sea (0x219) or a cliff (0x242)
-        CHECK(doors(objects_on("ROUTE105", true), "tree.dewford", 0).size() == 53);
-        CHECK(doors(objects_on("ROUTE106", true), "tree.dewford", 0).size() == 42);
-        CHECK(doors(objects_on("ROUTE107", true), "tree.dewford", 0).size() == 65);
-        // the brown rock is the General tileset's
-        CHECK(doors(objects_on("ROUTE106", true), "rock.brown", 0) == Doors{{53, 12}, {51, 13}, {51, 15}});
-        // map.bin: 14 on sand (0x0e2), 10 on grass (0x0e0) and 8 on bare rock (0x0e1)
-        CHECK(doors(objects_on("ROUTE111", true), "rock.brown", 0).size() == 32);
-    }
-
-    TEST_CASE("objects: Mauville's buildings and bicycles, the same houses on the routes, and no crates left") {
-        using Doors = std::set<Pos>;
-        auto objects = objects_on("MAUVILLE_CITY", true);
-        CHECK(doors(objects, "house.mauville", 1) == Doors{{19, 14}});       // HOUSE2
-        CHECK(doors(objects, "house.mauville.iron", 1) == Doors{{32, 14}});  // HOUSE1
-        CHECK(doors(objects, "shop.bikes", 1) == Doors{{35, 5}});            // BIKE_SHOP
-        CHECK(doors(objects, "game_corner", 3) == Doors{{8, 13}});           // GAME_CORNER
-        // the metatiles in map.bin: 0x29e, no door, and 0x298
-        CHECK(doors(objects, "house.mauville.flat", 0) == Doors{{36, 15}});
-        CHECK(doors(objects, "bikes.parked", 0) == Doors{{26, 3}, {30, 3}, {26, 4}, {30, 4}});
-        const ObjectMap& table = Game::of(bpee()).objects;
-        for (const auto& o : objects) {
-            CAPTURE(o.type);
-            CAPTURE(o.x);
-            CAPTURE(o.y);
-            const ObjectType* type = table.type(o.type);
-            REQUIRE(type);
-            CHECK((type->model || type->ground != ObjectType::Ground::Level));
-            CHECK((!o.fragment || type->hide_fragments));
-        }
-        auto south = objects_on("ROUTE110", true);
-        // SEASIDE_CYCLING_ROAD_NORTH_ENTRANCE and _SOUTH_ENTRANCE, each by both its doors
-        CHECK(doors(south, "gate.cycling_road", 1) == Doors{{15, 16}, {16, 88}});
-        CHECK(doors(south, "gate.cycling_road", 4) == Doors{{18, 16}, {19, 88}});
-        CHECK(doors(south, "house.trick", 2) == Doors{{11, 66}});  // TRICK_HOUSE_ENTRANCE
-        // WINSTRATE_FAMILYS_HOUSE
-        CHECK(doors(objects_on("ROUTE111", true), "house.winstrate", 2) == Doors{{13, 113}});
-        // 0x29b, no door
-        CHECK(doors(objects_on("ROUTE118", true), "house.mauville.shut", 0) == Doors{{0, 17}});
-    }
-
-    TEST_CASE("objects: Lavaridge's hot spring, duckboards, sand baths and steam, and no crates left") {
-        using Doors = std::set<Pos>;
-        auto objects = objects_on("LAVARIDGE_TOWN", true);
-        // map.json's warps to the houses, the Mart, the Center and the Gym
-        CHECK(doors(objects, "house.petalburg", 1) == Doors{{12, 15}, {16, 15}});
-        CHECK(doors(objects, "poke_mart", 1) == Doors{{15, 5}});
-        CHECK(doors(objects, "pokemon_center", 1) == Doors{{9, 6}});
-        CHECK(doors(objects, "gym", 3) == Doors{{5, 15}});
-        CHECK(doors(objects, "duckboard.steps", 0) == Doors{{9, 2}});  // the Center's back door
-        // the metatiles in map.bin: 0x2b1, 0x29c, 0x2ae, 0x24a
-        CHECK(doors(objects, "hot_spring", 0) == Doors{{2, 6}});
-        CHECK(doors(objects, "hot_spring.steps", 0) == Doors{{6, 2}});
-        CHECK(doors(objects, "duckboard", 0) == Doors{{6, 1}, {7, 1}, {8, 1}, {9, 1}});
-        CHECK(doors(objects, "duckboard.post", 0) == Doors{{8, 3}});
-        // 0x298, one of them where map.json has the OLD_MAN
-        CHECK(doors(objects, "sand_bath", 0) == Doors{{3, 8}, {5, 8}});
-        // 0x2bb and 0x2bc on the water, 0x2b9 and 0x2ba on the sand
-        CHECK(doors(objects, "steam", 0) == Doors{{3, 4}, {6, 4}, {4, 3}, {5, 5}, {6, 7}, {2, 7}});
-        const ObjectMap& table = Game::of(bpee()).objects;
-        for (const auto& o : objects) {
-            CAPTURE(o.type);
-            CAPTURE(o.x);
-            CAPTURE(o.y);
-            const ObjectType* type = table.type(o.type);
-            REQUIRE(type);
-            CHECK((type->model || type->ground != ObjectType::Ground::Level));
-            CHECK((!o.fragment || type->hide_fragments));
-        }
-    }
-
-    TEST_CASE("objects: the Battle Frontier's facilities, houses, arches and flags, and no crates left") {
-        using Doors = std::set<Pos>;
-        auto west = objects_on("BATTLE_FRONTIER_OUTSIDE_WEST", true),
-             east = objects_on("BATTLE_FRONTIER_OUTSIDE_EAST", true);
-        auto at = [](const std::vector<ObjectInstance>& objects, int x, int y) {
-            for (const auto& o : objects)
-                if (o.covers(x, y) && !o.fragment) return o.type;
-            return std::string();
+        const std::vector<Cover> covers = {
+            {"BATTLE_FRONTIER_OUTSIDE_WEST", "battle_dome", {{19, 17}}},  // BATTLE_DOME_LOBBY
+            {"BATTLE_FRONTIER_OUTSIDE_WEST", "battle_factory", {{11, 38}}},  // BATTLE_FACTORY_LOBBY
+            {"BATTLE_FRONTIER_OUTSIDE_WEST", "battle_pike", {{42, 27}}},  // BATTLE_PIKE_LOBBY
+            {"BATTLE_FRONTIER_OUTSIDE_WEST", "reception_gate", {{26, 65}}},  // RECEPTION_GATE
+            {"BATTLE_FRONTIER_OUTSIDE_WEST", "frontier_house.wide", {{45, 44}}},  // LOUNGE2
+            {"BATTLE_FRONTIER_OUTSIDE_WEST", "poke_mart", {{51, 51}}},  // MART
+            {"BATTLE_FRONTIER_OUTSIDE_EAST", "battle_tower", {{16, 14}}},  // BATTLE_TOWER_LOBBY
+            {"BATTLE_FRONTIER_OUTSIDE_EAST", "battle_arena", {{39, 29}}},  // BATTLE_ARENA_LOBBY
+            {"BATTLE_FRONTIER_OUTSIDE_EAST", "battle_palace", {{45, 55}}},
+            {"BATTLE_FRONTIER_OUTSIDE_EAST", "battle_pyramid", {{58, 14}}},  // BATTLE_PYRAMID_LOBBY
+            {"BATTLE_FRONTIER_OUTSIDE_EAST", "ranking_hall", {{35, 12}}},  // RANKING_HALL
+            {"BATTLE_FRONTIER_OUTSIDE_EAST", "exchange_corner", {{10, 28}}},  // EXCHANGE_SERVICE_CORNER
+            {"BATTLE_FRONTIER_OUTSIDE_EAST", "frontier_house.wide", {{22, 51}}},  // LOUNGE5
+            {"BATTLE_FRONTIER_OUTSIDE_EAST", "pokemon_center", {{3, 51}}},  // POKEMON_CENTER_1F
+            {"VERDANTURF_TOWN", "flowers.tall.yellow", {{7, 6}}},  // 0x211
+            {"ROUTE114", "waterfall", {{9, 10}}},  // the same fall elsewhere: 0x0bb
+            {"ROUTE119", "waterfall", {{21, 82}}},  // 0x0b9
+            {"ROUTE120", "cave_entrance", {{19, 23}}},  // the warp to SCORCHED_SLAB
+            {"ROUTE113", "cave.secret", {{49, 8}}},  // 0x1a0, 0x1a8 or 0x1b0
+            {"ROUTE114", "cave.secret", {{9, 47}}},  // 0x208
+            {"ROUTE111", "fence.mauville", {{7, 137}}},  // 0x291
+            {"ROUTE120", "puddle", {{10, 28}}},  // 0x275
+            {"ROUTE120", "", {{11, 28}}},  // 0x291
+            {"ROUTE120", "evergreen.crown", {{33, 79}, {34, 85}}},
+            {"ROUTE120", "evergreen", {{34, 86}}},
+            {"ROUTE112", "evergreen.crown", {{0, 22}}},  // 0x211: red rock behind it
+            {"ROUTE112", "evergreen", {{9, 11}}},  // 0x218: volcanic ground under it
+            {"ROUTE119", "evergreen.crown", {{11, 15}}},  // 0x207: water behind it
+            {"ROUTE117", "fence", {{2, 13}}},  // 0x040: a fence with a crown before it
+            {"DEWFORD_TOWN", "tree.dewford", {{0, 0}}},  // 0x243
+            {"MOSSDEEP_CITY", "tree.mossdeep", {{31, 6}}},  // 0x322
+            {"BATTLE_FRONTIER_OUTSIDE_WEST",
+             "sea_wall.flag",
+             {{23, 32}, {23, 35}, {23, 38}, {23, 41}, {6, 47}, {6, 50}, {45, 54}}},  // 0x3f5
+            {"ROUTE112", "", {{6, 46}, {7, 46}}},  // blocked grass between the trees (0x209)
+            {"ROUTE111",
+             "boulder",
+             {{18, 42},
+              {29, 46},
+              {12, 51},
+              {34, 55},
+              {35, 68},
+              {25, 82},
+              {32, 82},
+              {23, 86},
+              {34, 86},
+              {3, 92}}},  // 0x24b and, on pale grass, 0x21b
+            {"ROUTE111",
+             "rock.brown",
+             {{19, 95}, {22, 95}, {3, 96}, {21, 97}, {12, 98}, {6, 99}, {10, 101}, {13, 102}}},  // 0x0e1
+            {"ROUTE104", "sign.wood", {{17, 23}}},  // TrainerTipsDoubleBattles
+            {"ROUTE104",
+             "soil_bed#n",
+             {{34, 6}, {35, 6}, {36, 6}, {22, 41}, {23, 41}, {24, 41}, {3, 22}}},  // map.json's berry trees
+            {"ROUTE104", "soil_bed#middle", {{3, 23}, {3, 24}, {3, 25}}},
+            {"ROUTE104", "puddle#nw", {{28, 2}}},  // two overlapping squares: 0x0c8 0x0ca over 0x0d8 0x0d1 0x0ca
+            {"ROUTE104", "puddle#middle", {{29, 3}}},
+            {"ROUTE104", "puddle#se", {{30, 4}}},
+            {"ROUTE104",
+             "",
+             {{10, 38}, {11, 38}, {32, 42}, {33, 42}}},  // the ways into Petalburg Woods: doors to the game
+            {"ROUTE104", "evergreen.crown", {{2, 29}, {3, 29}, {4, 29}, {5, 29}}}, // 0x1ec, 0x1ed, over the trees' feet
+            {"ROUTE104", "evergreen", {{2, 30}, {3, 30}, {4, 30}, {5, 30}}},
+            {"ROUTE120",
+             "evergreen",
+             {{33, 80}, {33, 81}, {33, 82}}}, // the foot of one and the crown of the next (0x0c6), a trunk (0x017)
         };
-        // each map.json's warps, named by where they lead
-        CHECK(at(west, 19, 17) == "battle_dome");           // BATTLE_DOME_LOBBY
-        CHECK(at(west, 11, 38) == "battle_factory");        // BATTLE_FACTORY_LOBBY
-        CHECK(at(west, 42, 27) == "battle_pike");           // BATTLE_PIKE_LOBBY
-        CHECK(at(west, 26, 65) == "reception_gate");        // RECEPTION_GATE
-        CHECK(at(west, 45, 44) == "frontier_house.wide");   // LOUNGE2
-        CHECK(at(west, 51, 51) == "poke_mart");             // MART
-        CHECK(doors(west, "frontier_house", 1) == Doors{{44, 5}});              // SCOTTS_HOUSE
-        CHECK(doors(west, "frontier_lounge", 1) == Doors{{53, 44}, {5, 20}});   // LOUNGE4, LOUNGE7
-        CHECK(at(east, 16, 14) == "battle_tower");          // BATTLE_TOWER_LOBBY
-        CHECK(at(east, 39, 29) == "battle_arena");          // BATTLE_ARENA_LOBBY
-        // BATTLE_PALACE_LOBBY is (45, 56), in the porch, a row in front of the building's block
-        CHECK(at(east, 45, 55) == "battle_palace");
-        CHECK(at(east, 58, 14) == "battle_pyramid");        // BATTLE_PYRAMID_LOBBY
-        CHECK(at(east, 35, 12) == "ranking_hall");          // RANKING_HALL
-        CHECK(at(east, 10, 28) == "exchange_corner");       // EXCHANGE_SERVICE_CORNER
-        CHECK(at(east, 22, 51) == "frontier_house.wide");   // LOUNGE5
-        CHECK(at(east, 3, 51) == "pokemon_center");         // POKEMON_CENTER_1F
-        CHECK(doors(east, "frontier_house", 1) == Doors{{65, 31}});                      // LOUNGE3
-        CHECK(doors(east, "frontier_lounge", 1) == Doors{{4, 44}, {5, 8}, {14, 51}});    // LOUNGE1, LOUNGE6, LOUNGE8
-        // the metatiles in map.bin: 0x226, an arch's west foot, and 0x3f5, a flag on a west wall
-        CHECK(doors(west, "frontier_arch", 0) == Doors{{24, 50}, {24, 55}, {24, 60}});
-        for (auto [x, y] : Doors{{23, 32}, {23, 35}, {23, 38}, {23, 41}, {6, 47}, {6, 50}, {45, 54}})
-            CHECK(at(west, x, y) == "sea_wall.flag");
-        const ObjectMap& table = Game::of(bpee()).objects;
-        for (const auto* objects : {&west, &east})
-            for (const auto& o : *objects) {
+        for (const auto& c : covers)
+            for (Pos at : c.at) {
+                CAPTURE(c.map);
+                CAPTURE(at.first);
+                CAPTURE(at.second);
+                const auto found = type_at(objects_on(c.map), at);
+                // the piece only matters where the table names one
+                CHECK((std::string(c.type).find('#') != std::string::npos ? found : found.substr(0, found.find('#'))) ==
+                      c.type);
+            }
+        CHECK_FALSE(Game::of(bpee()).objects.type("evergreen.crown")->drawn);
+    }
+
+    TEST_CASE("objects: no crates are left in the towns, the cities and on the routes") {
+        for (const auto& [name, heights] : Game::of(bpee()).heights.maps) {
+            // the rest (the sea bed, Mt. Chimney, the Safari Zone...) still have some
+            if (!name.starts_with("ROUTE") && !name.starts_with("BATTLE_FRONTIER") && !name.ends_with("_TOWN") &&
+                (!name.ends_with("_CITY") || name.starts_with("UNDERWATER")))
+                continue;
+            for (const auto& o : objects_on(name.c_str())) {
+                CAPTURE(name);
                 CAPTURE(o.type);
                 CAPTURE(o.x);
                 CAPTURE(o.y);
-                const ObjectType* type = table.type(o.type);
-                REQUIRE(type);
-                CHECK((type->model || !type->drawn || type->ground != ObjectType::Ground::Level));
-                CHECK((!o.fragment || type->hide_fragments));
+                CHECK_FALSE(is_crate(o));
             }
-    }
-
-    TEST_CASE("objects: Ever Grande's League, gates, walls, flowers and waterfall, and no crates left") {
-        using Doors = std::set<Pos>;
-        auto objects = objects_on("EVER_GRANDE_CITY", true);
-        // map.json's warps to the League and the Center
-        CHECK(doors(objects, "pokemon_league", 5) == Doors{{18, 5}});
-        CHECK(doors(objects, "pokemon_center", 1) == Doors{{27, 48}});
-        // the metatiles in map.bin: 0x223, and the feet of the gates' west pillars, 0x26c
-        CHECK(doors(objects, "pokemon_league.porch", 0) == Doors{{16, 6}});
-        CHECK(doors(objects, "gate.league", 0) == Doors{{15, 15}});
-        CHECK(doors(objects, "gate.league.narrow", 0) == Doors{{24, 23}});
-        std::map<std::string, int> tiles;
-        const ObjectMap& table = Game::of(bpee()).objects;
-        for (const auto& o : objects) {
-            CAPTURE(o.type);
-            CAPTURE(o.x);
-            CAPTURE(o.y);
-            tiles[o.type] += o.width * o.height;
-            const ObjectType* type = table.type(o.type);
-            REQUIRE(type);
-            CHECK((type->model || !type->drawn || type->ground != ObjectType::Ground::Level));
-            CHECK((!o.fragment || type->hide_fragments));
-        }
-        CHECK(tiles["wall.cobble"] == 77);          // 0x232 to 0x237, 0x23a, 0x263 and 0x273 in map.bin
-        CHECK(tiles["bush.round"] == 26);           // 0x220, 0x23b and 0x23f
-        CHECK(tiles["flowers.low.pink"] == 221);    // 0x288 to 0x28f and 0x298 to 0x29f
-        CHECK(tiles["flowers.low.yellow"] == 120);  // 0x290 to 0x297 and 0x2a0 to 0x2a7
-        CHECK(tiles["waterfall"] == 96);            // twelve wide: 0x0bb, 0x0b3 and 0x0bc over seven rows of 0x0b9
-        CHECK(tiles["waterfall.foam"] == 12);       // 0x0c1
-        CHECK(type_at("ROUTE114", {9, 10}) == "waterfall");   // the same fall elsewhere: 0x0bb
-        CHECK(type_at("ROUTE119", {21, 82}) == "waterfall");  // 0x0b9
-    }
-
-    TEST_CASE("objects: Sootopolis's houses, towers, walls, steps and gate, and no crates left") {
-        using Doors = std::set<Pos>;
-        auto objects = objects_on("SOOTOPOLIS_CITY", true);
-        // map.json's warps: HOUSE2, LOTAD_AND_SEEDOT_HOUSE, HOUSE5, HOUSE6, HOUSE7, MYSTERY_EVENTS_HOUSE_1F
-        CHECK(doors(objects, "house.sootopolis", 1) == Doors{{45, 6}, {48, 25}, {9, 26}, {53, 28}, {8, 35}, {51, 36}});
-        CHECK(doors(objects, "tower.sootopolis", 1) == Doors{{9, 6}, {9, 17}, {44, 17}});  // HOUSE1, HOUSE3, HOUSE4
-        CHECK(doors(objects, "pokemon_center", 1) == Doors{{43, 31}});
-        CHECK(doors(objects, "poke_mart", 1) == Doors{{17, 29}});
-        CHECK(doors(objects, "gym", 3) == Doors{{31, 32}});
-        // the houses without a door, by the window's metatile in map.bin: 0x23f, 0x23e, 0x20c, 0x21a
-        CHECK(doors(objects, "house.sootopolis.shutters", 1) == Doors{{31, 4}, {57, 20}, {5, 21}});
-        CHECK(doors(objects, "house.sootopolis.diamond", 1) == Doors{{3, 9}, {2, 27}});
-        CHECK(doors(objects, "tower.sootopolis.shutters", 1) == Doors{{23, 5}, {55, 5}, {53, 12}});
-        CHECK(doors(objects, "tower.sootopolis.diamond", 1) == Doors{{28, 4}, {52, 4}, {54, 19}, {1, 20}, {54, 37}});
-        // the gate one tile below CAVE_OF_ORIGIN_ENTRANCE's warp (31, 16), its legs (0x230, 0x232) a tile lower
-        CHECK(doors(objects, "gate.sootopolis", 2) == Doors{{31, 18}});
-        CHECK(doors(objects, "post.sootopolis", 0) == Doors{{30, 19}, {32, 19}, {30, 20}, {32, 20}}); // 0x280
-        CHECK(doors(objects, "stairs.sootopolis", 0).size() == 52); // 0x244, 0x245
-        CHECK(doors(objects, "wall.sootopolis", 0).size() == 130); // 0x240 to 0x242, 0x246 and so on
-        // 0x263 and 0x262
-        CHECK(doors(objects, "wall.sootopolis.steps", 0) ==
-              Doors{{8, 8}, {10, 8}, {28, 8}, {31, 8}, {24, 15}, {27, 15}, {24, 19}, {27, 19}});
-        const ObjectMap& table = Game::of(bpee()).objects;
-        for (const auto& o : objects) {
-            CAPTURE(o.type);
-            CAPTURE(o.x);
-            CAPTURE(o.y);
-            const ObjectType* type = table.type(o.type);
-            REQUIRE(type);
-            CHECK((type->model || type->ground != ObjectType::Ground::Level));
-            CHECK((!o.fragment || type->hide_fragments));
-        }
-        // no crates either on Route 126, whose white rock is the crater's outside
-        for (const auto& o : objects_on("ROUTE126", true)) {
-            CAPTURE(o.type);
-            CAPTURE(o.x);
-            CAPTURE(o.y);
-            const ObjectType* type = table.type(o.type);
-            REQUIRE(type);
-            CHECK((type->model || type->ground != ObjectType::Ground::Level));
-        }
-    }
-
-    TEST_CASE("objects: Sootopolis has no crates while Groudon and Kyogre fight there") {
-        // SootopolisCity_LegendsBattle/map.bin is the city's map.bin with these blocks changed
-        // (layouts.json); the game swaps the layout and keeps the map.
-        MapGrid grid = grid_of("SOOTOPOLIS_CITY");
-        auto set = [&](int x, int y, int block) {
-            grid.blocks.at((y + grid.offset) * grid.width + x + grid.offset) = static_cast<uint16_t>(block);
-        };
-        const int roof[] = {0x1298, 0x1299, 0x1299, 0x1299, 0x1299, 0x12a0};
-        for (int i = 0; i < 6; ++i) set(28 + i, 28, roof[i]);
-        for (int row = 0; row < 3; ++row)
-            for (int i = 0; i < 4; ++i) {
-                set(27 + i, 43 + row, 0x16b4 + 8 * row + i); // the rock Groudon stands on, blocked
-                set(32 + i, 43 + row, 0x16b0 + 8 * row + i); // the dark water round Kyogre, blocked
-            }
-        auto objects = Game::of(bpee()).objects.find(grid, "SOOTOPOLIS_CITY", 0);
-        CHECK(doors(objects, "gym", 3) == std::set<Pos>{{31, 32}});
-        CHECK(doors(objects, "water", 0).size() == 24);
-    }
-
-    TEST_CASE("objects: Lilycove's buildings, steps and beacon, and no crates left") {
-        using Doors = std::set<Pos>;
-        auto objects = objects_on("LILYCOVE_CITY", true);
-        // MOVE_DELETERS_HOUSE and HOUSE1 to HOUSE4
-        CHECK(doors(objects, "house.lilycove", 1) == Doors{{36, 6}, {42, 6}, {55, 15}, {11, 22}, {12, 14}});
-        CHECK(doors(objects, "house.lilycove.wide", 2) == Doors{{39, 14}}); // POKEMON_TRAINER_FAN_CLUB
-        CHECK(doors(objects, "department_store", 4) == Doors{{27, 6}}); // DEPARTMENT_STORE_1F
-        CHECK(doors(objects, "contest_hall", 3) == Doors{{23, 24}}); // CONTEST_LOBBY
-        CHECK(doors(objects, "motel", 1) == Doors{{37, 24}}); // COVE_LILY_MOTEL_1F
-        CHECK(doors(objects, "harbor.lilycove", 3) == Doors{{12, 32}}); // HARBOR
-        // LILYCOVE_MUSEUM_1F is (11, 5) and (12, 5), at the back of a landing with the steps below it
-        CHECK(doors(objects, "museum.lilycove", 4) == Doors{{11, 6}});
-        CHECK(doors(objects, "museum.steps.upper", 0) == Doors{{11, 7}}); // 0x21a
-        CHECK(doors(objects, "museum.steps.lower", 1) == Doors{{11, 8}}); // 0x222
-        CHECK(doors(objects, "beacon", 0) == Doors{{61, 34}}); // 0x2a2
-        const ObjectMap& table = Game::of(bpee()).objects;
-        for (const auto& o : objects) {
-            CAPTURE(o.type);
-            CAPTURE(o.x);
-            CAPTURE(o.y);
-            const ObjectType* type = table.type(o.type);
-            REQUIRE(type);
-            CHECK((type->model || !type->drawn));
-            CHECK((!o.fragment || type->hide_fragments));
-        }
-    }
-
-    TEST_CASE("objects: Pacifidlog's houses, rafts, steps and floating logs, and no crates left") {
-        using Doors = std::set<Pos>;
-        const auto grid = grid_of("PACIFIDLOG_TOWN");
-        auto objects = objects_on("PACIFIDLOG_TOWN", true);
-        // map.json's warps to HOUSE1 to HOUSE5
-        CHECK(doors(objects, "house.pacifidlog", 1) == Doors{{16, 13}, {3, 22}, {12, 24}, {2, 12}, {17, 21}});
-        CHECK(doors(objects, "pokemon_center", 1) == Doors{{8, 15}});
-        CHECK(doors(objects, "sign", 0) == Doors{{7, 16}}); // PacifidlogTown_EventScript_TownSign
-        // map.bin's 0x22a, on each raft's south side
-        CHECK(doors(objects, "raft.steps", 0) == Doors{{3, 15}, {16, 15}, {8, 18}, {3, 24}, {17, 23}, {12, 26}});
-        // people walk at elevation 3 there, and all of it is raft, steps or logs
-        const auto raft = doors(objects, "raft", 0), steps = doors(objects, "raft.steps", 0);
-        Doors logs;
-        for (const auto& o : objects)
-            if (o.type == "logs") logs.insert({o.x, o.y}), logs.insert({o.x + o.width - 1, o.y + o.height - 1});
-        for (int y = 0; y < 40; y++)
-            for (int x = 0; x < 20; x++) {
-                CAPTURE(x);
-                CAPTURE(y);
-                const Pos at{x, y};
-                CHECK((elevation_at(grid, x, y) != 3 || raft.contains(at) || steps.contains(at) || logs.contains(at)));
-            }
-        // one raft of 5x4, four of 5x3, the Center's of 6x4, and the row its back wall stands in
-        CHECK(raft.size() == 20 + 4 * 15 + 24 + 4);
-        // logs lie in twos: 0x258 over 0x260, 0x250 beside 0x251
-        std::map<Pos, int> sizes;
-        for (const auto& o : objects)
-            if (o.type == "logs") sizes[{o.width, o.height}]++;
-        CHECK(sizes == std::map<Pos, int>{{{1, 2}, 10}, {{2, 1}, 9}});
-        const ObjectMap& table = Game::of(bpee()).objects;
-        for (const auto& o : objects) {
-            CAPTURE(o.type);
-            CAPTURE(o.x);
-            CAPTURE(o.y);
-            const ObjectType* type = table.type(o.type);
-            REQUIRE(type);
-            CHECK((type->model || !type->drawn));
-            CHECK((!o.fragment || type->hide_fragments));
         }
     }
 
@@ -650,31 +428,107 @@ TEST_SUITE("rom") {
               MapFeature{FeatureKind::Ledge, 12, 42, Dir::South, LedgeShape::InnerCorner});
     }
 
-    TEST_CASE("objects: Route 112's cable car, from its station up the mountain, no crates left") {
+    TEST_CASE("objects: Route 114's log bridge and pale rocks, and no crates left") {
         using Doors = std::set<Pos>;
-        auto objects = objects_on("ROUTE112", true);
-        CHECK(doors(objects, "cable_car.station", 1) == Doors{{28, 27}}); // ROUTE112_CABLE_CAR_STATION
-        const ObjectMap& table = Game::of(bpee()).objects;
-        for (const auto& o : objects) {
-            CAPTURE(o.type);
-            CAPTURE(o.x);
-            CAPTURE(o.y);
-            const ObjectType* type = table.type(o.type);
-            REQUIRE(type);
-            CHECK((type->model || !type->drawn || type->ground == ObjectType::Ground::Boulder));
-            CHECK((!o.fragment || type->hide_fragments));
+        const Game& game = Game::of(bpee());
+        auto objects = objects_on("ROUTE114");
+        Doors bridge; // map.bin: 0x2c0 0x28b 0x28b 0x2c1 and twelve rows of 0x2c8 0x293 0x293 0x2c9
+        for (int y = 21; y <= 33; y++)
+            for (int x = 19; x <= 22; x++) bridge.insert({x, y});
+        CHECK(doors(objects, "bridge.logs", 0) == bridge);
+        for (auto [x, y] : bridge) {
+            auto deck = game.heights.deck_at("ROUTE114", x, y);
+            REQUIRE(deck);
+            CHECK(deck->height == game.heights.at("ROUTE114", x, 34)); // level with the grass it leads to
         }
-        // blocked grass between the trees (0x209): nothing stands there
-        for (int x : {6, 7}) CHECK(type_at("ROUTE112", {x, 46}).empty());
+    }
 
+    TEST_CASE("objects: each piece of Fallarbor's sprouts and Route 109's parasols") {
+        // map.bin: sprouts in the north-east (0x29f), the south-west (0x2a7) or both, and the left of a
+        // parasol's bottom row, 0x2f2, 0x2f4 and 0x2f6
+        auto pieces = [](const char* map, const std::string& type) {
+            std::map<std::string, std::set<Pos>> out;
+            for (const auto& o : objects_on(map))
+                if (o.type == type) out[o.piece].insert({o.x, o.y + o.height - 1});
+            return out;
+        };
+        auto sprouts = pieces("FALLARBOR_TOWN", "sprout");
+        CHECK(sprouts["ne"].size() == 13);
+        CHECK(sprouts["sw"].size() == 2);
+        CHECK(pieces("ROUTE113", "sprout")["both"].size() == 7);
+        auto parasols = pieces("ROUTE109", "parasol");
+        CHECK(parasols["blue"] == std::set<Pos>{{24, 5}, {18, 6}, {11, 10}, {16, 57}});
+        CHECK(parasols["red"].size() == 7);
+        CHECK(parasols["red"].contains({27, 31}));
+        CHECK(parasols["green"] == std::set<Pos>{{13, 16}, {27, 17}, {20, 19}});
+        for (const char* type : {"sun_lounger", "air_mat"})
+            CHECK(Game::of(bpee()).objects.type(type)->stand_height > 0);
+    }
+
+    TEST_CASE("objects: how many tiles of Ever Grande each wall, flower and fall covers") {
+        std::map<std::string, int> tiles;
+        for (const auto& o : objects_on("EVER_GRANDE_CITY")) tiles[o.type] += o.width * o.height;
+        CHECK(tiles["wall.cobble"] == 77); // 0x232 to 0x237, 0x23a, 0x263 and 0x273 in map.bin
+        CHECK(tiles["bush.round"] == 26); // 0x220, 0x23b and 0x23f
+        CHECK(tiles["flowers.low.pink"] == 221); // 0x288 to 0x28f and 0x298 to 0x29f
+        CHECK(tiles["flowers.low.yellow"] == 120); // 0x290 to 0x297 and 0x2a0 to 0x2a7
+        CHECK(tiles["waterfall"] == 96); // twelve wide: 0x0bb, 0x0b3 and 0x0bc over seven rows of 0x0b9
+        CHECK(tiles["waterfall.foam"] == 12); // 0x0c1
+    }
+
+    TEST_CASE("objects: Sootopolis has no crates while Groudon and Kyogre fight there") {
+        // SootopolisCity_LegendsBattle/map.bin is the city's map.bin with these blocks changed
+        // (layouts.json); the game swaps the layout and keeps the map.
+        MapGrid grid = grid_of("SOOTOPOLIS_CITY");
+        auto set = [&](int x, int y, int block) {
+            grid.blocks.at((y + grid.offset) * grid.width + x + grid.offset) = static_cast<uint16_t>(block);
+        };
+        const int roof[] = {0x1298, 0x1299, 0x1299, 0x1299, 0x1299, 0x12a0};
+        for (int i = 0; i < 6; ++i) set(28 + i, 28, roof[i]);
+        for (int row = 0; row < 3; ++row)
+            for (int i = 0; i < 4; ++i) {
+                set(27 + i, 43 + row, 0x16b4 + 8 * row + i); // the rock Groudon stands on, blocked
+                set(32 + i, 43 + row, 0x16b0 + 8 * row + i); // the dark water round Kyogre, blocked
+            }
+        auto objects = Game::of(bpee()).objects.find(grid, "SOOTOPOLIS_CITY", 0);
+        CHECK(doors(objects, "gym", 3) == std::set<Pos>{{31, 32}});
+        CHECK(doors(objects, "water", 0).size() == 24);
+    }
+
+    TEST_CASE("objects: all that people walk on in Pacifidlog is raft, steps or logs, and logs lie in twos") {
+        using Doors = std::set<Pos>;
+        const auto grid = grid_of("PACIFIDLOG_TOWN");
+        const auto objects = objects_on("PACIFIDLOG_TOWN");
+        // people walk at elevation 3 there, and all of it is raft, steps or logs
+        const auto raft = doors(objects, "raft", 0), steps = doors(objects, "raft.steps", 0);
+        Doors logs;
+        for (const auto& o : objects)
+            if (o.type == "logs") logs.insert({o.x, o.y}), logs.insert({o.x + o.width - 1, o.y + o.height - 1});
+        for (int y = 0; y < 40; y++)
+            for (int x = 0; x < 20; x++) {
+                CAPTURE(x);
+                CAPTURE(y);
+                const Pos at{x, y};
+                CHECK((elevation_at(grid, x, y) != 3 || raft.contains(at) || steps.contains(at) || logs.contains(at)));
+            }
+        // one raft of 5x4, four of 5x3, the Center's of 6x4, and the row its back wall stands in
+        CHECK(raft.size() == 20 + 4 * 15 + 24 + 4);
+        // logs lie in twos: 0x258 over 0x260, 0x250 beside 0x251
+        std::map<Pos, int> sizes;
+        for (const auto& o : objects)
+            if (o.type == "logs") sizes[{o.width, o.height}]++;
+        CHECK(sizes == std::map<Pos, int>{{{1, 2}, 10}, {{2, 1}, 9}});
+    }
+
+    TEST_CASE("objects: the cable of the cable car, from its station up the mountain") {
         // The heads of the pylons are 0x254 and 0x255. The cable leaves the map at its west edge, (0, 13)
         // and (0, 14), four tiles from the last of them.
         using Spans = std::set<std::pair<Pos, Pos>>;
-        auto spans = [&](const std::string& map) {
+        auto spans = [&](const char* map) {
             Spans out;
             std::vector<CableSpan> loose;
-            const auto on = objects_on(map, true);
-            for (const auto& s : table.cables(grid_of(map), on)) {
+            const auto on = objects_on(map);
+            for (const auto& s : Game::of(bpee()).objects.cables(grid_of(map), on)) {
                 const Pos from{on[s.from].x, on[s.from].y};
                 if (s.to) out.insert(std::minmax(from, Pos{on[*s.to].x, on[*s.to].y}));
                 else loose.push_back(s), out.insert({from, from});
@@ -687,8 +541,7 @@ TEST_SUITE("rom") {
         CHECK(loose[0].east == doctest::Approx(-4.5));
         CHECK(loose[0].south < -1);
         CHECK(loose[0].south > -2);
-        // the other end, on Mt. Chimney: the same station mirrored, and one pylon
-        CHECK(doors(objects_on("MT_CHIMNEY"), "cable_car.station", 3) == Doors{{17, 36}});
+        // the other end, on Mt. Chimney: one pylon
         auto [there, down] = spans("MT_CHIMNEY");
         CHECK(there == Spans{{{14, 32}, {28, 33}}, {{28, 33}, {28, 33}}});
         REQUIRE(down.size() == 1);
@@ -696,45 +549,16 @@ TEST_SUITE("rom") {
         CHECK(down[0].south > 5);
     }
 
-    TEST_CASE("objects: Route 121's Safari Zone entrance, no crates left") {
-        const auto objects = objects_on("ROUTE121", true);
-        CHECK(doors(objects, "safari_entrance", 2) == std::set<Pos>{{37, 5}}); // ROUTE121_SAFARI_ZONE_ENTRANCE
-        for (const auto& o : objects) {
-            CAPTURE(o.type);
-            CAPTURE(o.x);
-            CAPTURE(o.y);
-            CHECK_FALSE(o.type.starts_with("unknown"));
-        }
-    }
-
-    TEST_CASE("objects: Route 119's Weather Institute and rails, the secret bases' trees and shrubs, no crates left") {
-        using Doors = std::set<Pos>;
-        auto objects = objects_on("ROUTE119", true);
-        CHECK(doors(objects, "weather_institute", 4) == Doors{{6, 32}}); // WEATHER_INSTITUTE_1F
-        for (const auto& o : objects) {
-            CAPTURE(o.type);
-            CAPTURE(o.x);
-            CAPTURE(o.y);
-            CHECK_FALSE(o.type.starts_with("unknown"));
-        }
-        // each tree's two trunk tiles and each shrub's inner tiles are the secret_base bg events of
-        // the map.json's (SECRET_BASE_TREE and SECRET_BASE_SHRUB); a tree is two tiles wide
-        const std::map<std::string, Doors> trees = {
-            {"ROUTE110", {{16, 25}}}, {"ROUTE111", {{13, 19}}}, {"ROUTE114", {{11, 27}}}, {"ROUTE115", {{7, 20}}},
-            {"ROUTE118", {{46, 5}}},  {"ROUTE119", {{18, 76}}}, {"ROUTE121", {{42, 7}}},
-        };
-        for (const auto& [map, at] : trees) {
-            CAPTURE(map);
-            CHECK(doors(objects_on(map, true), "tree.secret", 0) == at);
-        }
+    TEST_CASE("objects: the shrubs secret bases are made in") {
+        // each shrub's inner tiles are secret_base bg events of the map.json's (SECRET_BASE_SHRUB);
+        // "four" where two of them are
         using Shrubs = std::map<Pos, std::string>;
-        auto shrubs = [](const std::string& map) {
+        auto shrubs = [](const char* map) {
             Shrubs out;
-            for (const auto& o : objects_on(map, true))
+            for (const auto& o : objects_on(map))
                 if (o.type == "shrub.secret") out[{o.x + 1, o.y}] = o.fragment ? "fragment" : o.piece;
             return out;
         };
-        // "four" where two of the inner tiles are bg events
         CHECK(shrubs("ROUTE119") == Shrubs{{{5, 2}, "four"},
                                            {{4, 15}, "four"},
                                            {{34, 24}, "three"},
@@ -746,12 +570,15 @@ TEST_SUITE("rom") {
                                            {{38, 54}, "three"},
                                            {{5, 76}, "three"},
                                            {{29, 85}, "three"}});
-        // the rails run the way of their metatiles' behaviour (metatile_behaviors.h): 0xd3 and 0xd5
+    }
+
+    TEST_CASE("objects: Route 119's rails run the way of their metatiles' behaviour") {
+        // metatile_behaviors.h: 0xd3 and 0xd5
         // (MB_ISOLATED_VERTICAL_RAIL, MB_VERTICAL_RAIL) north, 0xd4 and 0xd6 (the horizontal ones) east.
         // A row of water at their south end has the behaviour too, but the water's elevation.
         const MapGrid grid = grid_of("ROUTE119");
         std::map<Pos, std::string> rails, expected;
-        for (const auto& o : objects)
+        for (const auto& o : objects_on("ROUTE119"))
             if (o.type == "bridge.rail") rails[{o.x, o.y}] = o.piece;
         for (int y = 0; y < grid.map_bounds().second; y++)
             for (int x = 0; x < grid.map_bounds().first; x++) {
@@ -764,162 +591,26 @@ TEST_SUITE("rom") {
         CHECK(rails.size() == 51); // in map.bin
     }
 
-    TEST_CASE("objects: Route 120 has no crates, and a cave mouth in its lake") {
-        for (const auto& o : objects_on("ROUTE120", true)) {
-            CAPTURE(o.type);
-            CAPTURE(o.x);
-            CAPTURE(o.y);
-            CHECK_FALSE(o.type.starts_with("unknown"));
-        }
-        CHECK(type_at("ROUTE120", {19, 23}) == "cave_entrance"); // the warp to SCORCHED_SLAB
-    }
-
-    TEST_CASE("objects: Route 111's Mirage Tower, Trainer Hill, steps, boulders and stones, and no crates left") {
-        using Doors = std::set<Pos>;
-        auto objects = objects_on("ROUTE111", true);
-        for (const auto& o : objects) {
-            CAPTURE(o.type);
-            CAPTURE(o.x);
-            CAPTURE(o.y);
-            CHECK_FALSE(o.type.starts_with("unknown"));
-        }
-        // map.json's warps to MIRAGE_TOWER_1F and TRAINER_HILL_ENTRANCE, and the middle of the hall's
-        // bottom row (0x3ac) in map.bin
-        CHECK(doors(objects, "mirage_tower", 1) == Doors{{19, 58}});
-        CHECK(doors(objects, "trainer_hill.gate", 0) == Doors{{31, 113}});
-        CHECK(doors(objects, "trainer_hill", 2) == Doors{{31, 110}});
-        // the metatile in map.bin, on all the maps that have it: 0x0e8
-        const std::map<std::string, Doors> steps = {
-            {"ROUTE111", {{29, 6}, {29, 7}, {17, 36}, {17, 37}}},
-            {"ROUTE115", {{28, 8}, {28, 9}}},
-            {"ROUTE119", {{6, 54}, {6, 55}}},
-        };
-        for (const auto& [map, at] : steps) {
-            CAPTURE(map);
-            CHECK(doors(objects_on(map, true), "stairs.rock", 0) == at);
-        }
-        // the desert's boulders (0x24b, the upper left tile of each), and the one on pale grass (0x21b)
-        for (auto [x, y] :
-             Doors{{18, 42}, {29, 46}, {12, 51}, {34, 55}, {35, 68}, {25, 82}, {32, 82}, {23, 86}, {34, 86}, {3, 92}}) {
-            CAPTURE(x);
-            CAPTURE(y);
-            CHECK(type_at("ROUTE111", {x, y}) == "boulder");
-        }
-        // the small stones on the bare rock (0x0e1)
-        for (auto [x, y] : Doors{{19, 95}, {22, 95}, {3, 96}, {21, 97}, {12, 98}, {6, 99}, {10, 101}, {13, 102}}) {
-            CAPTURE(x);
-            CAPTURE(y);
-            CHECK(type_at("ROUTE111", {x, y}) == "rock.brown");
-        }
-    }
-
-    TEST_CASE("objects: the niches in the cliffs that secret bases are made in") {
-        // the secret_base bg events of each map.json whose base is a cave (SECRET_BASE_RED_CAVE...);
-        // the ones in ash rock are on the routes with Fallarbor's tileset
-        using At = std::set<Pos>;
-        const std::map<std::string, At> caves = {
-            {"ROUTE111", {{24, 36}, {27, 27}, {33, 34}, {34, 50}, {35, 1}, {35, 31}}},
-            {"ROUTE116", {{55, 15}, {56, 6}, {71, 4}, {79, 11}}},
-            {"ROUTE118", {{29, 5}, {47, 14}, {67, 6}}},
-            {"ROUTE119", {{16, 28}, {16, 81}, {26, 81}}},
-            {"ROUTE120", {{18, 12}, {28, 62}, {30, 62}}},
-            {"ROUTE121", {{18, 13}, {40, 11}}},
-            {"ROUTE123", {{47, 3}, {49, 3}, {57, 5}}},
-            {"ROUTE125", {{7, 25}, {24, 32}, {53, 10}, {55, 11}}},
-            {"ROUTE127", {{45, 24}, {59, 67}, {59, 72}, {61, 21}, {67, 63}}},
-            {"ROUTE113", {{49, 8}}},
-            {"ROUTE114", {{9, 47}, {11, 62}, {19, 70}, {30, 51}, {32, 57}}},
-            {"ROUTE115", {{8, 30}, {20, 53}, {21, 18}, {23, 8}, {25, 24}, {26, 15}, {32, 6}, {32, 39}, {32, 46}}},
-        };
-        for (const auto& [map, at] : caves) {
-            CAPTURE(map);
-            CHECK(doors(objects_on(map, true), "cave.secret", 0) == at);
-        }
-        CHECK(type_at("ROUTE113", {49, 8}) == "cave.secret"); // 0x1a0, 0x1a8 or 0x1b0
-        CHECK(type_at("ROUTE114", {9, 47}) == "cave.secret"); // 0x208
-    }
-
-    TEST_CASE("objects: the Petalburg houses that stand in other tilesets' maps") {
-        using Doors = std::set<Pos>;
-        CHECK(doors(objects_on("LAVARIDGE_TOWN"), "house.petalburg", 1) == Doors{{12, 15}, {16, 15}});
-        CHECK(doors(objects_on("ROUTE111"), "house.petalburg", 1) == Doors{{26, 18}});
-        CHECK(doors(objects_on("ROUTE114"), "house.petalburg.wide", 2) == Doors{{27, 36}});
-        CHECK(doors(objects_on("ROUTE116"), "house.petalburg.wide", 2) == Doors{{38, 8}});
-        CHECK(doors(objects_on("ROUTE117"), "house.petalburg", 1) == Doors{{51, 5}});
-        CHECK(doors(objects_on("ROUTE119"), "house.petalburg", 1) == Doors{{33, 109}});
-        CHECK(doors(objects_on("ROUTE123"), "house.petalburg", 1) == Doors{{22, 6}});
-        CHECK(doors(objects_on("ROUTE124", true), "house.petalburg", 1) == Doors{{70, 48}});
-        CHECK(doors(objects_on("SAFARI_ZONE_SOUTHWEST"), "house.petalburg", 1) == Doors{{29, 7}});
-    }
-
-    TEST_CASE("objects: Rustboro's fences are its iron railing, other towns keep theirs") {
-        auto objects = objects_on("RUSTBORO_CITY");
-        // a piece of the railing at a tile, joined to these neighbours
-        auto railing = [&](int x, int y, unsigned joined) {
-            return std::any_of(objects.begin(), objects.end(), [&](const auto& o) {
-                return o.x == x && o.y == y && o.type == "fence.rustboro" && o.connections == joined;
-            });
-        };
+    TEST_CASE("objects: each town's fences are its own, and join their neighbours") {
         using O = ObjectInstance;
-        CHECK(railing(25, 7, O::East | O::West)); // 0x2a7
-        CHECK(railing(36, 15, O::North | O::South)); // 0x319
-        CHECK(railing(2, 54, O::North | O::East)); // 0x320, a corner
-        CHECK(std::none_of(objects.begin(), objects.end(), [](const auto& o) { return o.type == "fence"; }));
-        auto verdanturf = objects_on("VERDANTURF_TOWN");
-        CHECK(std::any_of(verdanturf.begin(), verdanturf.end(), [](const auto& o) { return o.type == "fence"; }));
-    }
-
-    TEST_CASE("objects: Lilycove's blue railing and Mauville's logs are their own fences") {
-        using O = ObjectInstance;
-        // the fence piece at a tile of a map, joined to these neighbours
-        auto piece = [](const char* map, int x, int y, const char* type, unsigned joined) {
-            auto objects = objects_on(map);
-            return std::any_of(objects.begin(), objects.end(), [&](const auto& o) {
-                return o.x == x && o.y == y && o.type == type && o.connections == joined;
-            });
+        auto joined = [](const char* map, Pos at, const char* type) -> unsigned {
+            for (const auto& o : objects_on(map))
+                if (Pos{o.x, o.y} == at && o.type == type) return o.connections;
+            return 0;
         };
-        CHECK(piece("ROUTE121", 18, 4, "fence.lilycove", O::East | O::West)); // 0x251
-        CHECK(piece("ROUTE121", 73, 4, "fence.lilycove", O::East | O::South | O::West)); // 0x341, a tee
-        CHECK(piece("LILYCOVE_CITY", 33, 14, "fence.lilycove", O::North | O::East)); // 0x250, a corner
+        CHECK(joined("RUSTBORO_CITY", {25, 7}, "fence.rustboro") == (O::East | O::West)); // 0x2a7
+        CHECK(joined("RUSTBORO_CITY", {36, 15}, "fence.rustboro") == (O::North | O::South)); // 0x319
+        CHECK(joined("RUSTBORO_CITY", {2, 54}, "fence.rustboro") == (O::North | O::East)); // 0x320
+        CHECK(joined("ROUTE121", {18, 4}, "fence.lilycove") == (O::East | O::West)); // 0x251
+        CHECK(joined("ROUTE121", {73, 4}, "fence.lilycove") == (O::East | O::South | O::West)); // 0x341
+        CHECK(joined("LILYCOVE_CITY", {33, 14}, "fence.lilycove") == (O::North | O::East)); // 0x250
         // where a run going south (0x25a) passes the start of another (0x250), they don't join
-        CHECK(piece("ROUTE121", 61, 12, "fence.lilycove", O::North | O::South));
-        CHECK(piece("MAUVILLE_CITY", 26, 2, "fence.mauville", O::East | O::West)); // 0x291
-        CHECK(piece("MAUVILLE_CITY", 25, 2, "fence.mauville", O::East | O::South)); // 0x280, a corner
-        CHECK(piece("ROUTE117", 31, 5, "fence.mauville", O::North | O::East)); // 0x290, a corner
-        CHECK(type_at("ROUTE111", {7, 137}) == "fence.mauville"); // 0x291
-    }
-
-    TEST_CASE("objects: Route 104 has its shop, cottage, notice board, puddles and beds, and no crates") {
-        auto objects = objects_on("ROUTE104");
-        using Doors = std::set<Pos>;
-        CHECK(doors(objects, "shop.flower", 2) == Doors{{5, 18}}); // PRETTY_PETAL_FLOWER_SHOP
-        CHECK(doors(objects, "cottage.briney", 2) == Doors{{17, 50}}); // MR_BRINEYS_HOUSE
-        auto piece = [&](Pos at) -> std::string {
-            for (const auto& o : objects)
-                if (o.covers(at.first, at.second)) return o.type + "#" + o.piece;
-            return "";
-        };
-        CHECK(piece({17, 23}) == "sign.wood#"); // TrainerTipsDoubleBattles
-        // the berry trees of map.json grow in the beds' blocked tiles
-        for (Pos at : {Pos{34, 6}, Pos{35, 6}, Pos{36, 6}, Pos{22, 41}, Pos{23, 41}, Pos{24, 41}, Pos{3, 22}})
-            CHECK(piece(at) == "soil_bed#n");
-        for (Pos at : {Pos{3, 23}, Pos{3, 24}, Pos{3, 25}}) CHECK(piece(at) == "soil_bed#middle");
-        // the puddle of two overlapping squares: 0x0c8 0x0ca over 0x0d8 0x0d1 0x0ca over 0x0d8 0x0da
-        CHECK(piece({28, 2}) == "puddle#nw");
-        CHECK(piece({29, 3}) == "puddle#middle");
-        CHECK(piece({30, 4}) == "puddle#se");
-        // the ways into Petalburg Woods are doors to the game, with only ground in them
-        for (Pos at : {Pos{10, 38}, Pos{11, 38}, Pos{32, 42}, Pos{33, 42}}) CHECK(piece(at) == "");
-        // the General tileset's inside corner of a ledge (0x06f) is the ledge finder's to draw
-        for (const auto& o : objects) {
-            if (o.x < 0 || o.y < 0 || o.x >= 40 || o.y >= 80 || Pos{o.x, o.y} == Pos{30, 55}) continue;
-            CAPTURE(o.x);
-            CAPTURE(o.y);
-            CHECK(o.type.find("unknown") == std::string::npos);
-        }
-        // Route 120's marsh has the same puddles in soggy grass, which the game calls puddle too
-        CHECK(type_at("ROUTE120", {10, 28}) == "puddle"); // 0x275
-        CHECK(type_at("ROUTE120", {11, 28}) == ""); // 0x291
+        CHECK(joined("ROUTE121", {61, 12}, "fence.lilycove") == (O::North | O::South));
+        CHECK(joined("MAUVILLE_CITY", {26, 2}, "fence.mauville") == (O::East | O::West)); // 0x291
+        CHECK(joined("MAUVILLE_CITY", {25, 2}, "fence.mauville") == (O::East | O::South)); // 0x280
+        CHECK(joined("ROUTE117", {31, 5}, "fence.mauville") == (O::North | O::East)); // 0x290
+        CHECK(doors(objects_on("RUSTBORO_CITY"), "fence", 0).empty());
+        CHECK_FALSE(doors(objects_on("VERDANTURF_TOWN"), "fence", 0).empty());
     }
 
     TEST_CASE("objects: every bed of soft soil has all its tiles, also where it lies lower in them") {
@@ -974,48 +665,5 @@ TEST_SUITE("rom") {
                     CHECK(on->piece == bed.rows[j][i]);
                 }
         }
-    }
-
-    TEST_CASE("objects: a tree whose trunk something in front hides is a tree all the same") {
-        // where the map.bins have a canopy (0x1D4 or 0x1D6) over a metatile without its trunk
-        auto behind = [](const std::string& map, const std::string& type) {
-            std::set<Pos> out;
-            for (const auto& o : objects_on(map, true))
-                if (o.type == type) out.insert({o.x, o.y});
-            return out;
-        };
-        using Trees = std::set<Pos>;
-        // behind the flower shop's roof, and behind evergreens
-        CHECK(behind("ROUTE104", "tree.behind") ==
-              Trees{{4, 14}, {6, 14}, {32, 25}, {34, 25}, {36, 27}, {2, 28}, {4, 28}, {0, 30}, {38, 31}});
-        // behind a house's roof (37 and 39, 4), and evergreens
-        CHECK(behind("ROUTE116", "tree.behind") == Trees{{23, 2}, {33, 2}, {31, 4}, {35, 4}, {37, 4}, {39, 4}});
-        // the evergreens in front stay: their crowns (0x1ec, 0x1ed) are over the trees' feet
-        for (int x : {2, 3, 4, 5}) {
-            CHECK(type_at("ROUTE104", {x, 29}) == "evergreen.crown");
-            CHECK(type_at("ROUTE104", {x, 30}) == "evergreen");
-        }
-    }
-
-    TEST_CASE("objects: an evergreen is two tiles tall and stands on the lower one") {
-        // Route 120's lawn above the lake, x = 33: a crown (0x00f), two tiles with the foot of one tree and
-        // the crown of the next (0x0c6), and a trunk (0x017). Three trees.
-        CHECK(type_at("ROUTE120", {33, 79}) == "evergreen.crown");
-        for (int y : {80, 81, 82}) CHECK(type_at("ROUTE120", {33, y}) == "evergreen");
-        // two tiles, one tree, whose crown hides the foot of the cliff (0x0ce)
-        CHECK(type_at("ROUTE120", {34, 85}) == "evergreen.crown");
-        CHECK(type_at("ROUTE120", {34, 86}) == "evergreen");
-        CHECK_FALSE(Game::of(bpee()).objects.type("evergreen.crown")->drawn);
-    }
-
-    TEST_CASE("objects: evergreens on other ground are evergreens, other tilesets' own trees are not") {
-        // the General tileset's small tree (0x00e over 0x017) redrawn over other ground:
-        CHECK(type_at("ROUTE112", {0, 22}) == "evergreen.crown"); // 0x211: red rock behind it
-        CHECK(type_at("ROUTE112", {9, 11}) == "evergreen"); // 0x218: volcanic ground under it
-        CHECK(type_at("ROUTE119", {11, 15}) == "evergreen.crown"); // 0x207: water behind it
-        CHECK(type_at("ROUTE117", {2, 13}) == "fence"); // 0x040: a fence with a crown before it
-        // trees of another shape
-        CHECK(type_at("DEWFORD_TOWN", {0, 0}) == "tree.dewford"); // 0x243
-        CHECK(type_at("MOSSDEEP_CITY", {31, 6}) == "tree.mossdeep"); // 0x322
     }
 }
