@@ -76,7 +76,7 @@ void Hud::_process(double) {
     const Snapshot& s = session->snapshot();
     std::string sb;
     char buf[64];
-    sb += "[b][color=" + std::string(mode_color(s.mode)) + "]" + upper(mode_name(s.mode)) + "[/color][/b]  screen " +
+    sb += "[b][color=" + std::string(mode_color(s.mode)) + "]" + upper(name_of(s.mode)) + "[/color][/b]  screen " +
           s.screen;
     if (s.fade.amount > 0) {
         // rounded half away from zero, as the C# client did

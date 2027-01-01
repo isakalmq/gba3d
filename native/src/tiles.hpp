@@ -6,13 +6,11 @@
 #pragma once
 
 #include <array>
-#include <optional>
-#include <set>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 
 #include "data.hpp"
+#include "metatile_table.hpp"
 
 namespace emerald {
 
@@ -35,21 +33,23 @@ enum class TileClass : uint8_t {
 class Tiles {
 public:
     /// Parses tiles_<game>.json; behaviors are named as `d` names them (MB_...). Throws
-    /// std::runtime_error (or nlohmann's errors) on an unknown class or behavior.
+    /// std::runtime_error on an unknown class or behavior.
     static Tiles parse(std::string_view json, const Data& d);
 
     int metatiles_in_primary = 0, metatiles_total = 0;
 
-    TileClass of_behavior(int behavior) const {
-        return behavior >= 0 && behavior < 256 ? classes_[behavior] : TileClass::None;
-    }
-    /// A ledge's drop (Ledge), or for an outside corner (LedgeCorner) the drop whose quarter
-    /// turn counter-clockwise is the other one (ledges.hpp): South for a south-east corner.
-    /// The name of a behavior's class in tiles_<game>.json ("door", "ledge_s"), or "" for none.
-    const char* class_name(int behavior) const {
-        return behavior >= 0 && behavior < 256 && class_names_[behavior] ? class_names_[behavior] : "";
-    }
-    Dir ledge_facing(int behavior) const { return behavior >= 0 && behavior < 256 ? facing_[behavior] : Dir::None; }
+    /// What the game's table says of a behavior ("door", "ledge_s").
+    struct Kind {
+        const char* name;   // "" for none
+        TileClass cls;
+        /// A ledge's drop (Ledge), or for an outside corner (LedgeCorner) the drop whose quarter
+        /// turn counter-clockwise is the other one (ledges.hpp): South for a south-east corner.
+        Dir facing;
+    };
+    const Kind& kind(int behavior) const;
+    TileClass of_behavior(int behavior) const { return kind(behavior).cls; }
+    const char* class_name(int behavior) const { return kind(behavior).name; }
+    Dir ledge_facing(int behavior) const { return kind(behavior).facing; }
     /// Plain grass that the views dress with a few tufts: metatile `mt` of a map whose
     /// tilesets are named `primary` and `secondary` (tileset symbols).
     bool grass_tuft(int mt, const std::string& primary, const std::string& secondary) const;
@@ -62,14 +62,14 @@ public:
     /// low ground's north-west corner), or None if it draws none.
     Dir ledge_corner(int mt, const std::string& primary, const std::string& secondary) const;
 
+    /// The turn of an inside corner by which corner of the low ground it is (ledges.hpp).
+    enum class Corner { NW, SW, SE, NE };
+
 private:
-    std::array<TileClass, 256> classes_{};
-    std::array<Dir, 256> facing_{};
-    std::array<const char*, 256> class_names_{};
-    using Metatiles = std::unordered_map<std::string, std::set<int>>;   // tileset -> metatile ids
-    bool listed(const Metatiles& in, int mt, const std::string& primary, const std::string& secondary) const;
-    Metatiles tufts_, water_ledges_, bank_lips_;
-    std::unordered_map<std::string, std::unordered_map<int, Dir>> corners_;   // tileset -> metatile id -> turn
+    bool listed(const MetatileSet& in, int mt, const std::string& primary, const std::string& secondary) const;
+    std::array<const Kind*, 256> kinds_{};   // by behavior, nullptr for none
+    MetatileSet tufts_, water_ledges_, bank_lips_;
+    MetatileTable<Corner> corners_;
 };
 
 }  // namespace emerald

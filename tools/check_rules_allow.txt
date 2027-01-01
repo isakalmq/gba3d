@@ -12,3 +12,5 @@ no-exceptions native/src/heights.cpp  # bundled heights_<game>.json
 no-exceptions native/src/objects.cpp  # bundled objects data
 no-exceptions native/src/tiles.cpp    # bundled tiles_<game>.json
 
+no-exceptions native/src/decode.hpp   # parse_or_throw, for the bundled JSON files
+no-exceptions native/src/heights_file.cpp  # bundled heights_<game>.json and ground_looks.json

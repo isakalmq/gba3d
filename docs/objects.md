@@ -18,9 +18,24 @@ holds each type's label and model:
                    "model": {"scene": "overworld/pokemon_center", "at": [2.0, 2.5]}}
 ```
 
+A `model` is one kind of thing, named by its key, and each kind has only the fields that mean
+something for it (the structs of `emerald::ObjectModel`, a `std::variant` in `native/src/objects.hpp`;
+a field the kind doesn't have is an error):
+
+| Key | What it draws |
+|---|---|
+| `props` | One of these meshes, picked per object |
+| `scene` | A whole `.glb` under `godot/assets` |
+| `heap` | A mesh that what hides in it scatters |
+| `kit` | Six pieces, picked by the neighbours each joins |
+| `planks` | One mesh per tile, laid across the run: bridges, docks, rafts |
+| `logs` | Logs that float and give under people |
+
+`"model": "nothing"` draws neither a model nor a crate. It is for a type that only says what its ground is:
+`water`, for water the game walls off as plain blocked ground (the river's edge on Route 119, the water
+round Kyogre in Sootopolis), or one the terrain draws itself.
+
 - **`canopy`** marks a tree footprint where the grass reaches maximum length.
-- **`props`** are meshes of the view's kits under `godot/assets` (one is picked per
-  object); a **`scene`** is a whole `.glb` under `godot/assets`.
 - **`at`** is where the model's origin stands, in tiles from the footprint's top-left.
 - **`ground`** is the tile whose height it stands on. The default is the bottom row under
   `at`, where a building's door is.
@@ -29,7 +44,7 @@ holds each type's label and model:
   its value in either direction. A grey sea rock keeps its origin at the waterline
   while its height varies independently of its footprint. Connected kits must keep
   both jitter values at zero.
-- **`scatters`** marks a heap someone can hide in (Route 113's ash): it goes as they jump out of it, and is there
+- **`heap`** is one someone can hide in (Route 113's ash): it goes as they jump out of it, and is there
   again when they are buried again, on the next visit.
 - **`wet`** marks water people walk through (a puddle): their rings spread on it. Where the game calls
   other ground a puddle, as Route 120's marsh, there are none.
@@ -57,9 +72,9 @@ holds each type's label and model:
   arch, side walls and level floor share the cliff material and darken with depth.
   The opening can widen into adjoining dry cliff faces at the same level.
   Only the loose stones at the threshold come from the object model.
-- **`ground: "cliff"`** is for an opening the terrain cuts into a rock face, with no model of its
-  own (`terrain_opening.hpp`). `opening` says which: `niche`, the square hole that a secret base can be
-  made in, or `burrow`, the wide, rough hole down to the ground it becomes with a base in it. The rock lies smooth around it,
+- **`ground: "niche"`** and **`ground: "burrow"`** are openings the terrain cuts into a rock face, with no
+  model of their own (`terrain_opening.hpp`): the square hole that a secret base can be
+  made in, and the wide, rough hole down to the ground it becomes with a base in it. The rock lies smooth around it,
   and it is as deep and dark on every kind of cliff.
 - **`fragments: "hide"`** draws nothing for a part found alone. Otherwise a lone part gets
   a crate by default. **`fragments: "terrain"`** leaves isolated parts in the terrain, as
@@ -76,9 +91,6 @@ holds each type's label and model:
   carries what stands on one tile of the ground beside it on under it, as a wood's trees.
 - **`joins`** names a type whose connected kit this one's tile is part of, and a kit's
   **`carries`** a prop that stands on its tile: a sign on a road's deck.
-- **`drawn: false`** draws neither a model nor a crate, for a type that only says what its
-  ground is: `water`, for water the game walls off as plain blocked ground (the river's edge
-  on Route 119, the water round Kyogre in Sootopolis).
 
 A type with no `model` is drawn as a crate with a cross on each side, the size of its
 footprint. Adding a model later is a one-line change. The crate is green for a type we
@@ -198,14 +210,14 @@ Use exact rows for continuous runs hidden by other objects. In Petalburg the
 corners on both sides of a roof identify the hedge behind the house. The
 same roof tiles without the corners still draw just the house.
 
-With `"connected": true` on a prop model, each single-tile placement joins adjacent
+With a `kit` model, each single-tile placement joins adjacent
 placements of the same type after overrides, provided both edges allow the join.
 Only placed objects count, so walkable gaps stay open. Each kit is centred on the
 tile without jitter and has six named meshes. Model `single` with both ends closed,
 `end` facing east, `straight` east–west, `corner` east–north, `tee` east–north–west
 and `cross` in all four directions. The view rotates each piece to fit and batches
-instances by mesh. Keep matching rail profiles at the tile boundaries. A kit with
-`across` is drawn as that one mesh per tile instead: modelled for a run east to west and
+instances by mesh. Keep matching rail profiles at the tile boundaries. A `planks`
+model is drawn as one mesh per tile instead, `across`: modelled for a run east to west and
 turned a quarter where the run through the tile is longer north to south, it is
 `<across>_<edges>`, the edges where the kit stops (n, e, s, w as modelled, before the turn,
 in that order), or `<across>` alone where it stops nowhere. `waterline` names the same set
@@ -224,7 +236,7 @@ deck at the tile's own height, people `stand_height` higher on its planks. Where
 stand (the dock's tip, blocked water), the deck is as high as the tiles next to it that
 they can. A surfing player isn't raised onto the deck and passes under it.
 
-Its model is a connected kit (below) drawn as one mesh per tile, `across` (`planks`),
+Its model is `planks`, one mesh per tile, `across`,
 instead of the six pieces: laid across the bridge's run (the longer of its row and column
 through the tile; north to south on a tie), and picked by the edges where the bridge stops,
 so the sides get side boards, nails and posts and the ends a side board and no post.
@@ -247,8 +259,8 @@ look different is a `bridge.<name>` type with its own kit.
 
 ## Rafts and floating logs
 
-Pacifidlog's `raft` is a connected kit over water like a bridge, and always a tile's own mesh
-(`across`, `turned: false`), since its reeds lie east to west everywhere. The town is as high as
+Pacifidlog's `raft` is a `planks` model over water like a bridge, and always a tile's own mesh
+(`turned: false`), since its reeds lie east to west everywhere. The town is as high as
 the sea to the terrain, so the tiles are water and `stand_height` lifts people and houses onto the
 deck. The house and the Pokémon Center cover some of the raft's tiles, so those ids are `raft`
 patterns too, listed before them. The Center's model is a row deeper than its drawing. The raft
@@ -256,10 +268,10 @@ there is the `under` piece, which only reaches the Center's back wall.
 
 `logs` are the walkways between the rafts. The game swaps a log's metatiles as the player walks
 (`PacifidlogBridgePerStepCallback`: afloat, awash for eight frames, sunk). All of them are the same
-`logs` object here, because the type has a **`buoyancy`**: the client moves it under the player itself
+`logs` object here, because the type has a **`logs`** model: the client moves it under the player itself
 ([godot-client.md](godot-client.md#floating-logs)). Its fields:
 
-- `logs`: how far each log lies from the middle, across, in tiles. Each is a body of its own.
+- `offsets`: how far each log lies from the middle, across, in tiles. Each is a body of its own.
 - `girth`: a log's radius.
 - `sink`: how far the player pushes a log down, in tiles, from its `stand_height`.
 - `tilt`: how steeply it tilts under them at its end.
@@ -309,14 +321,14 @@ sign on its wide part is a tile of its own type, `bridge.cycling.sign`, by a loc
 `bridge.rail` is the white rail over Route 119's pools that only an Acro Bike can ride
 (`acro_rail.py`). Its metatiles are drawn over water and say nothing of a height, so it is an
 overpass too: its deck is level with the banks, and the water carries on under it. Each tile's
-metatile says which way its rail runs, so it is no connected kit and says `"deck": true`.
+metatile says which way its rail runs, so it is no kit or planks and says `"deck": true`.
 
 Fortree City's houses and bridges are up in the trees in the same way, two tiles over a town
 that is one level (`fortree.py`, `rope_bridge.py`). Its metatiles are drawn over trees or grass and
 say nothing of a height, so they have no roles for the solver.
 
 - `treehouse.platform` is a pattern per row of the platform (`back`, `middle`, `front`), since the
-  front is one or two tiles deep. It is no connected kit, so it says `"deck": true`.
+  front is one or two tiles deep. It is no kit or planks, so it says `"deck": true`.
 - `treehouse` is the house on it, placed by its door (`0x235`), the one tile all six share.
 - `treehouse.ladder` is the pattern of the ladder's two tiles, with the piece `ramp`. The house
   that has none is reached over its bridges.

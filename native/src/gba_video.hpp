@@ -89,8 +89,6 @@ struct FieldComposite {
     std::vector<float> field;
     std::vector<uint8_t> overlay;
     ScreenFade field_fade;
-
-    bool field_visible() const;
 };
 
 /// `field_bgs`: bit mask of the backgrounds that are the field. `field_palettes`: how many

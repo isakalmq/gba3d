@@ -5,9 +5,10 @@
 #   tools/lint.sh [BASE]     # BASE: the commit to compare with (default: where HEAD left origin/main)
 #
 #   1. tools/check_rules.py: the AGENTS.md rules a script can check
-#   2. ruff check and ruff format --check: the Python in tools/ and .github/ (ruff.toml)
-#   3. clang-format: the C and C++ files changed since BASE (.clang-format)
-#   4. clang-tidy: the bridge's .cpp files changed since BASE (.clang-tidy)
+#   2. tools/check_functions.py: no function too long or with too many branches (lizard)
+#   3. ruff check and ruff format --check: the Python in tools/ and .github/ (ruff.toml)
+#   4. clang-format: the C and C++ files changed since BASE (.clang-format)
+#   5. clang-tidy: the bridge's .cpp files changed since BASE (.clang-tidy)
 #
 # The tree is formatted (.git-blame-ignore-revs), so clang-format and clang-tidy look only at
 # the files that changed, which keeps this fast.
@@ -28,6 +29,14 @@ tool() {   # name: the versioned binary when there is one
 
 step "AGENTS.md rules"
 python3 -I tools/check_rules.py || failed+=("rules")
+
+step "function sizes"
+if command -v lizard >/dev/null; then
+    python3 -I tools/check_functions.py || failed+=("function sizes: see above")
+else
+    echo "lizard is not installed: run tools/setup_cloud.sh, or pipx install lizard==\$(sed -n 's/^LIZARD_VERSION=//p' tools/setup_cloud.sh)"
+    failed+=("lizard missing")
+fi
 
 step "ruff (Python)"
 if command -v ruff >/dev/null; then

@@ -10,9 +10,9 @@ BLOCKED = {FACE_E, FACE_W, RAIL, SIGN}
 
 class Table:
     types = {
-        "logs": {"ground": "overpass", "model": {"connected": True}},
-        "road": {"ground": "overpass", "model": {"connected": True}, "deck_height": 2},
-        "rail": {"ground": "overpass", "drawn": False},
+        "logs": {"ground": "overpass", "model": {"planks": "bridge"}},
+        "road": {"ground": "overpass", "model": {"planks": "bridge"}, "deck_height": 2},
+        "rail": {"ground": "overpass", "model": "nothing"},
         "platform": {"ground": "overpass", "deck": True, "deck_height": 2},
     }
     parts = {"T": {LOGS: "logs", ROAD: "road", RAMP: "road", RAIL: "rail", HOUSE: "platform"}}

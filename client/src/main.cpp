@@ -2,8 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
-#include <charconv>
-#include <optional>
+#include <string>
+#include <vector>
 
 #include <godot_cpp/classes/display_server.hpp>
 #include <godot_cpp/classes/file_access.hpp>
@@ -29,7 +29,6 @@
 #include "game_session.hpp"
 #include "gba_screen.hpp"
 #include "hud.hpp"
-#include "intents.hpp"
 #include "list_menu.hpp"
 #include "field_move_banner.hpp"
 #include "map_name_popup.hpp"
@@ -48,51 +47,37 @@ namespace gba3d {
 
 namespace {
 
-std::string str(const String& s) { return s.utf8().get_data(); }
-
-std::map<std::string, std::string> parse_args(const PackedStringArray& argv) {
-    std::map<std::string, std::string> d;
-    for (int64_t i = 0; i < argv.size(); i++) {
-        std::string a = str(argv[i]);
-        if (!a.starts_with("--")) continue;
-        std::string key = a.substr(2);
-        if (auto eq = key.find('='); eq != std::string::npos) d[key.substr(0, eq)] = key.substr(eq + 1);
-        else if (i + 1 < argv.size() && !str(argv[i + 1]).starts_with("--")) d[key] = str(argv[++i]);
-        else d[key] = "";
-    }
-    return d;
+CommandLine command_line() {
+    std::vector<std::string> argv;
+    for (const String& a : OS::get_singleton()->get_cmdline_user_args()) argv.emplace_back(a.utf8().get_data());
+    return CommandLine(argv);
 }
 
-std::vector<std::string> split(const std::string& s, char sep) {
-    std::vector<std::string> out;
-    size_t start = 0;
-    for (size_t i; (i = s.find(sep, start)) != std::string::npos; start = i + 1)
-        out.push_back(s.substr(start, i - start));
-    out.push_back(s.substr(start));
-    return out;
+/// A new node of a type under `parent`, set up by `set` before it enters the tree.
+template <class T>
+T* add(Node* parent, const char* name, auto&& set) {
+    T* node = memnew(T);
+    node->set_name(name);
+    set(node);
+    parent->add_child(node);
+    return node;
+}
+template <class T>
+T* add(Node* parent, const char* name) {
+    return add<T>(parent, name, [](T*) {});
+}
+/// One of the client's own nodes, which read the session.
+template <class T>
+T* add(Node* parent, const char* name, GameSession* session) {
+    return add<T>(parent, name, [&](T* node) { node->session = session; });
 }
 
-std::string trim(const std::string& s) {
-    size_t a = s.find_first_not_of(" \t"), b = s.find_last_not_of(" \t");
-    return a == std::string::npos ? "" : s.substr(a, b - a + 1);
+/// Fills its parent and lets the mouse through.
+void cover(Control* node) {
+    node->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
+    node->set_anchors_preset(Control::PRESET_FULL_RECT);
 }
-
-/// A whole number or nothing (std::from_chars: no exceptions, which the web build can't catch).
-std::optional<long long> parse_int(const std::string& s) {
-    std::string t = trim(s);
-    long long v = 0;
-    auto [end, ec] = std::from_chars(t.data(), t.data() + t.size(), v);
-    if (ec != std::errc() || end != t.data() + t.size() || t.empty()) return std::nullopt;
-    return v;
-}
-
-std::optional<float> parse_float(const std::string& s) {
-    std::string t = trim(s);
-    float v = 0;
-    auto [end, ec] = std::from_chars(t.data(), t.data() + t.size(), v);
-    if (ec != std::errc() || end != t.data() + t.size() || t.empty()) return std::nullopt;
-    return v;
-}
+const Color Dark(0.05f, 0.05f, 0.07f);
 
 /// The options the client reads (docs/godot-client.md lists them); the map renderer's with
 /// --render-maps. Anything else is a typo or an option that has gone (--3d, --portrait).
@@ -107,18 +92,13 @@ constexpr const char* Options[] = {
 const char* SharpnessFile = "user://view_sharpness";
 
 /// Says which options it doesn't know, so a mistyped or retired one isn't silently ignored.
-void warn_unknown(const std::map<std::string, std::string>& args) {
-    for (const auto& [key, value] : args) {
+void warn_unknown(const CommandLine& args) {
+    for (const auto& [key, value] : args.options) {
         if (std::find_if(std::begin(Options), std::end(Options), [&](const char* o) { return key == o; }) !=
             std::end(Options))
             continue;
         UtilityFunctions::push_warning(String::utf8(("unknown option --" + key + ", ignored").c_str()));
     }
-}
-
-std::string arg(const std::map<std::string, std::string>& args, const std::string& key) {
-    auto it = args.find(key);
-    return it == args.end() ? "" : it->second;
 }
 
 }  // namespace
@@ -129,7 +109,7 @@ void Gba3dMain::_bind_methods() {
 }
 
 void Gba3dMain::_ready() {
-    auto args = parse_args(OS::get_singleton()->get_cmdline_user_args());
+    auto args = command_line();
     warn_unknown(args);
     if (OS::get_singleton()->has_feature("web")) {
         // The canvas is in device pixels: on a phone (devicePixelRatio 2-3) the launcher's text
@@ -137,7 +117,7 @@ void Gba3dMain::_ready() {
         float scale = DisplayServer::get_singleton()->screen_get_scale();
         if (scale > 1.f) get_window()->set_content_scale_factor(scale);
     }
-    if (args.contains("render-maps")) {
+    if (args.has("render-maps")) {
         // no game: render maps for the map viewer and quit (map_renderer.hpp)
         set_process(false);
         set_physics_process(false);
@@ -152,14 +132,13 @@ void Gba3dMain::_ready() {
         add_child(renderer);
         return;
     }
-    if (!args.contains("rom") &&
-        (OS::get_singleton()->has_feature("web") || OS::get_singleton()->has_feature("template"))) {
+    if (!args.has("rom") && (OS::get_singleton()->has_feature("web") || OS::get_singleton()->has_feature("template"))) {
         // In a browser or an exported desktop build the player picks the ROM first (docs/web.md).
         auto* launcher = memnew(RomLauncher);
         launcher->set_name("RomLauncher");
         launcher->on_ready = [this, args](const RomSlots& slots) mutable {
-            args["rom"] = slots.rom_path().string();
-            args["save"] = slots.save_path().string();
+            args.options["rom"] = slots.rom_path().string();
+            args.options["save"] = slots.save_path().string();
             auto error = open_session(args);
             if (error.empty() && !slots.commit()) error = "Could not remember the new ROM and save.";
             if (!error.empty()) {
@@ -188,219 +167,137 @@ void Gba3dMain::_ready() {
         set_process(false);
         set_physics_process(false);
         session_->set_physics_process(false);
-        if (args.contains("frames")) get_tree()->call_deferred("quit", 1);
+        if (args.has("frames")) get_tree()->call_deferred("quit", 1);
         return;
     }
     start(args);
 }
 
-std::string Gba3dMain::open_session(const std::map<std::string, std::string>& args) {
-    session_ = memnew(GameSession);
-    session_->set_name("Session");
-    add_child(session_);
-    return args.contains("rom") ? session_->open(arg(args, "rom"), arg(args, "save"), arg(args, "state"))
-                                : "no ROM given (--rom PATH)";
+std::string Gba3dMain::open_session(const CommandLine& args) {
+    session_ = add<GameSession>(this, "Session");
+    return args.has("rom") ? session_->open(args.text("rom"), args.text("save"), args.text("state"))
+                           : "no ROM given (--rom PATH)";
 }
 
-void Gba3dMain::start(std::map<std::string, std::string> args) {
+/// Takes over the options with values; false if one isn't right.
+bool Gba3dMain::read_options(CommandLine& args) {
+    if (const auto frame = args.number<int>("window-frame")) session_->window_frame_override = *frame - 1;
+    frames_left_ = args.number<int>("frames").value_or(frames_left_);
+    zoom_ = args.number<float>("zoom").value_or(zoom_);
+    // --camera TURN,TILT  the debug mode's camera turn and tilt, in degrees
+    if (const auto camera = args.numbers<float>("camera", 2))
+        session_->debug.camera_turn = camera->at(0), session_->debug.camera_tilt = camera->at(1);
+    if (const auto seed = args.number<long long>("seed")) UtilityFunctions::seed(*seed);
+    script_.add(args.text("intents"));
+    screenshot_ = args.text("screenshot");
+    player_model_ = args.text("player-model");
+    generated_characters_ = args.has("generated-characters");
+    hide_minimap_ = !args.has("minimap");
+    return args.wrong.empty();
+}
+
+void Gba3dMain::start(CommandLine args) {
     set_process(true);
     set_physics_process(true);
     set_process_unhandled_input(true);
-    {
-        bool bad = false;
-        auto int_arg = [&](const char* key) {
-            auto v = parse_int(arg(args, key));
-            bad |= !v;
-            return v.value_or(0);
-        };
-        if (args.contains("window-frame"))
-            session_->window_frame_override = static_cast<int>(int_arg("window-frame")) - 1;
-        if (args.contains("intents"))
-            for (auto& s : split(arg(args, "intents"), ';'))
-                if (!trim(s).empty()) script_.push_back(trim(s));
-        if (args.contains("frames")) frames_left_ = static_cast<int>(int_arg("frames"));
-        if (args.contains("zoom")) {
-            auto z = parse_float(arg(args, "zoom"));
-            bad |= !z;
-            if (z) zoom_ = *z;
-        }
-        if (args.contains("camera")) {
-            // --camera TURN,TILT  the debug mode's camera turn and tilt, in degrees
-            auto tt = split(arg(args, "camera"), ',');
-            auto turn = tt.size() == 2 ? parse_float(tt[0]) : std::nullopt;
-            auto tilt = tt.size() == 2 ? parse_float(tt[1]) : std::nullopt;
-            bad |= !turn || !tilt;
-            if (turn && tilt) session_->debug.camera_turn = *turn, session_->debug.camera_tilt = *tilt;
-        }
-        if (args.contains("seed")) UtilityFunctions::seed(int_arg("seed"));
-        if (bad) {
-            UtilityFunctions::printerr("bad command line value");
-            get_tree()->call_deferred("quit", 1);
-            return;
-        }
+    if (!read_options(args)) {
+        UtilityFunctions::printerr(String::utf8(("bad command line value: --" + args.wrong).c_str()));
+        get_tree()->call_deferred("quit", 1);
+        return;
     }
-    screenshot_ = arg(args, "screenshot");
-    player_model_ = arg(args, "player-model");
-    generated_characters_ = args.contains("generated-characters");
-
     // behind the UI: the bars beside the portrait column in a wide window
-    auto* bars = memnew(ColorRect);
-    bars->set_name("Bars");
-    bars->set_color(Color(0.05f, 0.05f, 0.07f));
-    bars->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
-    bars->set_anchors_preset(Control::PRESET_FULL_RECT);
-    add_child(bars);
-
-    root_ = memnew(BoxContainer);
-    root_->set_name("UI");
-    root_->set_anchors_preset(Control::PRESET_FULL_RECT);
-    add_child(root_);
-
-    stage_ = memnew(Control);
-    stage_->set_name("Stage");
-    stage_->set_h_size_flags(Control::SIZE_EXPAND_FILL);
-    stage_->set_clip_contents(true);
-    root_->add_child(stage_);
-    map_ = memnew(MapView2D);
-    map_->set_name("Map2D");
-    map_->session = session_;
-    stage_->add_child(map_);
-    // a field move's banner, in the GBA's own pixels, over the views
-    auto* banner = memnew(FieldMoveBanner);
-    banner->set_name("FieldMoveBanner");
-    banner->session = session_;
-    stage_->add_child(banner);
-    // the game's dialogue, in the client's own message box
-    auto* dialogue = memnew(DialogueBox);
-    dialogue->set_name("Dialogue");
-    dialogue->session = session_;
-    stage_->add_child(dialogue);
-    auto* start_menu = memnew(StartMenu);
-    start_menu->set_name("StartMenu");
-    start_menu->session = session_;
-    stage_->add_child(start_menu);
-    auto* list_menu = memnew(ListMenu);
-    list_menu->set_name("ListMenu");
-    list_menu->session = session_;
-    stage_->add_child(list_menu);
-    auto* save_info = memnew(SaveInfoWindow);
-    save_info->set_name("SaveInfo");
-    save_info->session = session_;
-    stage_->add_child(save_info);
-    auto* map_popup = memnew(MapNamePopup);
-    map_popup->set_name("MapNamePopup");
-    map_popup->session = session_;
-    stage_->add_child(map_popup);
-    // a battle transition's main effect, reworking all of the above as the game's screen does
-    auto* transition = memnew(BattleTransitionOverlay);
-    transition->set_name("BattleTransition");
-    transition->session = session_;
-    stage_->add_child(transition);
-    // the game's screen fades (warps, scripts), over the 2D and 3D views and the minimap
-    fade_ = memnew(ColorRect);
-    fade_->set_name("Fade");
-    fade_->set_visible(false);
-    fade_->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
-    fade_->set_anchors_preset(Control::PRESET_FULL_RECT);
-    stage_->add_child(fade_);
-    backdrop_ = memnew(ColorRect);
-    backdrop_->set_name("Backdrop");
-    backdrop_->set_color(Color(0.05f, 0.05f, 0.07f));
-    backdrop_->set_visible(false);
-    backdrop_->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
-    backdrop_->set_anchors_preset(Control::PRESET_FULL_RECT);
-    stage_->add_child(backdrop_);
-    big_screen_ = memnew(TextureRect);
-    big_screen_->set_name("BigScreen");
-    big_screen_->set_texture_filter(CanvasItem::TEXTURE_FILTER_NEAREST);
-    big_screen_->set_expand_mode(TextureRect::EXPAND_IGNORE_SIZE);
-    big_screen_->set_stretch_mode(TextureRect::STRETCH_KEEP_ASPECT_CENTERED);
-    big_screen_->set_visible(false);
-    big_screen_->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
-    big_screen_->set_anchors_preset(Control::PRESET_FULL_RECT);
-    stage_->add_child(big_screen_);
-
-    side_ = memnew(VBoxContainer);
-    side_->set_name("Side");
-    root_->add_child(side_);
-    gba_ = memnew(GbaScreen);
-    gba_->set_name("GbaScreen");
-    gba_->session = session_;
-    gba_->set_custom_minimum_size(Vector2(480, 320));
-    side_->add_child(gba_);
-    hud_ = memnew(Hud);
-    hud_->set_name("Hud");
-    hud_->session = session_;
-    hud_->view_name = [this] { return view_name(); };
-    hud_->player_animation = [this] { return player_animation(); };
-    hud_->set_v_size_flags(Control::SIZE_EXPAND_FILL);
-    side_->add_child(hud_);
-
-    // over the view's top left corner, down over the GBA screen in portrait: the frame rate,
-    // the tile inspector, and the status panel when there is no room for it beside the GBA
-    // screen (portrait, a phone turned sideways)
-    debug_overlay_ = memnew(VBoxContainer);
-    debug_overlay_->set_name("DebugOverlay");
-    debug_overlay_->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
-    add_child(debug_overlay_);
-    stats_ = memnew(DebugStats);
-    stats_->set_name("DebugStats");
-    stats_->session = session_;
-    stats_->set_h_size_flags(Control::SIZE_SHRINK_BEGIN);
-    debug_overlay_->add_child(stats_);
-    auto* legend = memnew(LayerLegend);
-    legend->set_name("LayerLegend");
-    legend->session = session_;
-    debug_overlay_->add_child(legend);
-    inspector_ = memnew(TileInspector);
-    inspector_->set_name("TileInspector");
-    inspector_->session = session_;
-    inspector_->set_h_size_flags(Control::SIZE_SHRINK_BEGIN);
-    debug_overlay_->add_child(inspector_);
+    add<ColorRect>(this, "Bars", [](ColorRect* bars) { bars->set_color(Dark), cover(bars); });
+    root_ = add<BoxContainer>(this, "UI", [](auto* ui) { ui->set_anchors_preset(Control::PRESET_FULL_RECT); });
+    build_stage();
+    build_side();
 
     // the on-screen buttons, over everything: on from the start on a touch screen (or with
     // --touch), otherwise from the first touch
-    touch_ = memnew(TouchControls);
-    touch_->set_name("TouchControls");
-    touch_->session = session_;
-    touch_->on_toggle_view = [this] { set_view(!use3d_); };
-    touch_->toggle_label = [this] { return use3d_ ? "2D" : "3D"; };
-    touch_->on_cycle_sharpness = [this] { cycle_sharpness(); };
-    // only where there is something to choose: the 3D view on a dense screen
-    touch_->sharpness_label = [this] {
-        return use3d_ && sharpness::next(1.f, full_sharpness()) > 1.f ? sharpness::label(sharpness_) : std::string();
-    };
-    touch_->on_toggle_debug = [this] { debug_panel_->open(!debug_panel_->is_open()); };
-    add_child(touch_);
-    touch_->set_active(args.contains("touch") || DisplayServer::get_singleton()->is_touchscreen_available());
+    touch_ = add<TouchControls>(this, "TouchControls", [this](TouchControls* touch) {
+        touch->session = session_;
+        touch->on_toggle_view = [this] { set_view(!use3d_); };
+        touch->toggle_label = [this] { return use3d_ ? "2D" : "3D"; };
+        touch->on_cycle_sharpness = [this] { cycle_sharpness(); };
+        // only where there is something to choose: the 3D view on a dense screen
+        touch->sharpness_label = [this] {
+            return use3d_ && sharpness::next(1.f, full_sharpness()) > 1.f ? sharpness::label(sharpness_)
+                                                                          : std::string();
+        };
+        touch->on_toggle_debug = [this] { debug_panel_->open(!debug_panel_->is_open()); };
+    });
+    touch_->set_active(args.has("touch") || DisplayServer::get_singleton()->is_touchscreen_available());
 
-    float full = full_sharpness();
+    const float full = full_sharpness();
     sharpness_ = sharpness::initial(full);
     if (FileAccess::file_exists(SharpnessFile))
-        if (auto kept = parse_float(FileAccess::get_file_as_string(SharpnessFile).utf8().get_data()))
+        if (auto kept = parse_number<float>(FileAccess::get_file_as_string(SharpnessFile).utf8().get_data()))
             sharpness_ = sharpness::fit(*kept, full);
 
-    // 3D, portrait and no minimap unless asked otherwise
-    hide_minimap_ = !args.contains("minimap");
     // the debug panel, over everything (F1, or the DBG button)
-    debug_panel_ = memnew(DebugPanel);
-    debug_panel_->set_name("DebugPanel");
-    debug_panel_->session = session_;
-    add_child(debug_panel_);
+    debug_panel_ = add<DebugPanel>(this, "DebugPanel", session_);
+    script_.session = session_, script_.debug_panel = debug_panel_;
+    script_.set_view = [this](bool use3d) { set_view(use3d); };
     // --debug shows every overlay; a scripted run (tests, screenshots) shows none unless asked;
     // otherwise what the panel was left at last time
-    if (args.contains("debug")) {
+    if (args.has("debug")) {
         auto& d = session_->debug;
         d.stats = d.status = d.npc_ids = d.grid = true;
-    } else if (!args.contains("frames") && !args.contains("intents")) DebugPanel::load_options(*session_);
-    session_->audio.muted = args.contains("mute");
-    portrait_ = !args.contains("landscape");
-    if (args.contains("fullscreen-gameplay")) toggle_fullscreen_gameplay();
-    else {
-        windowed_gameplay_ = args.contains("gameplay");
-        set_portrait(portrait_);
-    }
-    set_view(!args.contains("2d"));
+    } else if (!args.has("frames") && !args.has("intents")) DebugPanel::load_options(*session_);
+    session_->audio.muted = args.has("mute");
+    // 3D and portrait unless asked otherwise
+    portrait_ = !args.has("landscape");
+    windowed_gameplay_ = args.has("gameplay") && !args.has("fullscreen-gameplay");
+    if (args.has("fullscreen-gameplay")) toggle_fullscreen_gameplay();
+    else set_portrait(portrait_);
+    set_view(!args.has("2d"));
+}
+
+/// The views and the game's windows over them, in the order they are drawn.
+void Gba3dMain::build_stage() {
+    stage_ = add<Control>(root_, "Stage", [](Control* stage) {
+        stage->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+        stage->set_clip_contents(true);
+    });
+    map_ = add<MapView2D>(stage_, "Map2D", session_);
+    add<FieldMoveBanner>(stage_, "FieldMoveBanner", session_);
+    add<DialogueBox>(stage_, "Dialogue", session_);
+    add<StartMenu>(stage_, "StartMenu", session_);
+    add<ListMenu>(stage_, "ListMenu", session_);
+    add<SaveInfoWindow>(stage_, "SaveInfo", session_);
+    add<MapNamePopup>(stage_, "MapNamePopup", session_);
+    // a battle transition's main effect, reworking all of the above as the game's screen does
+    add<BattleTransitionOverlay>(stage_, "BattleTransition", session_);
+    auto hidden = [](Control* node) { node->set_visible(false), cover(node); };
+    // the game's screen fades (warps, scripts), over the 2D and 3D views and the minimap
+    fade_ = add<ColorRect>(stage_, "Fade", hidden);
+    backdrop_ = add<ColorRect>(stage_, "Backdrop", hidden);
+    backdrop_->set_color(Dark);
+    big_screen_ = add<TextureRect>(stage_, "BigScreen", hidden);
+    big_screen_->set_texture_filter(CanvasItem::TEXTURE_FILTER_NEAREST);
+    big_screen_->set_expand_mode(TextureRect::EXPAND_IGNORE_SIZE);
+    big_screen_->set_stretch_mode(TextureRect::STRETCH_KEEP_ASPECT_CENTERED);
+}
+
+/// The GBA screen and the status panel beside or under the stage, and the debug mode's overlays.
+void Gba3dMain::build_side() {
+    side_ = add<VBoxContainer>(root_, "Side");
+    gba_ = add<GbaScreen>(side_, "GbaScreen", session_);
+    gba_->set_custom_minimum_size(Vector2(480, 320));
+    hud_ = add<Hud>(side_, "Hud", [this](Hud* hud) {
+        hud->session = session_;
+        hud->view_name = [this] { return view_name(); };
+        hud->player_animation = [this] { return player_animation(); };
+        hud->set_v_size_flags(Control::SIZE_EXPAND_FILL);
+    });
+    // over the view's top left corner, down over the GBA screen in portrait: the frame rate,
+    // the tile inspector, and the status panel when there is no room for it beside the GBA
+    // screen (portrait, a phone turned sideways)
+    debug_overlay_ = add<VBoxContainer>(this, "DebugOverlay",
+                                        [](auto* overlay) { overlay->set_mouse_filter(Control::MOUSE_FILTER_IGNORE); });
+    add<DebugStats>(debug_overlay_, "DebugStats", session_)->set_h_size_flags(Control::SIZE_SHRINK_BEGIN);
+    add<LayerLegend>(debug_overlay_, "LayerLegend", session_);
+    inspector_ = add<TileInspector>(debug_overlay_, "TileInspector", session_);
+    inspector_->set_h_size_flags(Control::SIZE_SHRINK_BEGIN);
 }
 
 static bool desktop_window() {
@@ -650,7 +547,7 @@ void Gba3dMain::_process(double) {
 }
 
 void Gba3dMain::_physics_process(double) {
-    if (auto err = run_script(); !err.empty()) {
+    if (auto err = script_.step(); !err.empty()) {
         UtilityFunctions::printerr(String::utf8(err.c_str()));
         get_tree()->quit(1);
         return;
@@ -661,122 +558,6 @@ void Gba3dMain::_physics_process(double) {
         session_->set_physics_process(false);
         call_deferred("_finish");
     }
-}
-
-std::string Gba3dMain::run_script() {
-    if (script_hold_ > 0 && --script_hold_ == 0) session_->input.script = 0;
-    if (script_wait_ > 0) {
-        script_wait_--;
-        return "";
-    }
-    if (script_intent_ && !script_intent_->finished()) return "";
-    if (script_intent_) {
-        UtilityFunctions::print(String::utf8(("[script] " + intents::describe(*script_intent_)).c_str()));
-        script_intent_.reset();
-    }
-    if (script_.empty()) return "";
-    std::string cmd = script_.front();
-    script_.pop_front();
-    auto colon = cmd.find(':');
-    std::string name = cmd.substr(0, colon), rest = colon == std::string::npos ? "" : cmd.substr(colon + 1);
-    std::string bad = "bad script command " + cmd;
-    auto button_set = [&](const std::string& names) -> std::optional<uint32_t> {
-        uint32_t k = 0;
-        for (const auto& b : split(names, '+')) {
-            uint32_t bit = buttons::from_name(trim(b));
-            if (!bit) return std::nullopt;
-            k |= bit;
-        }
-        return k;
-    };
-    if (name == "hold" || name == "press") {
-        // hold:BUTTONS,FRAMES  e.g. hold:right,40  hold:up+b,24  (raw input, like the keyboard)
-        // press:BUTTONS[,FRAMES]  the same as an intent: e.g. press:l  press:a+r,4
-        auto hp = split(rest, ',');
-        if (hp.empty() || hp.size() > 2 || (name == "hold" && hp.size() != 2)) return bad;
-        auto k = button_set(hp[0]);
-        if (!k) return "unknown button in " + cmd;
-        auto frames = hp.size() == 2 ? parse_int(hp[1]) : std::optional<long long>(1);
-        if (!frames) return bad;
-        if (name == "press") {
-            script_intent_ = session_->submit(emerald::Intent::press(*k, static_cast<int>(*frames)));
-            return "";
-        }
-        session_->input.script = *k;
-        script_hold_ = script_wait_ = static_cast<int>(*frames);
-        return "";
-    }
-    if (name == "state-save" || name == "state-load") {
-        // state-save:NAME  state-load:NAME  a named state in the debug panel's list (a test
-        // checkpoint loads by its name too); stops the script when it fails
-        std::string said =
-            name == "state-save" ? debug_panel_->states->save(trim(rest)) : debug_panel_->states->load(trim(rest));
-        UtilityFunctions::print(String::utf8(said.c_str()));
-        return said.rfind(name == "state-save" ? "saved" : "loaded", 0) == 0 ? "" : said;
-    }
-    if (name == "states") {
-        // states  the debug panel open at its savestate list
-        debug_panel_->open(true);
-        debug_panel_->open_states();
-        return "";
-    }
-    if (name == "face") {
-        // face:up|down|left|right  turn without walking
-        const std::pair<const char*, emerald::Dir> dirs[] = {{"up", emerald::Dir::North},
-                                                             {"down", emerald::Dir::South},
-                                                             {"left", emerald::Dir::West},
-                                                             {"right", emerald::Dir::East}};
-        for (auto [n, d] : dirs)
-            if (trim(rest) == n) {
-                script_intent_ = session_->submit(emerald::Intent::face(d));
-                return "";
-            }
-        return bad;
-    }
-    if (name == "layer") {
-        // layer:NAME  the debug mode's tile layer, by its name in the panel ("height", "tile class")
-        bool found = false;
-        for (int i = 0; i < TileLayerCount; i++)
-            if (trim(rest) == layer_name(static_cast<TileLayer>(i))) {
-                session_->debug.layer = static_cast<TileLayer>(i);
-                found = true;
-            }
-        if (!found) return bad;
-        return "";
-    }
-    if (name == "weather") {
-        // weather:NAME  the weather the 3D view shows instead of the game's ("rain", "drought"); "game": its own
-        if (trim(rest) == "game") return session_->debug.weather.reset(), "";
-        for (auto kind : DebugWeathers)
-            if (trim(rest) == emerald::weather_kind_name(kind)) return session_->debug.weather = kind, "";
-        return bad;
-    }
-    std::vector<int> nums;
-    if (!rest.empty())
-        for (auto& n : split(rest, ',')) {
-            auto v = parse_int(n);
-            if (!v) return bad;
-            nums.push_back(static_cast<int>(*v));
-        }
-    if (name == "interact" && !nums.empty())
-        script_intent_ = session_->submit(nums.size() == 1 ? emerald::Intent::interact(nums[0])
-                                                           : emerald::Intent::interact_at(nums[0], nums[1]));
-    else if (name == "text") script_intent_ = session_->submit(emerald::Intent::advance_text(true));
-    else if (name == "choose" && !nums.empty()) script_intent_ = session_->submit(emerald::Intent::choose(nums[0]));
-    else if (name == "wait" && !nums.empty()) script_wait_ = nums[0];
-    else if (name == "view3d") set_view(true);
-    else if (name == "view2d") set_view(false);
-    else if (name == "pick") {
-        // pick:X,Y  the tile the inspector shows (it turns the inspector on)
-        auto xy = split(rest, ',');
-        auto x = xy.size() == 2 ? parse_int(xy[0]) : std::nullopt, y = xy.size() == 2 ? parse_int(xy[1]) : std::nullopt;
-        if (!x || !y) return bad;
-        session_->debug.inspector = true;
-        session_->debug.picked = std::pair{static_cast<int>(*x), static_cast<int>(*y)};
-    } else if (name == "debug-panel") debug_panel_->open(!debug_panel_->is_open());
-    else if (name == "interact" || name == "choose" || name == "wait") return bad;
-    else return "unknown script command " + cmd;
-    return "";
 }
 
 void Gba3dMain::finish() {

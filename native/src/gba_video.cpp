@@ -308,12 +308,6 @@ FieldReference FieldReference::capture(Memory& mem, int field_palettes) {
     return r;
 }
 
-bool FieldComposite::field_visible() const {
-    for (size_t i = 3; i < field.size(); i += 4)
-        if (field[i] != 0) return true;
-    return false;
-}
-
 FieldComposite compose(Memory& mem, const ScanlineRegisters& regs, const FieldReference& reference, int field_bgs,
                        int field_palettes) {
     constexpr int W = Width, H = Height;
