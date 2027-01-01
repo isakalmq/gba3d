@@ -91,14 +91,14 @@ void WorldWeather::setup(Node* parent) {
     flakes_ = batch(parent, "Flakes", upright, "res://assets/weather/flakes.gdshader", MostInAir, false);
     swirls_ = batch(parent, "Swirls", upright, "res://assets/weather/swirls.gdshader", MostSwirls * SwirlGrains, false);
     set(swirls_, "grains", SwirlGrains);
-    Ref<ShaderMaterial> dust;
-    dust.instantiate();
-    dust->set_shader(ResourceLoader::get_singleton()->load("res://assets/weather/veil.gdshader"));
-    dust->set_render_priority(1);   // over the water, rings and marks
+    Ref<ShaderMaterial> veil;
+    veil.instantiate();
+    veil->set_shader(ResourceLoader::get_singleton()->load("res://assets/weather/veil.gdshader"));
+    veil->set_render_priority(1);   // over the water, rings and marks
     veil_ = memnew(MeshInstance3D);
-    veil_->set_name("Dust");
+    veil_->set_name("Veil");
     veil_->set_mesh(upright);
-    veil_->set_material_override(dust);
+    veil_->set_material_override(veil);
     veil_->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
     veil_->set_custom_aabb(AABB(Vector3(-4096, -512, -4096), Vector3(8192, 1024, 8192)));
     veil_->set_visible(false);
@@ -161,18 +161,33 @@ void WorldWeather::fly(MultiMeshInstance3D* batch, const AirLook& look, float sh
     set(batch, "now", now_);
 }
 
+void WorldWeather::cover(const VeilLook& look, float haze, Vector3 focus) const {
+    set(veil_, "focus", focus);
+    set(veil_, "wind", Vector2(look.wind, look.drift));
+    set(veil_, "bank", Vector2(look.length, look.breadth));
+    set(veil_, "between", look.between);
+    set(veil_, "near", look.near);
+    set(veil_, "reach", Vector2(look.from, look.to));
+    set(veil_, "lift", look.lift);
+    set(veil_, "colour", colour(look.colour));
+    set(veil_, "opacity", look.opacity * haze);
+    set(veil_, "now", now_);
+}
+
 void WorldWeather::update(const Weather& weather, const Camera3D* camera, Vector3 focus, const MapGrid* grid,
                           const WorldGround& ground, const Ref<ShaderMaterial>& water, float delta) {
     const bool raining = weather.rain > 0;
     const bool ash = weather.haze > 0 && weather.kind == WeatherKind::Ash;
     const bool sand = weather.haze > 0 && weather.kind == WeatherKind::Sandstorm;
+    const bool fog = weather.haze > 0 && weather.kind == WeatherKind::Fog;
+    const bool deep = weather.haze > 0 && weather.kind == WeatherKind::Underwater;
     streaks_->set_visible(raining || sand);
-    flakes_->set_visible(ash);
+    flakes_->set_visible(ash || deep);
     swirls_->set_visible(sand);
-    veil_->set_visible(sand);
+    veil_->set_visible(sand || fog || deep);
     rings_.node->set_visible(raining);
     splashes_.node->set_visible(raining);
-    if (!raining && !ash && !sand) return;
+    if (!raining && weather.haze <= 0) return;
     now_ += delta;
     if (now_ > NowWraps) now_ -= NowWraps;   // what has landed was then in the future: it goes
 
@@ -185,6 +200,7 @@ void WorldWeather::update(const Weather& weather, const Camera3D* camera, Vector
     const float steep = std::max(0.3f, from_focus.y / distance);   // the sine of the camera's tilt
     const float across = 2 * half_width + 2 * BoxMargin, down = 2 * half_height / steep + 2 * BoxMargin;
 
+    set(flakes_, "hollow", deep ? 1.f : 0.f);
     if (ash) fly(flakes_, looks_.ash_flakes, weather.haze, focus, {across, down}, distance);
     if (sand) {
         fly(streaks_, looks_.sand_grains, weather.haze, focus, {across, down}, distance);
@@ -204,11 +220,12 @@ void WorldWeather::update(const Weather& weather, const Camera3D* camera, Vector
         set(swirls_, "colour", colour(looks_.sand_grains.colour));
         set(swirls_, "other_colour", colour(looks_.sand_grains.other_colour));
         set(swirls_, "now", now_);
-        set(veil_, "focus", focus);
-        set(veil_, "wind", Vector2(looks_.sand_grains.wind, looks_.sand_grains.drift));
-        set(veil_, "colour", colour(looks_.sand_veil.colour));
-        set(veil_, "opacity", looks_.sand_veil.opacity * weather.haze);
-        set(veil_, "now", now_);
+        cover(looks_.sand_veil, weather.haze, focus);
+    }
+    if (fog) cover(looks_.fog_veil, weather.haze, focus);
+    if (deep) {
+        cover(looks_.water_veil, weather.haze, focus);
+        fly(flakes_, looks_.bubbles, weather.haze, focus, {across, down}, distance);
     }
     if (!raining) return;
     fly(streaks_, weather.kind == WeatherKind::Downpour ? looks_.downpour : looks_.rain, weather.rain, focus,

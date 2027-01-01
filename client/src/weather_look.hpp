@@ -22,7 +22,7 @@ LightTint mix(const LightTint& a, const LightTint& b, float t);
 
 /// What flies through the air: drops, flakes of ash or grains of sand, in tiles and seconds.
 struct AirLook {
-    float speed = 14;        // down
+    float speed = 14;        // down (bubbles: below 0, up)
     float wind = -5.5f;      // east
     float drift = 0;         // south
     float length = 0.9f;     // of a streak (a flake is round: as wide as long)
@@ -44,18 +44,24 @@ struct SwirlLook {
     float opacity = 1;
 };
 
-/// A thin veil of dust over the picture, drifting with the wind and thinner round the player.
+/// A thin veil of dust or fog over the picture, drifting in banks and thinner round the player. In tiles and seconds.
 struct VeilLook {
     std::array<float, 3> colour{1, 1, 1};
     float opacity = 0;
+    float wind = -1, drift = 0;         // east and south; the banks lie along it
+    float length = 8, breadth = 2.4f;   // of a bank
+    float between = 0.35f, near = 0.25f;   // how much there is between the banks, and round the player
+    float from = 1.5f, to = 5;          // how far from the player it starts to thicken, and is as thick as it gets
+    float lift = 0;                     // a second layer's height over the ground, which the banks seem deep by
 };
 
 struct WeatherLooks {
-    /// The light of rain's dark, of a lightning bolt and of a drought, and that in ash and sand, all the way in.
-    LightTint dark, flash, glare, ash, sand;
-    AirLook rain, downpour, ash_flakes, sand_grains;
-    SwirlLook sand_swirls;   // in the grains' colours
-    VeilLook sand_veil;
+    /// The light of rain's dark, of a lightning bolt and of a drought, and that in ash, sand, fog and under water, all
+    /// the way in.
+    LightTint dark, flash, glare, ash, sand, fog, underwater;
+    AirLook rain, downpour, ash_flakes, sand_grains, bubbles;
+    SwirlLook sand_swirls; // in the grains' colours
+    VeilLook sand_veil, fog_veil, water_veil;
     /// How many drops land a second on each tile in the heaviest rain (Weather::rain is 1).
     float landings = 2.4f;
 
@@ -81,4 +87,4 @@ private:
     bool fresh_ = true;
 };
 
-}  // namespace gba3d
+} // namespace gba3d

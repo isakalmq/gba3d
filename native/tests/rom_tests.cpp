@@ -2204,3 +2204,19 @@ TEST_CASE("ash comes in over Route 113 and goes again") {
     REQUIRE(host.run_until([](const FrameResult& r) { return r.snapshot->weather.kind == WeatherKind::None; }, 300));
     CHECK(host.s().weather.haze == 0);
 }
+
+// Lavaridge's gym has WEATHER_FOG_HORIZONTAL (data/maps/LavaridgeTown_Gym_1F/map.json), its door is at (5, 15).
+// FogHorizontal_InitAll has it all the way in as the map loads: a blend of 12 (Weather_SetTargetBlendCoeffs(12, 8, 3)).
+TEST_CASE("Lavaridge's gym is full of fog, the town is not") {
+    auto hp = rom_states::finished();
+    auto& host = *hp;
+    fly_to(host, 5, 3, "LAVARIDGE_TOWN");
+    RomPlay play(host);
+    play.settle();
+    CHECK(host.s().weather.kind == WeatherKind::None);
+    CHECK(host.s().weather.haze == 0);
+    play.warp(5, 16, keys::Up, "LAVARIDGE_TOWN_GYM_1F");
+    CHECK(host.s().weather.kind == WeatherKind::Fog);
+    CHECK(host.s().weather.haze == 1);
+    CHECK(host.s().weather.dark == 0);
+}

@@ -18,12 +18,16 @@ const char* Looks = R"({
   "flash": {"sun": [1, 1, 1], "sun_energy": 1.5, "sky": [1, 1, 1]},
   "glare": {"sun": [1, 1, 0.5], "sun_energy": 2, "sky": [1, 1, 1]},
   "ash": {"sun": [1, 1, 1], "sun_energy": 0.8, "sky": [1, 1, 1]},
-  "sand": {"sun": [1, 1, 1], "sun_energy": 0.6, "sky": [1, 1, 1]}
+  "sand": {"sun": [1, 1, 1], "sun_energy": 0.6, "sky": [1, 1, 1]},
+  "fog": {"sun": [1, 1, 1], "sun_energy": 0.5, "sky": [1, 1, 1]},
+  "underwater": {"sun": [0.5, 1, 1], "sky": [1, 1, 1]}
  },
  "rain": {"speed": 10, "wind": -2},
  "downpour": {"speed": 20},
  "sand": {"speed": 1, "colour": [1, 0.9, 0.7]},
- "sand_swirls": {"amount": 5, "spin": 4}
+ "sand_swirls": {"amount": 5, "spin": 4},
+ "fog_veil": {"opacity": 0.5, "length": 9},
+ "bubbles": {"speed": -2}
 })";
 
 WeatherLooks looks() {
@@ -115,4 +119,14 @@ TEST_CASE("ash and sand turn the light as they come in, and keep their kind unti
     CHECK(now.haze > 0);
     for (int i = 0; i < 100; i++) now = ease.update({}, 0.1f);
     CHECK(now.kind == WeatherKind::None);
+}
+
+TEST_CASE("fog and the water's haze turn the light and have their own veils") {
+    const WeatherLooks l = looks();
+    CHECK(l.fog_veil.opacity == 0.5f);
+    CHECK(l.fog_veil.length == 9);
+    CHECK(l.water_veil.opacity == 0);   // none unless the file says so
+    CHECK(l.bubbles.speed == -2);       // up
+    CHECK(l.light(full_weather(WeatherKind::Fog, 0)).sun_energy == doctest::Approx(0.5f));
+    CHECK(l.light(full_weather(WeatherKind::Underwater, 0)).sun[0] == doctest::Approx(0.5f));
 }
