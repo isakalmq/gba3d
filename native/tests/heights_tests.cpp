@@ -586,6 +586,16 @@ TEST_SUITE("data") {
             for (auto c : o.classes) CHECK(!h.ground_classes[c].unknown);
     }
 
+    TEST_CASE("a rock edge reaches the wall foot and bare stone without outlining other grounds") {
+        std::vector<GroundClass> classes = {{"grass", {}}, {"rock", {}}, {"rock.olive", {}}, {"path", {}}};
+        auto looks = parse_ground_looks(R"({"looks": {"grass": {"edges": {"rock": {}}}}})", classes);
+        CHECK(looks[0].crisp);
+        CHECK(looks[0].edges.contains(1));
+        CHECK(looks[0].edges.contains(2));
+        CHECK_FALSE(looks[0].edges.contains(3));
+        CHECK_FALSE(looks[3].crisp);
+    }
+
     TEST_CASE("a look's edges name a class, its family or any, the most exact first") {
         std::vector<GroundClass> classes = {{"grass", {}}, {"grass.path", {}}, {"paving.slab", {}}, {"sand", {}}};
         auto looks = parse_ground_looks(R"({"looks": {"sand": {"edges": {

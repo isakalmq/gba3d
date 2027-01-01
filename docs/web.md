@@ -55,14 +55,25 @@ build is single-threaded, so it needs no SharedArrayBuffer and no cross-origin i
   from an `<input type=file>` opened through `JavaScriptBridge` (sent back as base64; it has no
   `accept` filter, because iOS Safari knows no file type for `.gba` and greys ROMs out) or
   from a file dropped on the page (`Window.files_dropped`). Its header's game code is
-  checked against the game data, then it is stored as `user://rom.gba`, and the battery
-  save is `user://rom.sav`. Picking a different ROM starts without the old save.
-- The player may also bring a battery save: "Load a save file" on the start screen (or a
-  `.sav`/`.srm` dropped on the page, alone or with the ROM). Its size is checked against the
-  GBA's save sizes (512 B to 128 KB, optionally with mGBA's 16-byte clock), and it replaces
-  `user://rom.sav` when the game starts, whether with a newly picked ROM or the stored one.
-- "Download your save" on the start screen, or F6 while playing, downloads `user://rom.sav`
-  (`JavaScriptBridge.download_buffer`), named after the picked ROM (`user://rom.name`). A desktop
+  checked against the game data. Each distinct ROM gets its own folder under `user://`
+  with its battery save, quick state and named states. Picking the same bytes under a
+  different name reuses that folder. Existing installations keep their original
+  `user://rom.gba`, `rom.sav` and states in place.
+- The player can bring a battery save with "Load a save file" or drop one `.sav` or `.srm`
+  alone or with one ROM. An invalid size or ambiguous drop stops the import. Valid cartridge
+  sizes are 512 B, 8, 32, 64 or 128 KiB, optionally with mGBA's 16-byte clock.
+  Picking the wrong ROM or failing to start leaves the selected save ready to retry.
+  Cancel save import to discard it. Selecting an invalid replacement clears the earlier choice.
+- Imports alternate between `rom.sav` and `import.sav` in the ROM's folder. The launcher
+  records the previous selection before staging a file and changes `active_save` only after
+  the emulator opens it. The marker contains `0` for rom.sav, `1` for import.sav or `-`
+  when no save existed before an attempted first import.
+- `user://last_rom` is the folder number for Continue. If the shortcut is damaged, pick
+  the ROM again. If its own save selection is unclear, choose the file to recover in the
+  launcher. Recovery keeps the other file. The launcher still reads the earlier preview's
+  `rom.slots` index for folders without their own marker.
+- "Download your save" on the start screen, or F6 while playing, downloads the active save
+  (`JavaScriptBridge.download_buffer`), named after the picked ROM. A desktop
   release shows the same buttons, with file dialogs instead.
 - Saves persist because `user://` is IndexedDB-backed, but Godot only writes it through
   when its own `FileAccess` closes a written file. mGBA writes the save with plain file

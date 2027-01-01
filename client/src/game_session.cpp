@@ -1,9 +1,6 @@
 #include "game_session.hpp"
 
 #include <filesystem>
-#include <fstream>
-#include <iterator>
-#include <optional>
 #include <string_view>
 
 #include <godot_cpp/classes/engine.hpp>
@@ -18,43 +15,13 @@
 #include "gbahost.h"
 #include "intents.hpp"
 #include "objects.hpp"
+#include "persistence.hpp"
 #include "rom_launcher.hpp"
 #include "tiles.hpp"
 
 using namespace godot;
 
 namespace gba3d {
-
-namespace {
-
-std::optional<std::vector<uint8_t>> read_file(const std::string& path) {
-    std::ifstream f(path, std::ios::binary);
-    if (!f) return std::nullopt;
-    std::vector<uint8_t> bytes{std::istreambuf_iterator<char>(f), {}};
-    if (f.bad()) return std::nullopt;
-    return bytes;
-}
-
-/// Write the whole file or leave the old one: the bytes go to a file beside it first.
-bool write_file(const std::string& path, const std::vector<uint8_t>& bytes) {
-    std::string tmp = path + ".tmp";
-    {
-        std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
-        f.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-        f.close();
-        if (!f) {
-            std::error_code ec;
-            std::filesystem::remove(tmp, ec);
-            return false;
-        }
-    }
-    std::error_code ec;
-    std::filesystem::rename(tmp, path, ec);
-    if (ec) std::filesystem::remove(tmp, ec);
-    return !ec;
-}
-
-}  // namespace
 
 GameSession::GameSession() = default;
 
@@ -106,9 +73,8 @@ std::string GameSession::open(const std::string& rom, const std::string& save, c
 }
 
 std::string GameSession::load_state(const std::string& path) {
-    auto bytes = read_file(path);
-    if (!bytes || bytes->size() != gh_state_size(gh_) || !gh_load_state(gh_, bytes->data()))
-        return "could not load state " + path;
+    auto bytes = read_exact(path, gh_state_size(gh_));
+    if (!bytes || !gh_load_state(gh_, bytes->data())) return "could not load state " + path;
     audio.clear();
     return host_->reset("state_loaded");
 }
@@ -232,13 +198,8 @@ std::string GameSession::save_named_state(const std::string& wanted) {
     std::string name = StateLibrary::clean(wanted);
     std::error_code ec;
     std::filesystem::create_directories(states_->folder(), ec);
-    std::string said = save_state_to(states_->path_of(name).string(), name);
-    // the GBA screen beside it, to tell states apart in the list
-    Ref<ImageTexture> shot = screen();
-    if (shot.is_valid() && shot->get_image().is_valid())
-        shot->get_image()->save_png(String::utf8(states_->picture_of(name).string().c_str()));
-    RomLauncher::sync_storage();
-    return said;
+    if (ec) return "could not create the states folder";
+    return save_state_to(states_->path_of(name).string(), name, states_->picture_of(name).string());
 }
 
 std::string GameSession::load_saved_state(const SavedState& state) { return load_state_from(state.path, state.name); }
@@ -250,14 +211,24 @@ std::string GameSession::delete_saved_state(const SavedState& state) {
     return "deleted state " + state.name;
 }
 
-std::string GameSession::save_state_to(const std::string& path, const std::string& name) {
+std::string GameSession::save_state_to(const std::string& path, const std::string& name, const std::string& picture) {
     if (!host_) return "the game has not started";
     std::string said;
     std::vector<uint8_t> buf(gh_state_size(gh_));
     if (!gh_save_state(gh_, buf.data())) said = "could not save state";
-    else if (!write_file(path, buf)) said = "could not write state " + name;
+    else if (!replace_file(path, buf)) said = "could not write state " + name;
     else {
         said = "saved state " + name;
+        if (!picture.empty()) {
+            auto shot = screen();
+            PackedByteArray png;
+            if (shot.is_valid() && shot->get_image().is_valid()) png = shot->get_image()->save_png_to_buffer();
+            if (png.is_empty() || !replace_file(picture, {png.ptr(), static_cast<size_t>(png.size())})) {
+                std::error_code ec;
+                std::filesystem::remove(picture, ec);   // discard a previous state's picture
+                said += " (could not save preview)";
+            }
+        }
         RomLauncher::sync_storage();   // in a browser, so the state outlives the page
     }
     add_event(said);

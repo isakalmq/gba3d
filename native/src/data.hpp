@@ -151,7 +151,7 @@ constexpr Dir dir_from_byte(int v) { return v >= 1 && v <= 4 ? static_cast<Dir>(
     X(BACKUP_MAP_LAYOUT_HEIGHT) X(BACKUP_MAP_LAYOUT_MAP) \
     X(SAVEBLOCK1_POS) X(FIELD_CAMERA_X) X(FIELD_CAMERA_Y) X(SPRITE_TEMPLATE) X(SPRITE_ANIM) \
     X(OBJECT_EVENT_SPRITE_ID) X(SPRITE_IMAGES) \
-    X(WEATHER_COLOR_MAP) X(WEATHER_PAL_STATE) X(WEATHER_CURRENT) X(WEATHER_RAIN_SPRITES)
+    X(WEATHER_COLOR_MAP) X(WEATHER_PAL_STATE) X(WEATHER_CURRENT) X(WEATHER_RAIN_SPRITES) X(WEATHER_BLEND)
 // clang-format on
 
 /// Resolved symbol addresses (Data::symbols.gMain...).
@@ -225,6 +225,7 @@ struct WeatherData {
     std::map<int, WeatherKind> kinds;   // by the game's number
     int most_drops = 1;                 // how many drops the heaviest rain has
     int dark_step = 1, flash_step = 2, glare_step = -1;   // rain's dark, lightning, a drought
+    int haze_blend = 1;                 // the blend at which ash and sand are all the way in
     int fading_in = 0;                  // the state in which the screen fades in with the weather on
 };
 

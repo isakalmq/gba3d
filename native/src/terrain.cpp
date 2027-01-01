@@ -3,9 +3,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <unordered_map>
 
 #include "terrain_corner.hpp"
+#include "terrain_normals.hpp"
 #include "terrain_lips.hpp"
 #include "terrain_ribs.hpp"
 #include "terrain_surfaces.hpp"
@@ -493,6 +493,7 @@ private:
             // its own supporting floor, a cliff into adjacent land.
             if (t.surface == Surface::Boulder) {
                 s.floor_colour = ground_colour({x + u, t.height, y + v}, t.top);
+                s.crisp = !t.stone_ground && crisp_ground(x + u, y + v);
                 s.wall = t.stone_ground ? 1.f : 1 - s.floor_blend;
             } else if (surfaces_.wall(x, y)) wall_material(s, x, y, {x + u, h, y + v});
             else {
@@ -1141,25 +1142,21 @@ private:
             V3 nrm = cross(pos(c) - pos(a), pos(b) - pos(a));   // clockwise from the front: up
             for (uint32_t i : {a, b, c}) acc[i] = acc[i] + nrm;
         }
-        auto key = [&](size_t i) {
-            auto q = [](float v) { return static_cast<int64_t>(std::lround(v * 4096)); };
-            return (q(out_.positions[i * 3]) * 73856093) ^ (q(out_.positions[i * 3 + 1]) * 19349663) ^
-                   (q(out_.positions[i * 3 + 2]) * 83492791);
-        };
-        std::unordered_map<int64_t, V3> shared;
+        TerrainNormals shared(nv);
         // The extra vertices at rib corners deliberately shade independently.
         for (const auto& st : surface_tiles_)
             for (size_t k = 0; k < st.shared; ++k) {
                 const size_t i = st.first + k;
                 // as much as the quads it stands for
                 const auto& own = st.samples[k].normal;
-                shared[key(i)] = shared[key(i)] + (own ? *own * (1.f / static_cast<float>(st.n * st.n)) : acc[i]);
+                shared.add(i, pos(static_cast<uint32_t>(i)),
+                           own ? *own * (1.f / static_cast<float>(st.n * st.n)) : acc[i]);
             }
         for (const auto& st : surface_tiles_) {
             const auto& t = in_.at(st.x, st.y);
             for (size_t k = 0; k < st.samples.size(); k++) {
                 size_t i = st.first + k;
-                V3 nrm = k < st.shared ? shared[key(i)] : st.samples[k].normal.value_or(acc[i]);
+                V3 nrm = k < st.shared ? shared.at(i) : st.samples[k].normal.value_or(acc[i]);
                 float len = length(nrm);
                 nrm = len > 1e-9f ? nrm * (1 / len) : V3{0, 1, 0};
                 out_.normals[i * 3] = nrm.x, out_.normals[i * 3 + 1] = nrm.y, out_.normals[i * 3 + 2] = nrm.z;

@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://assets/landscape/littleroot.gd" id="1"]
+[ext_resource type="Shader" path="res://assets/landscape/garden.gdshader" id="2"]
+
+[sub_resource type="ShaderMaterial" id="Garden"]
+shader = ExtResource("2")
+
+[node name="Gardens" type="MeshInstance3D"]
+script = ExtResource("1")
+material_override = SubResource("Garden")

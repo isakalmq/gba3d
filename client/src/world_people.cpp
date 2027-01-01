@@ -7,6 +7,8 @@
 
 #include <godot_cpp/classes/capsule_mesh.hpp>
 #include <godot_cpp/classes/geometry_instance3d.hpp>
+#include <godot_cpp/classes/image_texture.hpp>
+#include <godot_cpp/classes/quad_mesh.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/classes/standard_material3d.hpp>
 
@@ -98,14 +100,41 @@ std::vector<Ref<ShaderMaterial>> reflect(Node* root, const Node* except = nullpt
 /// How far over someone's head the middle of an emote's icon is, once it has popped up, in tiles.
 constexpr float EmoteAbove = 0.5f;
 
-const char* emote_text(Emote e) {
-    switch (e) {
-        case Emote::None: break;
-        case Emote::Exclamation: return "!";
-        case Emote::Question: return "?";
-        case Emote::Heart: return "\u2665";
-    }
-    return "";
+const Color EmoteColour(0.90f, 0.20f, 0.18f), EmoteRim(1, 1, 1);
+
+/// The heart, in the letters' colours. It is drawn here because the fonts have none.
+MeshInstance3D* make_heart() {
+    constexpr int N = 96;
+    Ref<Image> img = Image::create_empty(N, N, true, Image::FORMAT_RGBA8);
+    // how deep inside a heart of this size a point is, from 0 to 1 over about a pixel at its edge
+    auto inside = [](float x, float y, float size) {
+        x /= size, y /= size;
+        const float r = x * x + y * y - 1;
+        return std::clamp(0.5f - (r * r * r - x * x * y * y * y) * 12.f, 0.f, 1.f);
+    };
+    for (int y = 0; y < N; y++)
+        for (int x = 0; x < N; x++) {
+            const float u = (static_cast<float>(x) + 0.5f) / N * 2 - 1, v = 1 - (static_cast<float>(y) + 0.5f) / N * 2;
+            Color c = EmoteRim.lerp(EmoteColour, inside(u, v + 0.05f, 0.56f));
+            c.a = inside(u, v + 0.05f, 0.78f);
+            img->set_pixel(x, y, c);
+        }
+    img->generate_mipmaps();
+    Ref<StandardMaterial3D> m;
+    m.instantiate();
+    m->set_texture(BaseMaterial3D::TEXTURE_ALBEDO, ImageTexture::create_from_image(img));
+    m->set_shading_mode(BaseMaterial3D::SHADING_MODE_UNSHADED);
+    m->set_transparency(BaseMaterial3D::TRANSPARENCY_ALPHA);
+    m->set_billboard_mode(BaseMaterial3D::BILLBOARD_ENABLED);
+    m->set_flag(BaseMaterial3D::FLAG_DISABLE_DEPTH_TEST, true);
+    Ref<QuadMesh> quad;
+    quad.instantiate();
+    quad->set_size(Vector2(0.6f, 0.6f));
+    auto* heart = memnew(MeshInstance3D);
+    heart->set_mesh(quad);
+    heart->set_material_override(m);
+    heart->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
+    return heart;
 }
 
 }  // namespace
@@ -171,10 +200,15 @@ void WorldPeople::update_person(Person& p, const GameSession& session, const Pre
     p.shadow->set_scale(Vector3(size, 1, size));
     p.label->set_visible(session.debug.npc_ids && !t.is_player);
     if (p.label->is_visible()) p.label->set_text(String::num_int64(t.local_id));
-    p.emote->set_visible(t.emote != Emote::None);
-    if (p.emote->is_visible()) {
-        p.emote->set_text(emote_text(t.emote));
-        p.emote->set_position(Vector3(0, head_height(p) + EmoteAbove + t.emote_rise(frame), 0));
+    const bool heart = t.emote == Emote::Heart;
+    if (heart && !p.heart) p.root->add_child(p.heart = make_heart());
+    const Vector3 over(0, head_height(p) + EmoteAbove + t.emote_rise(frame), 0);
+    p.emote->set_visible(t.emote != Emote::None && !heart);
+    p.emote->set_text(t.emote == Emote::Question ? "?" : "!");
+    p.emote->set_position(over);
+    if (p.heart) {
+        p.heart->set_visible(heart);
+        p.heart->set_position(over);
     }
     if (t.is_player) update_fly_bird(session, p, p.root->get_position(), delta, parent);
     // on the water (surfing), the reflection stays under them; eased as they jump on or off
@@ -262,8 +296,8 @@ WorldPeople::Person WorldPeople::make_person(const std::optional<CharacterLook>&
     p.emote->set_font_size(110);
     p.emote->set_outline_size(36);
     p.emote->set_pixel_size(0.006f);
-    p.emote->set_modulate(Color(0.90f, 0.20f, 0.18f));
-    p.emote->set_outline_modulate(Color(1, 1, 1));
+    p.emote->set_modulate(EmoteColour);
+    p.emote->set_outline_modulate(EmoteRim);
     p.emote->set_visible(false);
     p.root->add_child(p.emote);
     parent->add_child(p.root);

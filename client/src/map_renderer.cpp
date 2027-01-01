@@ -22,6 +22,7 @@
 #include <godot_cpp/variant/utility_functions.hpp>
 
 #include "game_session.hpp"
+#include "persistence.hpp"
 #include "world_view_3d.hpp"
 
 using namespace godot;
@@ -81,7 +82,8 @@ void put_chunk(PackedByteArray& out, const char* type, const PackedByteArray& da
 /// Writes an RGBA picture as a PNG. Image::save_png took longer than drawing the map: it tries
 /// every row filter and compresses hard. Here each row is stored as its difference from the one
 /// above, and Godot's deflate runs at the level project.godot sets (the fastest).
-bool write_png(const Ref<Image>& img, const String& path) {
+bool write_png(const Ref<Image>& img, const std::string& path) {
+    if (img->is_empty()) return false;
     img->convert(Image::FORMAT_RGBA8);
     const int64_t w = img->get_width(), h = img->get_height(), row = w * 4;
     const PackedByteArray pixels = img->get_data();
@@ -100,10 +102,11 @@ bool write_png(const Ref<Image>& img, const String& path) {
     put32(header, static_cast<uint32_t>(h));
     for (uint8_t b : {8, 6, 0, 0, 0}) header.push_back(b); // 8 bits, RGBA, not interlaced
     put_chunk(png, "IHDR", header);
-    put_chunk(png, "IDAT", rows.compress(FileAccess::COMPRESSION_DEFLATE));
+    auto compressed = rows.compress(FileAccess::COMPRESSION_DEFLATE);
+    if (compressed.is_empty()) return false;
+    put_chunk(png, "IDAT", compressed);
     put_chunk(png, "IEND", {});
-    Ref<FileAccess> f = FileAccess::open(path, FileAccess::WRITE);
-    return f.is_valid() && f->store_buffer(png);
+    return replace_file(path, {png.ptr(), static_cast<size_t>(png.size())});
 }
 
 } // namespace
@@ -150,6 +153,17 @@ bool MapRenderer::configure(const std::map<std::string, std::string>& args) {
         else views_.push_back({v, it->second, DimetricDeg, scale_});
     }
     auto wanted = split(arg("maps"));
+    explicit_maps_ = !arg("maps").empty();
+    if (views_.empty() || (explicit_maps_ && wanted.empty())) {
+        UtilityFunctions::printerr("empty view or map selection");
+        return false;
+    }
+    for (const auto& name : wanted) {
+        if (std::none_of(d.maps.begin(), d.maps.end(), [&](const auto& entry) { return entry.second == name; })) {
+            UtilityFunctions::printerr(String::utf8(("unknown map " + name).c_str()));
+            return false;
+        }
+    }
     for (const auto& [id, name] : d.maps)
         if (wanted.empty() || std::find(wanted.begin(), wanted.end(), name) != wanted.end())
             jobs_.push_back({id.first, id.second, name});
@@ -157,7 +171,10 @@ bool MapRenderer::configure(const std::map<std::string, std::string>& args) {
         UtilityFunctions::printerr("no such maps");
         return false;
     }
-    DirAccess::make_dir_recursive_absolute(String::utf8(out_.c_str()));
+    if (DirAccess::make_dir_recursive_absolute(String::utf8(out_.c_str())) != OK) {
+        UtilityFunctions::printerr(String::utf8(("can't create " + out_).c_str()));
+        return false;
+    }
     return true;
 }
 
@@ -196,7 +213,10 @@ void MapRenderer::_process(double) {
         wait_--;
         return;
     }
-    save_view();
+    if (!save_view()) {
+        get_tree()->quit(1);
+        return;
+    }
     if (++view_ < views_.size()) {
         frame_view();
         return;
@@ -210,8 +230,8 @@ void MapRenderer::start_map() {
         std::optional<MapGrid> grid = reader_->load(*rom_, j.group, j.num);
         if (!rom_->error().empty()) {
             UtilityFunctions::printerr(String::utf8((j.name + ": " + rom_->error()).c_str()));
-            rom_->clear_error();
-            grid.reset();
+            get_tree()->quit(1);
+            return;
         }
         if (grid) {
             world_->show_map(*grid, j.name);
@@ -224,6 +244,11 @@ void MapRenderer::start_map() {
               << "\", \"width\": " << w << ", \"height\": " << h << ", \"views\": [";
             sidecar_ = o.str();
             frame_view();
+            return;
+        }
+        if (explicit_maps_) {
+            UtilityFunctions::printerr(String::utf8(("could not load " + j.name).c_str()));
+            get_tree()->quit(1);
             return;
         }
         UtilityFunctions::print(String::utf8(("skipped " + j.name + ": not in the ROM").c_str()));
@@ -272,21 +297,27 @@ void MapRenderer::frame_view() {
     wait_ = SettleFrames;
 }
 
-void MapRenderer::save_view() {
+bool MapRenderer::save_view() {
     const Job& j = jobs_[job_];
     Ref<Image> img = viewport_->get_texture()->get_image();
     std::string path =
         out_ + "/" + std::to_string(j.group) + "_" + std::to_string(j.num) + "_" + views_[view_].name + ".png";
-    if (img.is_null() || !write_png(img, String::utf8(path.c_str())))
-        UtilityFunctions::printerr(String::utf8(("can't write " + path).c_str()));
+    if (img.is_valid() && write_png(img, path)) return true;
+    UtilityFunctions::printerr(String::utf8(("can't write " + path).c_str()));
+    return false;
 }
 
 void MapRenderer::finish_map() {
     const Job& j = jobs_[job_];
     std::ostringstream ground;
     for (size_t i = 0; i < ground_.size(); i++) ground << (i ? "," : "") << ground_[i];
-    std::ofstream(out_ + "/" + std::to_string(j.group) + "_" + std::to_string(j.num) + ".json")
-        << sidecar_ << "], \"ground\": [" << ground.str() << "]}\n";
+    auto path = out_ + "/" + std::to_string(j.group) + "_" + std::to_string(j.num) + ".json";
+    auto json = sidecar_ + "], \"ground\": [" + ground.str() + "]}\n";
+    if (!replace_file(path, {reinterpret_cast<const uint8_t*>(json.data()), json.size()})) {
+        UtilityFunctions::printerr(String::utf8(("can't write " + path).c_str()));
+        get_tree()->quit(1);
+        return;
+    }
     UtilityFunctions::print(String::utf8(("rendered " + j.name).c_str()));
     job_++;
     start_map();

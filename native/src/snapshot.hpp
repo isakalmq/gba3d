@@ -217,6 +217,8 @@ struct Weather {
     WeatherKind kind = WeatherKind::None;
     /// How many drops fall, of the heaviest rain's.
     float rain = 0;
+    /// How much of the ash or sand there is in the air has come in, from 0 to 1.
+    float haze = 0;
     /// How the game has coloured the field for it, each from 0 to 1: rain's dark (Shade has it too),
     /// a lightning bolt's light, and a drought's glare.
     float dark = 0, flash = 0, glare = 0;

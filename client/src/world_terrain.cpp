@@ -4,6 +4,7 @@
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
+#include <godot_cpp/classes/packed_scene.hpp>
 #include <godot_cpp/classes/shader.hpp>
 
 #include "shoreline.hpp"
@@ -25,6 +26,41 @@ const char* GroundShader = "res://assets/terrain/ground.gdshader";
 void WorldTerrain::clear(bool keep_node) {
     water_.unref();
     if (!keep_node) node_ = nullptr;
+}
+
+void WorldTerrain::landscape(const MapGrid& grid, const std::string& map, Node3D* parent, bool enabled) {
+    for (const auto& material : {terrain_, ground_, water_})
+        if (material.is_valid()) material->set_shader_parameter("enhanced_shade", enabled);
+    if (!enabled || !node_) return;
+    auto* loader = ResourceLoader::get_singleton();
+    auto place = [&](const std::string& name, int x, int z) {
+        String path = String("res://assets/landscape/") + gstr(name);
+        if (!loader->exists(path + ".tscn")) return;
+        Ref<PackedScene> scene = loader->load(path + ".tscn");
+        if (scene.is_null()) return;
+        Node* root = scene->instantiate();
+        auto* art = Object::cast_to<Node3D>(root);
+        if (!art) {
+            if (root) root->queue_free();
+            return;
+        }
+        art->set_position(Vector3(float(x), 0, float(z)));
+        parent->add_child(art);
+    };
+    // Keep scenery visible from adjoining routes.
+    auto [width, height] = grid.map_bounds();
+    place(map, 0, 0);
+    for (const auto& link : grid.links) {
+        int x = link.offset, z = link.offset;
+        switch (link.direction) {
+            case Dir::North: z = -link.height; break;
+            case Dir::South: z = height; break;
+            case Dir::West: x = -link.width; break;
+            case Dir::East: x = width; break;
+            default: continue;
+        }
+        place(grid.data->map_name(link.group, link.num), x, z);
+    }
 }
 
 void WorldTerrain::build(const WorldPlan& plan, const MapGrid& grid, Vector3 world_offset,
@@ -115,8 +151,10 @@ void WorldTerrain::build(const WorldPlan& plan, const MapGrid& grid, Vector3 wor
     }
 
     if (plan.shaded) {
-        Ref<ImageTexture> mask = ImageTexture::create_from_image(
-            image(plan.shade.shade, plan.shade.width, plan.shade.depth, Image::FORMAT_R8));
+        // Coarser levels spread the existing footprints into soft shade on nearby grass.
+        auto shade = image(plan.shade.shade, plan.shade.width, plan.shade.depth, Image::FORMAT_R8);
+        shade->generate_mipmaps();
+        Ref<ImageTexture> mask = ImageTexture::create_from_image(shade);
         if (water.is_valid()) water->set_shader_parameter("contact_shade", mask);
         terrain_->set_shader_parameter("contact_shade", mask);
         ground_->set_shader_parameter("contact_shade", mask);

@@ -55,6 +55,7 @@ void DebugPanel::load_options(GameSession& session) {
     Ref<ConfigFile> cfg;
     cfg.instantiate();
     if (cfg->load(OptionsFile) != OK) return;
+    session.debug.scenery = cfg->get_value("video", "scenery", true);
     session.debug.stats = cfg->get_value("debug", "stats", false);
     session.debug.status = cfg->get_value("debug", "status", false);
     session.debug.npc_ids = cfg->get_value("debug", "npc_ids", false);
@@ -68,6 +69,7 @@ void DebugPanel::load_options(GameSession& session) {
 void DebugPanel::save_options() const {
     Ref<ConfigFile> cfg;
     cfg.instantiate();
+    cfg->set_value("video", "scenery", session->debug.scenery);
     cfg->set_value("debug", "stats", session->debug.stats);
     cfg->set_value("debug", "status", session->debug.status);
     cfg->set_value("debug", "npc_ids", session->debug.npc_ids);
@@ -121,6 +123,7 @@ void DebugPanel::_ready() {
     title->add_theme_font_size_override("font_size", FontSize + 2);
     title->set_h_size_flags(SIZE_EXPAND_FILL);
     title_row->add_child(title);
+    scenery_ = add_check(title_row, "Enhanced scenery");
     auto* close_button = add_button(title_row, "Close", "_close");
     close_button->set_h_size_flags(SIZE_FILL);
 
@@ -167,6 +170,7 @@ void DebugPanel::show_states(bool show) {
 
 void DebugPanel::sync() {
     // the keyboard can change some of these too (Tab, F5)
+    scenery_->set_pressed_no_signal(session->debug.scenery);
     stats_->set_pressed_no_signal(session->debug.stats);
     status_->set_pressed_no_signal(session->debug.status);
     ids_->set_pressed_no_signal(session->debug.npc_ids);
@@ -186,6 +190,7 @@ void DebugPanel::_process(double) {
 }
 
 void DebugPanel::toggled(bool) {
+    session->debug.scenery = scenery_->is_pressed();
     session->debug.stats = stats_->is_pressed();
     session->debug.status = status_->is_pressed();
     session->debug.npc_ids = ids_->is_pressed();

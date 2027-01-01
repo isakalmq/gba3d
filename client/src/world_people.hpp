@@ -49,7 +49,8 @@ private:
         godot::MeshInstance3D* shadow = nullptr;
         godot::MeshInstance3D* body = nullptr;
         godot::Label3D* label = nullptr;
-        godot::Label3D* emote = nullptr;   // the icon that pops up over their head
+        godot::Label3D* emote = nullptr;            // the "!" or "?" that pops up over their head
+        godot::MeshInstance3D* heart = nullptr;     // the same for a heart, made when it is first shown
         std::optional<CharacterLook> look;
         std::string mount;
         std::optional<float> yaw;  // which way a thing that turns faces

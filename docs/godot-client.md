@@ -29,7 +29,7 @@ client/          the client (C++, a GDExtension): make client builds godot/bin/l
   src/world_rooms.*    rooms modelled piece by piece
   src/world_doors.*    the doors of placed models
   src/world_marks.*    footprints, tire tracks and ripples
-  src/world_weather.*  rain and where it lands; weather_look.* its looks
+  src/world_weather.*  rain and where it lands, ash, sandstorms; weather_look.* its looks
   src/world_reflection.*  the people mirrored in still water
   src/world_models.*   loading models, and world_meshes.* the plain meshes and materials
   src/world_plan.*     what the 3D layer builds for a map, without Godot (tested in client/tests)
@@ -115,9 +115,12 @@ with its transform (`Xform`, as Godot's `Transform3D`), the contact shade and wh
 stand higher. What each tile's surface is (level floor, slope, bank, rock in the sea, water)
 is the bridge's to decide: `plan_world` collects what the grid, the objects and the heights
 say of every tile (`TerrainFacts`) and `emerald::classify_terrain` answers once for all that
-follows ([height-solver.md](height-solver.md)). `WorldTerrain::build` and `WorldProps::build` then
-only turns the plan into MultiMeshes, materials and textures. `make client-test` checks plans
-on hand-made grids.
+follows ([height-solver.md](height-solver.md)). `ground_materials.cpp` encodes the quarter tiles
+for the terrain mesh and shaders. Once the mesh is chosen, it prepares the edge textures,
+reusing them when both the mesh and the corresponding class grid match.
+`WorldTerrain::build` and `WorldProps::build` turn the plan into MultiMeshes, materials and
+textures. `make client-test` checks plans on hand-made grids. The
+[map profiler](map-performance.md) measures planning on maps loaded from the ROM.
 
 The game changes metatiles while a map is loaded (ash on Route 113, Pacifidlog's bridges,
 `setmetatile` in scripts), and each change bumps the grid's version, so the view rebuilds.
@@ -397,6 +400,29 @@ the camera and in front of everything, and pops up as the game's sprite does
 
 `--player-model NAME` forces another model from that folder for the player.
 
+## Enhanced scenery
+
+Littleroot’s grass is the default lawn across the world. The `lawn` weight in
+`native/data/ground_looks.json` controls how much detail each ground class receives.
+The class supplies its colour, so long grass stays darker and Fortree keeps its leaf
+litter. Sand at doorsteps, worn paths, ash and thick turf use their own looks.
+
+Open **F1** or tap **DBG** and switch **Enhanced scenery** off to skip the wider
+moving shade around trees and buildings and the optional decorative meshes.
+The grass texture stays on. The choice takes effect immediately and is saved.
+
+- Run `python3 tools/lawn_texture.py` with NumPy and Pillow to regenerate the lawn
+  in the upper left RGB cell of `meadow.png`. Reimport the atlas with mipmaps.
+  The terrain, grass-topped ledges and water banks share this texture and use
+  connected world coordinates. Coarser levels of the contact mask shade the grass.
+- `WorldTerrain::landscape` loads optional scenes from `godot/assets/landscape/`
+  by map name, including neighbouring maps so the town stays visible from Route 101.
+  These level-ground decorations have no effect on collision or interactions.
+- `littleroot.gd` builds the decorations in tile coordinates when the scene first loads.
+  `garden.gdshader` reads wind weights and the phase of falling leaves from the UVs.
+  Keep both sides of the Route 101 transition and the three thresholds visible when
+  reviewing changes.
+
 ## Nature props
 
 Trees, flower beds, signs, stairs and buildings are *objects*: `emerald::ObjectMap` (bridge) finds
@@ -534,10 +560,15 @@ light. Games without a height table default to daylight outside modelled rooms.
   sand against anything, the pale paths against grass), the two meet in a crisp, slightly
   ragged line with a darker or lighter rim, in the shape the artwork gives it
   ([ground outlines](height-solver.md#ground-outlines)). `ground_edges.cpp` works out that shape
-  as a texture and `ground_edge` in `ground.gdshaderinc` draws it. A ground with an edge against
-  anything (sand) ends in such a line at a wall's foot too: `TerrainMesh::crisp` carries its share
-  of the colour there and `terrain.gdshader` draws the line. Other ground classes blend
-  into each other.
+  as a texture and `ground_edge` in `ground.gdshaderinc` draws it.
+  At an edge with lawn on just one side, `grass_fringe` uses the gradient of the four
+  nearby samples to turn small tufts around the outline. Their tips overlap loose
+  sand and soil more than paving. The overlap moves the class colour, texture and
+  normal together, leaving the rim at the roots. Blade detail fades with distance.
+  Connected world coordinates keep the fringe in place across map changes.
+  An edge against `rock` (grass) or `*` (sand) also follows the foot of a cliff or boulder.
+  `TerrainMesh::crisp` carries the floor's share of the colour there. `terrain.gdshader`
+  draws the line and turns grass blades along the wall using its surface normal.
 - A ground class with `litter` in its look (Fortree's ground) has fallen leaves on it:
   `fallen_leaves` in `ground.gdshaderinc` strews them over three turned grids, fewer where the
   litter ends. Seen from too far away for single leaves they become a tint.
@@ -707,20 +738,28 @@ took about 20 ms at every step.
 `WorldView3D::update_weather` shows `Snapshot::weather`, a little behind the game, whose colours change in steps
 (`WeatherEase`). `assets/weather/looks.json` holds how it looks, for any game:
 
-- `light`: what rain's `dark`, a lightning bolt's `flash` and a drought's `glare` multiply the sun, the sky's
-  light and the shadows by. `WorldLighting::set_weather` applies them, in rooms too. A flash lights the ground up
-  brightly with sharp shadows: it comes quickly and fades slowly, without a flicker. No bolt is drawn.
-- `rain` and `downpour`: how the drops fall (tiles and seconds), how many are in the air (`drops`, over the GBA
+- `light`: what rain's `dark`, a lightning bolt's `flash`, a drought's `glare`, `ash` and `sand` multiply the sun,
+  the sky's light and the shadows by. `WorldLighting::set_weather` applies them, in rooms too. A flash lights the
+  ground up brightly with sharp shadows: it comes quickly and fades slowly, without a flicker. No bolt is drawn.
+- `rain` and `downpour`: how the drops fall (tiles and seconds), how many are in the air (`amount`, over the GBA
   screen's ground) and how many land (`landings`, a second on each tile) in the heaviest rain.
 
-`WorldWeather` draws the rain. The streaks are one batch that `rain.gdshader` moves; each has its place in the
+`WorldWeather` draws the rain. The streaks are one batch that `streaks.gdshader` moves; each has its place in the
 world, so the rain doesn't slide along with the camera. Where a drop lands is picked at random on the ground in view:
 on water and in puddles it leaves a ring (`rain_ring.gdshader`), which stops at the coast as ripples do; on level
 ground only three tiny droplets (`rain_splash.gdshader`), never a ring; on cliffs, ledges and stairs nothing.
-Ash, sandstorms, fog and the underwater maps aren't drawn yet.
+
+In ash and in a sandstorm (`Weather::haze`), as in the game, it is mostly what flies past: `ash`'s flakes sink and sway
+(`flakes.gdshader`), and `sand`'s grains, a third of them `other_colour`, are the rain's streaks blown sideways.
+Between them turn the original's swirls (`sand_swirls`, `swirls.gdshader`): whirls of grains that widen as they drift.
+A sandstorm also has a thin veil of dust (`sand_veil`, `veil.gdshader`), thinnest round the player. It covers the
+whole picture and is not a sheet in the world, which would cut trees and houses in a hard line; its gusts lie on the
+ground the camera looks at, so they stay with the map.
+Fog and the underwater maps aren't drawn yet.
 
 The debug panel's **Weather in 3D** button, or `weather:NAME` in a script (`rain`, `thunderstorm`, `downpour`,
-`shade`, `drought`, `game`), shows a weather anywhere, in the 3D view only. It isn't kept for the next start.
+`shade`, `drought`, `ash`, `sandstorm`, `game`), shows a weather anywhere, in the
+3D view only. It isn't kept for the next start.
 
 ## Footprints, tire tracks and ripples
 
