@@ -89,7 +89,7 @@ struct GroundLook {
     Pattern pattern = Pattern::Plain;
     bool stone = false;  // continuous exposed rock on the ground and its cliffs
     std::map<int, GroundEdge> edges;   // by the class it meets; with any other it blends
-    bool crisp = false;  // it ends in a line whatever it meets ("*"), also at a wall's foot
+    bool crisp = false;  // ends in a line at a wall's foot ("rock" or "*")
 };
 
 /// Parse ground_looks.json's text into one look per class of `classes` (by name; a class it

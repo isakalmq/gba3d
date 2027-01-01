@@ -112,6 +112,13 @@ float grass_fringe(vec2 p, vec2 gradient, float pixel, float ragged) {
 	return (0.04 + 0.12 * clump) + (0.22 + 0.25 * clump) * blade;
 }
 
+// A warm tip and a narrow shadow on the surface beneath it.
+vec3 grass_tip(float tip, float spread, float aa) {
+	float shade = 1.0 - smoothstep(0.0, 0.115 + aa, abs(tip + 0.07));
+	float light = smoothstep(0.055, 0.26, spread) * (1.0 - smoothstep(0.02, 0.19, abs(tip - 0.09)));
+	return (light * vec3(0.086, 0.054, -0.035) - shade * vec3(0.105, 0.075, 0.06));
+}
+
 // Some grounds end in a crisp, slightly ragged line with a darker rim, as in the games (sand, a
 // pale path in the grass: ground_looks.json's "edges"). ground_edges (client/src/ground_edges.hpp)
 // has the line's shape: which two classes meet at a texel, the first one's share, and which line.
@@ -177,10 +184,7 @@ vec3 ground_edge(vec3 base, vec3 p, inout vec4 weights, inout vec4 patterns, ino
 		boundary += spread * direction * fade;
 		rim_line += 0.04 * direction * fade;
 		aa = max(aa, min(pixel * 2.0, 0.14));
-		float tip = direction * (boundary - 0.5);
-		float shade = 1.0 - smoothstep(0.0, 0.115 + aa, abs(tip + 0.07));
-		float light = smoothstep(0.055, 0.26, spread) * (1.0 - smoothstep(0.02, 0.19, abs(tip - 0.09)));
-		tint += fade * (light * vec3(0.086, 0.054, -0.035) - shade * vec3(0.105, 0.075, 0.06));
+		tint += fade * grass_tip(direction * (boundary - 0.5), spread, aa);
 	}
 	float inside = smoothstep(0.5 - aa, 0.5 + aa, boundary);
 	patterns = mix(mix(pattern_weights(back.a), pattern_weights(front.a), inside), patterns, own);
@@ -336,7 +340,7 @@ vec3 turf(vec2 point) {
 	return blade * vec3(0.40, 0.17, 0.27);
 }
 
-vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
+vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation, out float lawn_cover) {
 	vec4 weights = texture(coverage, ground_uv(p));
 	ivec2 size = textureSize(ground_colours, 0);
 	ivec2 cell = clamp(ivec2(ground_uv(p) * vec2(size)), ivec2(0), size - 1);
@@ -346,6 +350,7 @@ vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
 	vec2 ground_point = p.xz + world_offset.xz;
 	vec4 paint = painted(material.a, ground_point, dFdx(p.xz), dFdy(p.xz));
 	base = ground_edge(base, p, weights, patterns, grass, paint, material.a);
+	lawn_cover = clamp(weights.r + grass, 0.0, 1.0);
 	// Coverage belongs to this map. Keep the pattern fixed across map transitions.
 	p += world_offset;
 	float pixel = length(fwidth(p.xz));
@@ -389,4 +394,9 @@ vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
 	float mottle = mix(ground_mottle(p), 1.0, min(even, 1.0));
 	base = base * mottle + weights.r * grass_detail + weights.g * sand_detail;
 	return fallen_leaves(small_stones(base, p.xz, weights.a), p.xz, weights.b);
+}
+
+vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
+	float lawn_cover;
+	return ground_detail(base, p, normal, view_rotation, lawn_cover);
 }

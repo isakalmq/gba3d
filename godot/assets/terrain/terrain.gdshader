@@ -72,14 +72,31 @@ void fragment() {
 	// Coverage describes the contact with the floor, the same for every rock
 	// and independent of water. Only the pattern on the stone differs.
 	float rock_coverage = mapped ? attrs.z : max(attrs.z, shape < 0.0 ? 0.0 : rock);
-	// A crisp ground (sand) stops at a slightly ragged line up the rock: the vertices carry its
+	// A crisp ground (sand or grass) stops at a slightly ragged line up the rock: the vertices carry its
 	// share of their colour, so the two can be taken apart again. A mesh without any reads black.
+	float pixel = max(length(dFdx(p)), length(dFdy(p)));
+	float edge_width = max(fwidth(crisp.a), 0.02);
 	if (crisp.a > 0.004 && crisp.r > 0.0) {
-		float at = crisp.a + 0.22 * (vnoise(p * 7.0) - 0.5);
-		float aa = max(fwidth(at), 0.02);
-		float ground = smoothstep(0.5 - aa, 0.5 + aa, at);
+		float ragged = vnoise(p * 7.0) - 0.5;
+		float at = crisp.a + 0.22 * ragged;
+		vec3 tint = vec3(1.0);
+		if (crisp.a < 1.0) {
+			// Look toward the floor, since the wall itself can occupy a rock quarter.
+			vec2 uv = ground_uv(world_pos) + world_normal.xz * 0.25 / ground_size;
+			ivec2 size = textureSize(ground_colours, 0);
+			ivec2 cell = clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1);
+			float lawn = texelFetch(coverage, cell, 0).r + turf_weight(texelFetch(ground_colours, cell, 0).a);
+			if (lawn > 0.5) {
+				edge_width = max(edge_width, min(pixel * 2.0, 0.14));
+				float fade = smoothstep(0.0, 0.16, crisp.a);
+				float spread = 0.78 * grass_fringe(p.xz, world_normal.xz, pixel, ragged);
+				at += fade * spread;
+				tint += fade * grass_tip(at - 0.5, spread, edge_width);
+			}
+		}
+		float ground = smoothstep(0.5 - edge_width, 0.5 + edge_width, at);
 		vec3 stone = (base - crisp.rgb) / max(1.0 - crisp.a, 0.05);
-		base = mix(clamp(stone, 0.0, 1.0), crisp.rgb / crisp.a, ground);
+		base = mix(clamp(stone, 0.0, 1.0), crisp.rgb / crisp.a, ground) * tint;
 		rock_coverage = clamp(rock_coverage + crisp.a - ground, 0.0, 1.0);
 	}
 	if (shape < 3.5 && rock_coverage > 0.0) {
@@ -99,11 +116,20 @@ void fragment() {
 				stone *= mix(1.0, planes, 0.76 * rock);
 			}
 		}
-		if (rock_coverage < 1.0) {
+		// Solid stone normally skips ground detail. Only sample it along
+		// a numbered edge where blades can reach onto the level rock.
+		bool flat_edge = false;
+		if (shape < 0.0 && rock_coverage >= 1.0) {
+			float line = textureLod(ground_edges, ground_uv(world_pos), 0.0).a;
+			flat_edge = line > 0.0 && line < 1.0;
+		}
+		if (rock_coverage < 1.0 || flat_edge) {
 			// The mesh already blends the floor and cliff palettes. Apply
 			// texture detail and normal perturbation with the same coverage.
 			vec3 floor_normal = NORMAL;
-			vec3 floor_rgb = ground_detail(base, world_pos, floor_normal, mat3(VIEW_MATRIX));
+			float lawn_cover;
+			vec3 floor_rgb = ground_detail(base, world_pos, floor_normal, mat3(VIEW_MATRIX), lawn_cover);
+			if (flat_edge) rock_coverage = 1.0 - lawn_cover;
 			stone = mix(floor_rgb, stone, rock_coverage);
 			NORMAL = normalize(mix(floor_normal, NORMAL, rock_coverage));
 		}

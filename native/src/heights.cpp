@@ -303,7 +303,7 @@ std::vector<GroundLook> parse_ground_looks(std::string_view text, const std::vec
         };
         if (auto v = it->find("colour"); v != it->end()) l.colour = rgb(*v, "colour");
         if (auto v = it->find("edges"); v != it->end()) {
-            l.crisp = v->contains("*");
+            l.crisp = v->contains("*") || v->contains("rock");
             for (size_t k = 0; k < classes.size(); k++) {
                 if (k == i) continue;
                 // the most exact entry: the class, its family, any

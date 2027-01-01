@@ -493,6 +493,7 @@ private:
             // its own supporting floor, a cliff into adjacent land.
             if (t.surface == Surface::Boulder) {
                 s.floor_colour = ground_colour({x + u, t.height, y + v}, t.top);
+                s.crisp = !t.stone_ground && crisp_ground(x + u, y + v);
                 s.wall = t.stone_ground ? 1.f : 1 - s.floor_blend;
             } else if (surfaces_.wall(x, y)) wall_material(s, x, y, {x + u, h, y + v});
             else {
