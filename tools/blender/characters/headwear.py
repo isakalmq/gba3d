@@ -252,8 +252,12 @@ def visor_cap(part, hat, height):
     faces = cap.surface(cloth, "Hat", "Hat", rim=1.012)
     # The faces come in rows from the top down: seven of crown before the band, 40 to a row.
     for i, f in enumerate(faces[:280] if hat.get("front") else ()):
-        # Three rows of the top go with it, unless only the front panel has the colour.
-        if (i < 120 and not hat.get("panel")) or (i >= 40 and abs((i % 40 - 0.5 + 20) % 40 - 20) < 6):
+        # Three rows of the top go with it, unless only the front panel has the colour. A low panel
+        # is a strip over the visor.
+        low = hat.get("panel") == "low"
+        if (i < 120 and not hat.get("panel")) or (
+            i >= (200 if low else 40) and abs((i % 40 - 0.5 + 20) % 40 - 20) < (8 if low else 6)
+        ):
             cloth.face_mat[f] = "Front"
     peak(part("Band" if hat.get("band") else "Hat"), cap, hat.get("peak", 0.60 if turned else 0.46), turned)
     part("Hat").oval((0, 0.035, height + 0.29), (0.10, 0.10, 0.05), 10, 6)
@@ -268,6 +272,10 @@ def visor_cap(part, hat, height):
         ):
             root = cap.on_band(a, t, 1.0)
             tuft(lambda material: part(material), root, root + Vector((dx, -0.05, -drop)), w, bend=(0, -0.05, 0.02))
+    elif hat.get("emblem") and hat.get("panel") == "low":
+        # Half a Poké Ball that rises from the strip over the visor.
+        cap.decal(part("Front"), [(0.42 * x, -0.30 - 1.45 * z) for x, z in half_disc(1.0, 1.0)])
+        cap.decal(part("Emblem"), [(0.30 * x, -0.34 - 1.00 * z) for x, z in half_disc(1.0, 1.0)], lift=0.022)
     elif hat.get("emblem"):
         disc = [(0.24 * math.cos(b), -0.35 + 0.62 * math.sin(b)) for b in angles(16)]
         cap.decal(part("Emblem"), disc)

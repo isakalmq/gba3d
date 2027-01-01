@@ -331,6 +331,7 @@ def trim_colours(recipe):
         "Leggings": bottom.get("leggings"),
         "Socks": bottom.get("socks"),
         "Warmers": bottom.get("warmers"),
+        "Anklets": bottom.get("anklets"),
         "Ankles": bottom.get("cuff_colour"),
         "Sole": trainers.get("sole"),
         "Toe": trainers.get("toe"),
@@ -370,7 +371,7 @@ def assemble(recipe, name, arm, parts, hc, R):
     for i, col in enumerate(recipe.get("top", {}).get("hem") or recipe.get("bottom", {}).get("hem") or []):
         colours[f"Hem{i}"] = col
     share_materials(parts, trim_colours(recipe))
-    # Stitched seams are painted on their piece's own colour (stitching.py).
+    # Stitched seams and prints are painted on their piece's own colour (stitching.py).
     stitched = {p.material: p.stitching for p in parts if p.stitching}
     mats = {}
     for k, v in colours.items():

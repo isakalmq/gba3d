@@ -310,6 +310,19 @@ def knot_parts(belt, material, waist):
     return [knot]
 
 
+def hip_knot(cloth, waist):
+    """What holds a wrap skirt: a knot with two ends at the left hip."""
+    side = Vector((0.86, -0.5, 0))
+    at = cloth.hit((0, 0.02, waist - 0.05), side)[0]
+    knot = Part(["Hips", "Abdomen"], "Pants")
+    knot.oval(at + side * 0.03, (0.085, 0.085, 0.075), 12, 8)
+    for turn, long in ((-0.16, 0.34), (0.14, 0.26)):
+        tip = Vector((turn * 0.5, turn * 0.86, -long)) + side * 0.15
+        widths = ((0, 0.04), (0.25, 0.07), (0.65, 0.085), (0.94, 0.07), (1, 0.02))
+        knot.taper([(at + side * 0.04 + tip * t, w) for t, w in widths], 10, flat=0.36, facing=side)
+    return knot
+
+
 def buckle_part(belt, waist):
     """A square plate on the front of a belt."""
     at = belt.hit((0, 0.02, waist), FRONT)[0]

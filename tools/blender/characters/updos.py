@@ -7,7 +7,7 @@ import math
 
 from mathutils import Vector
 
-from locks import CROPPED_SIDE, GATHERED_SIDE, JAGGED_FRINGE, PARTED_FRINGE, STRAIGHT_FRINGE, tuft
+from locks import CROPPED_SIDE, GATHERED_SIDE, JAGGED_FRINGE, OPEN_FRINGE, PARTED_FRINGE, STRAIGHT_FRINGE, tuft
 
 # From a parting on one side, down over the other eye.
 VEILED_FRINGE = [(-74, -24, 0.02, -0.06, 0.52, 0.22), (-24, 74, 0.52, -0.20, 0.02, 0.62)]
@@ -16,7 +16,7 @@ SWEPT_FRINGE = [(-74, 10, 0.04, 0.02, 0.56, 0.24), (10, 74, 0.56, 0.06, 0.04, 0.
 MORE_CUTS = {
     # Blown back from the forehead into a mane of spikes.
     "mane": dict(
-        fringe=JAGGED_FRINGE,
+        fringe=OPEN_FRINGE,
         side=[
             (72, 102, 0.12, -0.24, -0.08, 0.5),
             (102, 134, -0.08, -0.72, -0.48, 0.55),

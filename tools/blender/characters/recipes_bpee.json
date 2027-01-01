@@ -123,10 +123,10 @@
       "shoes": "#5A3A2A"
     },
     "SAILOR": {
-      "build": "broad", "skin": "#F2BE98",
+      "build": "wide", "brawn": 1.6, "skin": "#F2BE98",
       "hair": {"style": "neat", "colour": "#7A6E3E"},
       "hat": {"style": "sailor", "colour": "#86B8F2", "band": "#F6F6FA"},
-      "eyes": {"style": "narrow", "colour": "#33282A"},
+      "eyes": {"style": "narrow", "colour": "#33282A"}, "brows_always": "stern",
       "top": {"style": "tshirt", "colour": "#F6F6FA", "collar": "sailor", "collar_colour": "#F6F6FA", "collar_stripes": "#34508C", "vneck": "#F2BE98", "rib": "#F6F6FA"},
       "bottom": {"style": "wide", "colour": "#8A8048"},
       "neckwear": {"style": "sailor", "colour": "#34508C"},
@@ -284,7 +284,7 @@
     "NORMAN": {
       "build": "adult", "skin": "#F2BE98",
       "hair": {"style": "slicked", "colour": "#333C50"},
-      "eyes": {"style": "round", "colour": "#2A3040"}, "brows_always": true,
+      "eyes": {"style": "round", "lid": true, "colour": "#2A3040"}, "brows_always": "stern",
       "top": {"style": "longsleeve", "colour": "#33343C", "collar": "stand", "collar_colour": "#33343C"},
       "jacket": {"colour": "#C23A46"},
       "bottom": {"style": "pants", "colour": "#7E8CA2"},
@@ -337,9 +337,9 @@
       "hair": {"style": "buntails", "colour": "#33343F"},
       "accent": "#F27E96",
       "eyes": {"style": "lashes", "colour": "#4A5A8A"},
-      "top": {"style": "dress", "sleeves": "long", "colour": "#3E5486", "collar": "points", "collar_colour": "#FAFAFC", "hem": ["#F27E96"]},
+      "top": {"style": "longsleeve", "colour": "#3E5486", "collar": "points", "collar_colour": "#FAFAFC"},
       "neckwear": {"style": "ribbon", "colour": "#F27E96"},
-      "bottom": {"leggings": "#F27E96"},
+      "bottom": {"style": "skirt", "colour": "#5272B4", "hem_at": 0.74, "hem": ["#F27E96"], "leggings": "#F27E96"},
       "shoes": "#3E5486"
     },
     "SCHOOL_KID_M": {
@@ -498,8 +498,8 @@
       "hat": {"style": "hood", "colour": "#D8303E", "horns": "#33303A", "emblem": "#33303A"},
       "eyes": {"style": "lashes", "colour": "#4A2A1C"},
       "top": {"style": "tshirt", "colour": "#D8303E", "mark": "#33303A"},
-      "bottom": {"style": "skirt", "colour": "#4B4852", "warmers": "#D8303E"},
-      "gloves": {"colour": "#33303A", "fingers": "#33303A", "wrist": ["#A82638", "#D8303E"]},
+      "bottom": {"style": "skirt", "colour": "#4B4852", "hem_at": 0.70, "warmers": "#D8303E", "rolls": 5},
+      "gloves": {"colour": "#33303A", "fingers": "#33303A", "wrist": ["#A82638", "#D8303E"], "rolls": 6},
       "belt": "#33303A", "buckle": "#E4E4EC", "shoes": "#33303A"
     },
     "AQUA_MEMBER_F": {
@@ -631,11 +631,11 @@
     },
     "PHOEBE": {
       "build": "woman", "skin": "#C98A62",
-      "hair": {"style": "topbun", "colour": "#5A464C"},
+      "hair": {"style": "fluffy", "colour": "#5A464C"},
       "hat": {"style": "flowers", "colour": "#F4508A", "band": "#FFD65A"},
       "eyes": {"style": "lashes", "colour": "#2E62C8"},
       "top": {"style": "bandeau", "colour": "#2F74EC"},
-      "bottom": {"style": "longskirt", "colour": "#2F74EC", "hem": ["#8FBBF8"]},
+      "bottom": {"style": "longskirt", "colour": "#2F74EC", "hem_at": 0.44, "print": "#F4F8FF", "anklets": "#F4508A"},
       "barefoot": true
     },
     "GLACIA": {
@@ -684,9 +684,9 @@
       "build": "woman", "skin": "#F7C59D",
       "hair": {"style": "bald", "colour": "#A964C8"},
       "hat": {"style": "winged", "colour": "#5C74A4", "band": "#9DB4E0"},
-      "eyes": {"style": "lashes", "colour": "#5A6AB0"},
-      "top": {"style": "longsleeve", "colour": "#7E90BE", "sleeve_colour": "#F4F4FA", "collar": "stand", "collar_colour": "#46557E"},
-      "bottom": {"style": "wide", "colour": "#F4F4FA"},
+      "eyes": {"style": "lashes", "flicks": true, "colour": "#5A6AB0"},
+      "top": {"style": "longsleeve", "fitted": true, "colour": "#7E90BE", "sleeve_colour": "#F4F4FA", "collar": "stand", "collar_colour": "#46557E"},
+      "bottom": {"style": "flared", "colour": "#F4F4FA"},
       "gloves": {"colour": "#46557E", "fingers": "#46557E"},
       "belt": "#F0B840", "shoes": "#46557E"
     },
@@ -753,7 +753,7 @@
     },
     "SPENSER": {
       "build": "elder", "arms": "staff", "holds": "staff", "skin": "#DDB88A",
-      "hair": {"style": "bald", "colour": "#F4F4FA"}, "beard": "long", "moustache": true,
+      "hair": {"style": "bald", "colour": "#F4F4FA"}, "beard": "flowing", "moustache": true,
       "eyes": {"style": "narrow", "colour": "#412617"}, "brows": "#FFFFFF", "brows_always": true,
       "top": {"style": "tank", "colour": "#6474A8", "crossed": true, "collar_colour": "#46557E"},
       "bottom": {"style": "longskirt", "colour": "#F0CE5C", "hem": ["#7A84B4"]},
@@ -934,7 +934,7 @@
     "RED": {
       "build": "teen", "skin": "#F6C8A4",
       "hair": {"style": "shaggy", "colour": "#3A2E2E"},
-      "hat": {"style": "visor", "colour": "#E8484C", "front": "#F6F6FA", "panel": true, "peak": 0.64, "emblem": "#E8484C"},
+      "hat": {"style": "visor", "colour": "#E8484C", "front": "#F6F6FA", "panel": "low", "peak": 0.64, "emblem": "#E8484C"},
       "eyes": {"style": "round", "colour": "#4A2A1C"},
       "top": {"style": "tshirt", "colour": "#F6F6FA", "sleeve_colour": "#34405E"},
       "jacket": {"colour": "#E8484C", "sleeves": "none"},
@@ -952,8 +952,8 @@
       "top": {"style": "tank", "colour": "#6CB2DA", "collar": "stand", "collar_colour": "#34405E"},
       "bottom": {"style": "skirt", "colour": "#EC5048", "socks": "#6CB2DA"},
       "gloves": {"colour": "#F6C8A4", "wrist": ["#34405E", "#6CB2DA"]},
-      "bag": {"style": "hippack", "colour": "#F0C64C", "lid": "#E0AE38"},
-      "belt": "#F0C64C", "shoes": "#F6F6FA",
+      "bag": {"style": "satchel", "colour": "#F0C64C", "lid": "#E0AE38", "strap": "#E0AE38"},
+      "shoes": "#F6F6FA",
       "trainers": {"sole": "#F6F6FA", "toe": "#E8484C", "tongue": "#E8484C", "strap": "#E8484C"}
     },
     "LINK_RS_BRENDAN": {

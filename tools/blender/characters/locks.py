@@ -50,10 +50,10 @@ def tuft(new, foot, tip, width, bend=(0, 0, 0), flat=0.55, material="Hair"):
     new(material).taper(path, 10, flat=flat, facing=out)
 
 
-def bow(new, at, size, material, tails=0.0):
-    """Two loops and a knot, facing sideways and back from where it is tied."""
+def bow(new, at, size, material, tails=0.0, facing=None):
+    """Two loops and a knot, facing sideways and back from where it is tied, or the given way."""
     at = Vector(at)
-    out = Vector((at.x, at.y * 0.6, 0)).normalized()
+    out = Vector(facing or (at.x, at.y * 0.6, 0)).normalized()
     along = Vector((-out.y, out.x, 0))
     for s in (-1, 1):
         loop = [

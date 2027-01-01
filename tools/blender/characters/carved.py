@@ -585,7 +585,7 @@ def bun_tails(new, height):
     """Two round buns on top, and a long tail in a big bow behind each ear."""
     for s in (-1, 1):
         new().oval((s * 0.70, 0.10, height - 0.10), (0.36, 0.38, 0.34), 14, 8)
-        bow(new, (s * 1.06, 0.34, -0.02), 0.52, "Accent")
+        bow(new, (s * 1.14, 0.20, -0.02), 0.66, "Accent", facing=(s * 0.55, -0.84, 0))
         new().taper(
             [
                 (Vector((s * 1.02, 0.44, -0.02)), 0.14),

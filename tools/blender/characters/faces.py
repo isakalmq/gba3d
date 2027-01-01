@@ -35,6 +35,33 @@ def eye_layout(recipe):
     return ex, ez, w, h, iw, ih
 
 
+def flowing_beard(point):
+    """What a full beard ends in when it is never cut: a broad mass over the whole chest."""
+    hang = math.radians(33)
+    rows = []
+    for z, w, d, y in (
+        (-0.44, 0.50, 0.20, -0.66),
+        (-0.56, 0.74, 0.30, -0.58),
+        (-0.78, 0.86, 0.34, -0.56),
+        (-1.06, 0.84, 0.32, -0.62),
+        (-1.38, 0.70, 0.27, -0.72),
+        (-1.70, 0.48, 0.20, -0.82),
+        (-1.96, 0.22, 0.11, -0.88),
+        (-2.08, 0.02, 0.02, -0.89),
+    ):
+        row = []
+        for a in angles(36):
+            k = 1 + 0.06 * (abs(math.cos(3.5 * a)) ** 0.7 - 0.6) * step(-0.5, -1.0, z)
+            dy, dz = y - d * k * math.cos(a) + 0.78, z + 0.56
+            turn = hang * step(0.0, -0.3, dz)
+            dy, dz = dy * math.cos(turn) - dz * math.sin(turn), dz * math.cos(turn) + dy * math.sin(turn)
+            row.append(point(w * k * math.sin(a), dy - 0.78, dz - 0.56))
+        rows.append(row)
+    beard = Part(["Head"], "Hair")
+    beard.surface(rows)
+    return beard
+
+
 def face_parts(recipe, build, centre):
     """Construct on a superellipsoid. Reuse its depth function for close-fitting lenses."""
     R, height = build["head"], build["aspect"]
@@ -356,6 +383,8 @@ def face_parts(recipe, build, centre):
             )
         part("Hair").surface(rows)
     elif recipe.get("beard") and recipe["beard"] != "goatee":
+        if recipe["beard"] == "flowing":
+            parts.append(flowing_beard(point))
         beard = part("Hair")
         # Along the jaw it leaves the mouth clear.
         front, rise, corner = (-0.84, 0.98, 2.2) if recipe["beard"] == "jaw" else (-0.54, 0.64, 4)

@@ -1,4 +1,4 @@
-"""Stitched seams, drawn in a texture instead of modelled.
+"""Stitched seams, and prints, drawn in a texture instead of modelled.
 
 A hat is a lathe shape, so its texture is unrolled: u runs round it and v along the profile,
 from the top of the crown down and out over the brim. One panel, a quarter of the way round,
@@ -121,4 +121,29 @@ class Weave(Stitching):
         img = np.ones((tall, width, 4), np.float32)
         cloth, dark = np.array(cloth), np.array(self.thread)
         img[..., :3] = cloth + (dark - cloth) * np.clip(shade, 0, 1)[..., None]
+        return img
+
+
+class Blossoms(Stitching):
+    """Big flowers with five petals, printed all over a skirt. thread is their colour."""
+
+    # Each one's place in the panel, how far down the cloth it is, and its size in the model's units.
+    FLOWERS = ((0.27, 0.30, 0.115), (0.76, 0.47, 0.135), (0.24, 0.72, 0.145))
+
+    def draw(self, cloth):
+        width, tall = 512, 512
+        u = ((np.arange(width) + 0.5) / width)[None, :]
+        v = ((np.arange(tall) + 0.5) / tall * self.length)[:, None]
+        cover = np.zeros((tall, width))
+        for start, s, r, _, _ in self.pieces:
+            quarter = math.tau / PANELS * np.interp(v - start, s, r)
+            for place, down, size in self.FLOWERS:
+                x, y = (u - place) * quarter, v - start - down
+                petals = 0.42 + 0.58 * np.abs(np.cos(2.5 * np.arctan2(y, x))) ** 0.8
+                far = np.hypot(x, y) / size
+                flower = np.clip((petals - far) * size / (self.length / tall) + 0.5, 0, 1)
+                # The cloth shows again in the eye of the flower.
+                np.maximum(cover, flower * np.clip((far - 0.16) * 30, 0, 1), out=cover)
+        img = np.ones((tall, width, 4), np.float32)
+        img[..., :3] = np.array(cloth) + (np.array(self.thread) - np.array(cloth)) * cover[..., None]
         return img

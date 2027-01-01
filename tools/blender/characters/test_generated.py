@@ -116,6 +116,7 @@ class CharacterAssets(unittest.TestCase):
             ("top", "panels", {"Panel", "Band"}),
             ("gloves", "colour", {"Glove", "Band", "Zip", "Emblem", "Collar", "Cuffs"}),
             ("bag", "colour", {"Bag", "Belt"}),
+            ("bottom", "anklets", {"Anklets", "Hat"}),
             ("bottom", "leggings", {"Leggings", "Accent"}),
             ("top", "stripe", {"Stripe"}),
             ("top", "buttons", {"Buttons", "Trim", "Collar"}),
@@ -129,6 +130,8 @@ class CharacterAssets(unittest.TestCase):
         self.assertLessEqual(required, materials.keys())
         if (recipe.get("hat") or {}).get("seams"):
             self.assertIn("baseColorTexture", materials["Hat"])
+        if recipe.get("bottom", {}).get("print"):
+            self.assertIn("baseColorTexture", materials["Pants"])
         # The textured face must receive the same exposure as the skin around it.
         body = next(n for n in data["nodes"] if "mesh" in n)
         light = body["extras"]["game_exposure"] * body["extras"]["skin_light"]

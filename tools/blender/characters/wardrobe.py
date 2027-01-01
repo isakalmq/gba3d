@@ -9,11 +9,13 @@ from gear import (
     glove_mats,
     jersey_panel,
     pocket_parts,
+    satchel_parts,
     shoe_material,
     zip_part,
 )
 from props import bow_tie, edge_parts, net_parts, ring_part, rod_parts, ruff_part, staff_parts, wing_parts
-from shapes import Part, Surface, angles, signed_pow, step
+from shapes import Part, Surface, angles, hexc, signed_pow, step
+from stitching import Blossoms
 from tailoring import (
     BACK,
     apron_parts,
@@ -26,6 +28,7 @@ from tailoring import (
     console_parts,
     cowl_part,
     crossed_collar,
+    hip_knot,
     jacket_parts,
     kerchief_parts,
     lapel_parts,
@@ -251,7 +254,7 @@ def clothing_parts(recipe, build):
         cloth = shirt if dress else Part(TORSO, "Pants", "hem")
         if not dress:
             profile, mats = [(waist + 0.07, width * 0.88, depth * 0.89)], []
-        z0 = 0.33 if bottom.get("style") == "longskirt" else 0.55
+        z0 = bottom.get("hem_at", 0.33 if bottom.get("style") == "longskirt" else 0.55)
         flare = 0.689 if child else 0.72 if body == "plump" else 0.57
         if tunic:
             z0, flare = 0.80, 0.52
@@ -296,6 +299,9 @@ def clothing_parts(recipe, build):
                 p.y *= k
 
         cloth.loft(profile, 24, mats=mats, warp=drape)
+        if bottom.get("print"):
+            Blossoms(hexc(bottom["print"])).cover(cloth, [row[:3] for row in profile])
+            parts.append(hip_knot(Surface(cloth), waist))
         parts.append(cloth)
     # Straps and trim lie on the finished garment.
     fabric = Surface(shirt)
@@ -369,7 +375,9 @@ def clothing_parts(recipe, build):
         if top.get("pockets"):
             # A stout build's low waist would put them below the hem.
             parts += pocket_parts(fabric, max(waist - 0.23, z0 + 0.125) if dress else waist - 0.23)
-    if recipe.get("bag"):
+    if (recipe.get("bag") or {}).get("style") == "satchel":
+        parts += satchel_parts(Surface(shirt, *layers), waist)
+    elif recipe.get("bag"):
         parts += bag_parts(recipe["bag"]["style"], fabric, depth, waist)
     if recipe.get("belt"):
         band = Part(TORSO, "Belt" if isinstance(recipe["belt"], str) else "Accent")
@@ -411,7 +419,9 @@ def clothing_parts(recipe, build):
         pot_belly(parts, recipe.get("belly", 1.0))
     for s, side in ((1, "L"), (-1, "R")):
         folded = recipe.get("arms") in ("front", "back")
-        parts += arm_parts(s, side, sleeve, coat or jacket, body, top, recipe.get("gloves"), folded)
+        parts += arm_parts(
+            s, side, sleeve, coat or jacket, body, top, recipe.get("gloves"), folded, recipe.get("brawn", 1.0)
+        )
         parts += leg_parts(
             s,
             side,
@@ -428,11 +438,12 @@ def clothing_parts(recipe, build):
     return parts
 
 
-def arm_parts(s, side, sleeve, coat, body, top, gloves, folded=False):
+def arm_parts(s, side, sleeve, coat, body, top, gloves, folded=False, brawn=1.0):
     """The rig's X axis points down the arm. Turn the thumb in toward the hip."""
     arm = Part(["UpperArm." + side, "LowerArm." + side], "Skin", "arm")
     stout = body == "stout"
     size = 1.42 if stout else (1.14 if coat or body in ("plump", "broad", "wide") else 1.0)
+    size *= brawn
     end = 1.30 if not stout else 1.326
     if body == "child":
         end = 1.16
@@ -527,11 +538,12 @@ def gloved_hand(arm, ring, rows, mats, end, reach, gloves, start):
     """
     fingers = "Fingers" if gloves.get("fingers") else "Skin"
     hand, tip = end - 0.225, end - 0.085
-    sections = [(end - 0.42, 0.105)]
+    rolls = gloves.get("rolls", 3)
+    sections = [(hand - 0.05 * rolls - 0.045, 0.105)]
     if gloves.get("wrist"):
-        for i in range(3):
-            # Three rolls, pinched where they meet.
-            x = hand - 0.15 + 0.05 * i
+        for i in range(rolls):
+            # Rolls, pinched where they meet.
+            x = hand - 0.05 * rolls + 0.05 * i
             sections += [(x + 0.004, 0.118), (x + 0.025, 0.134), (x + 0.046, 0.118)]
     sections += [
         (hand + 0.012, 0.116),
@@ -547,7 +559,7 @@ def gloved_hand(arm, ring, rows, mats, end, reach, gloves, start):
     for x, r in sections:
         rows.append(ring(x, reach + (0.012 if x > tip - 0.01 else 0), r))
     xs = [x for x, _ in sections]
-    mats += ["Skin"] * (joint - len(mats)) + glove_mats(xs, hand, tip, gloves.get("wrist"), fingers)
+    mats += ["Skin"] * (joint - len(mats)) + glove_mats(xs, hand, tip, gloves.get("wrist"), fingers, rolls)
     arm.surface(rows, mats)
     thumb = Part(arm.bones, "Glove", "arm")
     thumb.surface(
@@ -650,8 +662,9 @@ def leg_parts(s, side, stance, body, skirt, bottom, trainers, barefoot=False, sa
         side_panel(leg, faces, s, x, bottom)
     else:
         r = {"stout": 0.301, "plump": 0.245, "broad": 0.236, "wide": 0.245}.get(body, 0.211)
-        # Wide trousers gather over the shoe.
-        wide = 0.16 if shorts == "wide" else 0.0
+        # Wide trousers gather over the shoe. Flared ones are narrow at the thigh.
+        wide = {"wide": 0.16, "flared": 0.48}.get(shorts, 0.0)
+        r *= 0.92 if shorts == "flared" else 1
         faces = leg.loft(
             [
                 (z, r * (w + wide * step(0.9, 0.4, z)), r * (d + wide * step(0.9, 0.4, z)))
@@ -677,9 +690,9 @@ def leg_parts(s, side, stance, body, skirt, bottom, trainers, barefoot=False, sa
         # Thick knitted tubes, in three rolls.
         tube = Part(["LowerLeg." + side], "Warmers")
         rolls = [(0.17, 0.12)]
-        for z in (0.19, 0.28, 0.37):
+        for z in (0.19, 0.28, 0.37, 0.46, 0.55)[: bottom.get("rolls", 3)]:
             rolls += [(z, 0.176), (z + 0.03, 0.196), (z + 0.06, 0.196), (z + 0.085, 0.178)]
-        tube.loft([(z, r, r * 1.03) for z, r in [*rolls, (0.46, 0.12)]], x=x)
+        tube.loft([(z, r, r * 1.03) for z, r in [*rolls, (rolls[-1][0] + 0.005, 0.12)]], x=x)
         extra.append(tube)
     if bottom.get("socks"):
         # On the shin, so that the ankle can bend out of it. The shoe's collar hides the end.
@@ -695,6 +708,10 @@ def leg_parts(s, side, stance, body, skirt, bottom, trainers, barefoot=False, sa
             x=x,
         )
         extra.append(sock)
+    if bottom.get("anklets"):
+        ring = Part(["LowerLeg." + side], "Anklets")
+        ring.loft([(z, r, r) for z, r in ((0.27, 0.12), (0.27, 0.175), (0.30, 0.19), (0.34, 0.175), (0.34, 0.12))], x=x)
+        extra.append(ring)
     if sandals:
         return [leg, *extra, foot_part(side, x), sandal_part(side, x)]
     if barefoot:
