@@ -13,7 +13,12 @@ from mathutils import Quaternion, Vector
 # elbow points. The right hand mirrors it. `roll` turns the hand about the forearm. A pose with
 # "L" and "R" bends each arm in its own way, and leaves an arm that it doesn't name to the clips.
 POSES = {
-    "front": dict(hand=(0.06, -0.48, 1.29), elbow=(1.0, 0.25, -0.55), roll=0.6),
+    # One hand in the other. The elbows stay out to the sides and the hands up: seen from above,
+    # forearms that point down and forward make one big V.
+    "front": {
+        "L": dict(hand=(0.04, -0.62, 1.49), elbow=(1.0, -0.4, -0.2), roll=0.3),
+        "R": dict(hand=(0.08, -0.52, 1.44), elbow=(1.0, -0.4, -0.2), roll=0.3),
+    },
     "back": dict(hand=(0.09, 0.44, 1.28), elbow=(1.0, 0.55, -0.35), roll=-0.4),
     # Resting on the water, on either side of the chest.
     "swim": dict(hand=(0.47, -0.50, 1.69), elbow=(1.0, 0.45, 0.10), roll=0.2),

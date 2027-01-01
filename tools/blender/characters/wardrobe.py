@@ -410,7 +410,8 @@ def clothing_parts(recipe, build):
     if body == "potbelly" or recipe.get("belly"):
         pot_belly(parts, recipe.get("belly", 1.0))
     for s, side in ((1, "L"), (-1, "R")):
-        parts += arm_parts(s, side, sleeve, coat or jacket, body, top, recipe.get("gloves"))
+        folded = recipe.get("arms") in ("front", "back")
+        parts += arm_parts(s, side, sleeve, coat or jacket, body, top, recipe.get("gloves"), folded)
         parts += leg_parts(
             s,
             side,
@@ -427,7 +428,7 @@ def clothing_parts(recipe, build):
     return parts
 
 
-def arm_parts(s, side, sleeve, coat, body, top, gloves):
+def arm_parts(s, side, sleeve, coat, body, top, gloves, folded=False):
     """The rig's X axis points down the arm. Turn the thumb in toward the hip."""
     arm = Part(["UpperArm." + side, "LowerArm." + side], "Skin", "arm")
     stout = body == "stout"
@@ -480,17 +481,34 @@ def arm_parts(s, side, sleeve, coat, body, top, gloves):
         extra.append(band)
     if gloves:
         return [arm, *gloved_hand(arm, ring, rows, mats, end, reach, gloves, cuff + 0.02)]
-    rows += [
-        ring(end - 0.23, reach, 0.103),
-        ring(end - 0.16, reach, 0.112),
-        ring(end - 0.085, reach + 0.014, 0.105),
-        ring(end - 0.025, reach + 0.009, 0.075),
-        ring(end, reach - 0.01, 0.04),
-    ]
+    if folded:
+        # A rounder hand after a narrow wrist, so that two of them together still read as hands.
+        rows += [
+            ring(x, reach + off, r)
+            for x, off, r in (
+                (end - 0.27, 0.0, 0.092),
+                (end - 0.235, 0.0, 0.098),
+                (end - 0.18, 0.0, 0.132),
+                (end - 0.10, 0.008, 0.146),
+                (end - 0.02, 0.008, 0.128),
+                (end + 0.03, 0.004, 0.084),
+                (end + 0.045, 0.0, 0.03),
+            )
+        ]
+        grow = 1.3 * size
+    else:
+        rows += [
+            ring(end - 0.23, reach, 0.103),
+            ring(end - 0.16, reach, 0.112),
+            ring(end - 0.085, reach + 0.014, 0.105),
+            ring(end - 0.025, reach + 0.009, 0.075),
+            ring(end, reach - 0.01, 0.04),
+        ]
+        grow = size
     arm.surface(rows, mats + ["Skin"] * (len(rows) - 1 - len(mats)))
     arm.surface(
         [
-            ring(end + x * size, reach + off * size, r, f * size, 0.90)
+            ring(end + x * grow, reach + off * grow, r * grow / size, f * grow, 0.90)
             for x, off, r, f in (
                 (-0.226, -0.022, 0.052, 0.003),
                 (-0.167, -0.043, 0.070, 0.030),
