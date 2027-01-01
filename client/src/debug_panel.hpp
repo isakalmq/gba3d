@@ -32,9 +32,9 @@ class GameSession;
 
 /// The weathers the debug mode can show, those the 3D view draws; none: the game's own.
 inline constexpr emerald::WeatherKind DebugWeathers[] = {
-    emerald::WeatherKind::Rain,     emerald::WeatherKind::Thunderstorm, emerald::WeatherKind::Downpour,
-    emerald::WeatherKind::Shade,    emerald::WeatherKind::Drought,      emerald::WeatherKind::Ash,
-    emerald::WeatherKind::Sandstorm};
+    emerald::WeatherKind::Rain,      emerald::WeatherKind::Thunderstorm, emerald::WeatherKind::Downpour,
+    emerald::WeatherKind::Shade,     emerald::WeatherKind::Drought,      emerald::WeatherKind::Ash,
+    emerald::WeatherKind::Sandstorm, emerald::WeatherKind::Fog,          emerald::WeatherKind::Underwater};
 
 class DebugPanel : public godot::PanelContainer {
     GDCLASS(DebugPanel, godot::PanelContainer)

@@ -30,8 +30,11 @@ enum class EventKind : int {
     ObjectDespawned,
 };
 
-/// The event's name in JSON and logs ("map_changed").
-const char* event_name(EventKind k);
+constexpr auto names(Tag<EventKind>) {
+    return std::array{"sync",         "map_changed", "mode_changed", "screen_changed", "battle_started",
+                      "battle_ended", "text_opened", "text_changed", "text_closed",    "menu_opened",
+                      "menu_closed",  "menu_cursor", "player_step",  "object_spawned", "object_despawned"};
+}
 
 struct GameEvent {
     EventKind kind = EventKind::Sync;
@@ -40,8 +43,5 @@ struct GameEvent {
 
 /// The events between two snapshots; with no previous one, a sync.
 std::vector<GameEvent> diff(const Snapshot* prev, const Snapshot& cur);
-
-/// Events as JSON: [{"kind": k, "data": {key: value, ...}}], a direction as {"dir": n}.
-std::string events_json(const std::vector<GameEvent>& events);
 
 }  // namespace emerald

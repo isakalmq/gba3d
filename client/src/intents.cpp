@@ -38,7 +38,7 @@ std::string describe(const Intent& it) {
 }
 
 std::string describe(const GameEvent& e) {
-    std::string s = event_name(e.kind);
+    std::string s = name_of(e.kind);
     // by key, as the C# client showed them (they came to it as a JSON object)
     auto data = e.data;
     std::stable_sort(data.begin(), data.end(), [](const auto& a, const auto& b) { return a.first < b.first; });

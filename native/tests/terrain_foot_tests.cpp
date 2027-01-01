@@ -89,11 +89,10 @@ TEST_SUITE("data") {
                 in.tiles[6 * 2 + x].role = SurfaceRole::Ground;
             }
             const int x = mirrored ? 4 : 2;
-            bool submerged = false;
-            CHECK(terrain_corner(in, x, 2, submerged) == 1);
+            CHECK(CornerTiles(in, x, 2).height().height == 1);
             // without the next tier's corner it is the ground's
             in.tiles[6 * 1 + (mirrored ? 3 : 2)].role = SurfaceRole::Face;
-            CHECK(terrain_corner(in, x, 2, submerged) == 0);
+            CHECK(CornerTiles(in, x, 2).height().height == 0);
         }
     }
 

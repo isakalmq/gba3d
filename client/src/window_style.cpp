@@ -1,22 +1,20 @@
 #include "window_style.hpp"
 
 #include <algorithm>
-#include <cctype>
 #include <cmath>
 
-#include "json_read.hpp"
+#include "asset_json.hpp"
 
-#include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/style_box_flat.hpp>
-#include <godot_cpp/variant/utility_functions.hpp>
 
 using namespace godot;
+using emerald::Tag;
+using emerald::decode::optional;
+using emerald::decode::required;
 
 namespace gba3d {
 
 namespace {
-
-Color hex(const std::string& s) { return Color::html(String(s.c_str())); }
 
 Rect2 inset(Rect2 r, Vector2 d) { return Rect2(r.position + d, r.size - 2 * d); }
 
@@ -56,7 +54,6 @@ void WindowStyle::draw(CanvasItem* ci, Rect2 r, float px) const {
 
 const WindowStyle& WindowStyle::plain() {
     static const WindowStyle s{
-        "plain",
         {{Color::html("39414f"), 2, 2}, {Color::html("d8dce0"), 1, 1}},
         Color::html("fbfbf8"),
         Color::html("3b3d45"),
@@ -68,56 +65,39 @@ const WindowStyle& WindowStyle::plain() {
     return s;
 }
 
+constexpr auto fields(Tag<WindowStyle::Band>) {
+    using B = WindowStyle::Band;
+    return std::tuple{required("color", &B::color), required("side", &B::side), required("top", &B::top)};
+}
+constexpr auto fields(Tag<WindowStyle>) {
+    using S = WindowStyle;
+    return std::tuple{required("bands", &S::bands), required("page", &S::page),
+                      required("ink", &S::ink),     required("shadow", &S::shadow),
+                      required("arrow", &S::arrow), required("arrow_outline", &S::arrow_outline),
+                      optional("icon", &S::icon)};
+}
+constexpr auto fields(Tag<WindowStyles>) {
+    using S = WindowStyles;
+    return std::tuple{optional("line_px", &S::line_px),   required("frames", &S::frames),
+                      required("dialogue", &S::dialogue), required("menus", &S::menus),
+                      required("calls", &S::calls),       optional("map_popup", &S::map_popup),
+                      required("styles", &S::styles)};
+}
+
 const WindowStyle& WindowStyles::style_for(WindowKind kind, int frame) const {
-    auto r = rule_.find(kind);
-    std::string rule = r != rule_.end() ? r->second : "frame";
-    std::string name =
-        rule == "frame" ? "frame_" + std::to_string(std::clamp(frame, 0, std::max(0, frames - 1)) + 1) : rule;
-    auto s = styles_.find(name);
-    return s != styles_.end() ? s->second : WindowStyle::plain();
+    const std::string& rule = kind == WindowKind::Dialogue ? dialogue : kind == WindowKind::Menu ? menus : calls;
+    const int frame_number = std::clamp(frame, 0, std::max(0, frames - 1)) + 1;
+    const auto s = styles.find(rule == "frame" ? "frame_" + std::to_string(frame_number) : rule);
+    return s != styles.end() ? s->second : WindowStyle::plain();
 }
 
 const WindowStyle& WindowStyles::map_popup_style(const std::string& theme) const {
-    auto s = styles_.find(map_popup_prefix_ + theme);
-    return s != styles_.end() && !map_popup_prefix_.empty() ? s->second : style_for(WindowKind::Menu, 0);
+    const auto s = styles.find(map_popup + theme);
+    return s != styles.end() && !map_popup.empty() ? s->second : style_for(WindowKind::Menu, 0);
 }
 
 WindowStyles WindowStyles::load(const std::string& game_code) {
-    WindowStyles ws;
-    std::string code = game_code;
-    for (auto& c : code) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    String path = String("res://assets/ui/windows_") + code.c_str() + ".json";
-    if (!FileAccess::file_exists(path)) {
-        UtilityFunctions::push_warning("no window styles for ", game_code.c_str(), " (", path, ")");
-        return ws;
-    }
-    namespace J = json_read;
-    auto f = J::parse(FileAccess::get_file_as_string(path).utf8().get_data());
-    if (!f.is_object()) {
-        UtilityFunctions::push_error(path, ": not a JSON object");
-        return ws;
-    }
-    ws.line_px = J::number(f, "line_px", 16.f);
-    ws.frames = J::integer(f, "frames", 0);
-    ws.rule_[WindowKind::Dialogue] = J::string(f, "dialogue", "frame");
-    ws.rule_[WindowKind::Menu] = J::string(f, "menus", "frame");
-    ws.rule_[WindowKind::Call] = J::string(f, "calls", ws.rule_[WindowKind::Dialogue]);
-    ws.map_popup_prefix_ = J::string(f, "map_popup", "");
-    for (const auto& [name, s] : J::object(f, "styles").items()) {
-        WindowStyle style;
-        style.name = name;
-        for (const auto& b : J::array(s, "bands"))
-            style.bands.push_back(
-                {hex(J::string(b, "color", "000000")), J::number(b, "side", 0.f), J::number(b, "top", 0.f)});
-        style.page = hex(J::string(s, "page", "ffffff"));
-        style.ink = hex(J::string(s, "ink", "404040"));
-        style.shadow = hex(J::string(s, "shadow", "d0d0d0"));
-        style.arrow = hex(J::string(s, "arrow", "e00808"));
-        style.arrow_outline = hex(J::string(s, "arrow_outline", "404040"));
-        style.icon = J::string(s, "icon", "");
-        ws.styles_[name] = std::move(style);
-    }
-    return ws;
+    return load_game_json<WindowStyles>("res://assets/ui/windows_", game_code, "window styles");
 }
 
 }  // namespace gba3d

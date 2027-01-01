@@ -81,7 +81,7 @@ def find(maps, m, table) -> list[Overpass]:
     def deck(x: int, y: int) -> bool:
         """People stand on it: not a rail, a pillar or a shadow."""
         kind = part(x, y) or {}
-        return kind.get("deck", (kind.get("model") or {}).get("connected", False))
+        return kind.get("deck", "planks" in kind.get("model", ()))
 
     def ramp(x: int, y: int) -> bool:
         mid = m.metatile(x, y) if deck(x, y) else None

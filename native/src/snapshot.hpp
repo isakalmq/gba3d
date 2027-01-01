@@ -25,8 +25,7 @@ enum class Mode : int {
     Transition,  // warps, fades, map loads: nothing accepted, wait
 };
 
-/// The mode's name in JSON, events and logs: "overworld", "script"...
-const char* mode_name(Mode m);
+constexpr auto names(Tag<Mode>) { return std::array{"overworld", "script", "menu", "direct", "screen", "transition"}; }
 
 /// A plant that grows where it stands (a berry tree), as the game draws it now.
 struct PlantInfo {
@@ -80,7 +79,6 @@ struct PlayerInfo {
 /// Which window the game shows a field message in: the field's message box, or a phone call
 /// over the field (in Emerald the PokéNav's Match Call window).
 enum class TextKind : int { Message, Call };
-const char* text_kind_name(TextKind k);   // "message", "call"
 
 struct TextInfo {
     std::string full, shown;
@@ -97,6 +95,7 @@ struct TextInfo {
 /// The kinds of menu every Pokémon game has, and the game's own menus (Game: which one is
 /// MenuInfo::id).
 enum class MenuKind : int { YesNo, Multichoice, Start, Game };
+constexpr auto names(Tag<MenuKind>) { return std::array{"yesno", "multichoice", "start", "game"}; }
 
 /// An open menu: its kind, and for a menu of the game's own its id (in Emerald "pc_storage",
 /// "player_pc", "item_storage"); the cursor runs from min to max. Items are the options' labels
@@ -109,7 +108,7 @@ struct MenuInfo {
     std::vector<std::string> items;
     int left = -1, top = -1, width = 0, height = 0;
 };
-/// The menu's name in JSON and events: "yesno", "multichoice", "start", or a game menu's id.
+/// The menu's name in events: "yesno", "multichoice", "start", or a game menu's id.
 std::string menu_name(const MenuInfo& m);
 
 struct SaveInfoRow {
@@ -194,8 +193,6 @@ struct GroundMark {
     /// from `fade_from` (the game blinks them).
     int age = 0, life = 0, fade_from = 0;
 };
-/// The kind's name in JSON: "footprints", "deep_footprints", "tire_tracks", "ripple".
-const char* mark_kind_name(MarkKind k);
 
 /// The clouds the game mirrors in still water in some weather, drifting over the map. Each comes
 /// round again every `repeat_x` tiles across and `repeat_y` down, so there is one over water
@@ -217,7 +214,7 @@ struct Weather {
     WeatherKind kind = WeatherKind::None;
     /// How many drops fall, of the heaviest rain's.
     float rain = 0;
-    /// How much of the ash or sand there is in the air has come in, from 0 to 1.
+    /// How far the ash, sand, fog or the water's haze has come in, from 0 to 1.
     float haze = 0;
     /// How the game has coloured the field for it, each from 0 to 1: rain's dark (Shade has it too),
     /// a lightning bolt's light, and a drought's glare.
@@ -296,8 +293,5 @@ bool dialogue_frame_shown(Memory& mem, const Data& d);
 /// The snapshot of the game now (EmeraldReader, emerald_reader.hpp). `prev`, the previous snapshot if the game ran on from it,
 /// is needed for what describes a change (map_shift) and what carries over.
 Snapshot read_snapshot(Memory& mem, const Data& d, uint32_t frame = 0, const Snapshot* prev = nullptr);
-
-/// The snapshot as JSON (without the field composite and reference).
-std::string snapshot_json(const Snapshot& s);
 
 } // namespace emerald

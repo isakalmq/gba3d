@@ -52,7 +52,7 @@ TEST_CASE("a transform turns and scales as Godot's does") {
 }
 
 TEST_CASE("a cable reaches from one end to the other, no thicker for its length") {
-    const float a[3] = {1, 2, 3}, b[3] = {4, 6, 3};
+    const std::array<float, 3> a = {1, 2, 3}, b = {4, 6, 3};
     Xform t = Xform::between(a, b);
     auto at = [&](float x, float y, float z, int row) {
         return t.basis[row][0] * x + t.basis[row][1] * y + t.basis[row][2] * z + t.origin[row];
@@ -851,7 +851,7 @@ TEST_CASE("Pacifidlog's rafts float on the sea, with a house on them and logs be
     CHECK(std::tuple(f.body.x, f.body.y, f.body.width, f.body.height) == std::tuple(3, 5, 1, 2));
     // lying still, a log's top is at its rest height in the middle of its two tiles
     const auto still = gba3d::float_parts(f, 0, {f.body.rest, 0});
-    CHECK(still.log.origin[0] == doctest::Approx(3.5f + f.body.buoyancy.logs[0]));
+    CHECK(still.log.origin[0] == doctest::Approx(3.5f + f.body.buoyancy.offsets[0]));
     CHECK(still.log.origin[1] == doctest::Approx(f.surface + f.body.rest));
     CHECK(still.log.origin[2] == doctest::Approx(6));
     CHECK(still.foam.origin[1] == doctest::Approx(f.surface));

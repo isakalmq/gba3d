@@ -672,12 +672,16 @@ def parse_weather(root: Path) -> dict:
             raise SystemExit(f"the weather's colour steps: {pattern} not found")
         return int(found[1])
 
-    # ash and sand fade in to the same strength
+    # how strongly each kind is blended in, all the way in; underwater is the horizontal fog, thinner
+    blend = r"SetTargetBlendCoeffs\((\d+),"
     blends = {
-        step(rf"void {name}_Main\(void\).*?SetTargetBlendCoeffs\((\d+),", effects) for name in ("Ash", "Sandstorm")
+        "ash": step(rf"void Ash_Main\(void\).*?{blend}", effects),
+        "sandstorm": step(rf"void Sandstorm_Main\(void\).*?{blend}", effects),
+        "fog": step(rf"currWeather == WEATHER_FOG_HORIZONTAL\)\s*Weather_{blend}", effects),
+        "underwater": step(rf"currWeather == WEATHER_FOG_HORIZONTAL\)[^;]*;\s*else\s*Weather_{blend}", effects),
     }
-    if len(blends) != 1:
-        raise SystemExit(f"the weather's blends: ash and sand differ ({blends})")
+    if step(rf"void FogDiagonal_Main\(void\).*?{blend}", effects) != blends["fog"]:
+        raise SystemExit("the weather's blends: the two fogs differ")
 
     return {
         "kinds": {str(values[f"WEATHER_{name}"]): kind for name, kind in WEATHER_KINDS.items()},
@@ -685,7 +689,7 @@ def parse_weather(root: Path) -> dict:
         "dark_step": step(r"void Rain_InitVars\(void\)\s*{[^}]*targetColorMapIndex = (\d+);", effects),
         "flash_step": step(r"case THUNDER_STATE_SHORT_BOLT:.*?ApplyWeatherColorMapIfIdle\((\d+)\);", effects),
         "glare_step": step(r"FadeInScreen_Drought\(\) == FALSE\)\s*{\s*gWeatherPtr->colorMapIndex = (-\d+);", source),
-        "haze_blend": blends.pop(),
+        "haze_blends": blends,
         # while the screen fades in, the colours go straight to the weather's
         "fading_in": constants["WEATHER_PAL_STATE_SCREEN_FADING_IN"],
     }

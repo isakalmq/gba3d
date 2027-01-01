@@ -108,12 +108,15 @@ void WorldTerrain::build(const WorldPlan& plan, const MapGrid& grid, Vector3 wor
             auto edge_texture = [&](const GroundEdges& e) {
                 return ImageTexture::create_from_image(image(e.texels, e.width, e.height, Image::FORMAT_RGBA8));
             };
+            auto growth =
+                ImageTexture::create_from_image(image(plan.grass_growth, tin.width, tin.height, Image::FORMAT_RG8));
             Ref<ImageTexture> edges = edge_texture(plan.ground_edges);
             Ref<ImageTexture> palette =
                 ImageTexture::create_from_image(image(plan.ground_palette, plan.palette_width, 4, Image::FORMAT_RGBA8));
             for (const auto& material : {ground_, terrain_, water}) {
                 if (material.is_null()) continue;
                 material->set_shader_parameter("meadow", meadow);
+                material->set_shader_parameter("grass_growth", growth);
                 material->set_shader_parameter("ground_palette", palette);
                 const auto& tint = plan.sett_tint;
                 material->set_shader_parameter("sett_tint", Vector3(tint.r, tint.g, tint.b));

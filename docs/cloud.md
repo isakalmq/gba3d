@@ -9,7 +9,7 @@ and record without fetching tools first:
 | g++ 13, CMake, Ninja, ccache, `libmgba-dev` | apt | `make client`, `make test`; with ccache, what was compiled before is reused |
 | git, gcc, make, `libpng-dev`, `binutils-arm-none-eabi` | apt | `make rom` |
 | Python 3 with numpy, Pillow and scipy | apt (pip if missing) | `tools/*.py`, `make maps`, the height solver |
-| clang-format and clang-tidy 18, ruff (pinned) | apt, pip | `make lint`; the clone's pre-push hook (`core.hooksPath tools/git-hooks`) runs it |
+| clang-format and clang-tidy 18, ruff and lizard (pinned) | apt, pip | `make lint`; the clone's pre-push hook (`core.hooksPath tools/git-hooks`) runs it |
 | ffmpeg, Xvfb, Mesa | apt | screenshots (`xvfb-run godot ...`), `tools/record.sh` |
 | Godot 4.7.2 (standard build) | `/opt/godot`, `godot` on PATH | running, importing, exporting |
 | Godot 4.7.2 web and Linux export templates | `~/.local/share/godot/export_templates` | `make web`, desktop exports |

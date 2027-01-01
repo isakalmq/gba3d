@@ -2,6 +2,7 @@
 // tools/gen_emerald_data.py from the pret decomp and its symbol file.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -14,9 +15,12 @@
 
 #include "text.hpp"
 
+#include "enum_names.hpp"
+
 namespace emerald {
 
 enum class Dir : int { None = 0, South = 1, North = 2, West = 3, East = 4 };
+constexpr auto names(Tag<Dir>) { return std::array{"none", "south", "north", "west", "east"}; }
 
 /// The map buffer's format, which every Gen 3 game shares (include/fieldmap.h, global.fieldmap.h):
 /// gBackupMapLayout holds the map with MAP_OFFSET tiles of its neighbours around it, a u16
@@ -173,12 +177,11 @@ class Game;
 /// The marks people leave behind them: footprints in sand (deeper ones in deep sand), a bike's
 /// tire tracks, and ripples where they move on calm water.
 enum class MarkKind : int { Footprints, DeepFootprints, TireTracks, Ripple };
+constexpr auto names(Tag<MarkKind>) { return std::array{"footprints", "deep_footprints", "tire_tracks", "ripple"}; }
 
 /// What someone feels, as an icon over their head: "!" when a trainer sees the player, say.
 enum class Emote : int { None, Exclamation, Question, Heart };
-constexpr int EmoteCount = 4;
-/// The icon's name in the data and in JSON: "none", "exclamation", "question" or "heart".
-const char* emote_name(Emote e);
+constexpr auto names(Tag<Emote>) { return std::array{"none", "exclamation", "question", "heart"}; }
 
 /// The weather on the field. Shade is rain's dark with nothing falling.
 enum class WeatherKind : int {
@@ -195,9 +198,10 @@ enum class WeatherKind : int {
     Drought,
     Underwater
 };
-constexpr int WeatherKindCount = 12;
-/// The kind's name in the data and in JSON: "none", "clouds", "rain"...
-const char* weather_kind_name(WeatherKind k);
+constexpr auto names(Tag<WeatherKind>) {
+    return std::array{"none", "clouds",    "rain", "thunderstorm", "downpour", "snow",
+                      "ash",  "sandstorm", "fog",  "shade",        "drought",  "underwater"};
+}
 
 /// How the game's marks look and last (bpee.json's ground_marks): the sprite template of each
 /// kind, what its animations mean, and how long tracks and ripples stay.
@@ -225,7 +229,7 @@ struct WeatherData {
     std::map<int, WeatherKind> kinds;   // by the game's number
     int most_drops = 1;                 // how many drops the heaviest rain has
     int dark_step = 1, flash_step = 2, glare_step = -1;   // rain's dark, lightning, a drought
-    int haze_blend = 1;                 // the blend at which ash and sand are all the way in
+    std::map<WeatherKind, int> haze_blends;   // the blend at which ash, sand, fog... are all the way in
     int fading_in = 0;                  // the state in which the screen fades in with the weather on
 };
 
@@ -260,13 +264,12 @@ struct PlantData {
 /// one in the file.
 class Data {
 public:
-    /// Parse bpee.json's text. Throws std::runtime_error (or nlohmann's errors) if it isn't
+    /// Parse bpee.json's text. Throws std::runtime_error if it isn't
     /// valid, or lacks a symbol, constant or label the bridge reads.
     static Data parse(std::string_view json);
 
     std::string game_code;
     std::unordered_map<std::string, uint32_t> sym;
-    std::unordered_map<std::string, uint32_t> sym_sizes;
     /// Tileset names (gTileset_General, ...) by ROM address, for the tables keyed by tileset.
     std::unordered_map<uint32_t, std::string> tileset_names;
     /// The symbol of the tileset at a ROM address, or "" if none is known there.
@@ -274,7 +277,6 @@ public:
         auto it = tileset_names.find(address);
         return it != tileset_names.end() ? it->second : std::string();
     }
-    std::unordered_map<std::string, int> constants;
     std::unordered_map<std::string, int> mb;
     std::map<int, std::string> mb_names;
     std::set<int> surfable, encounter;
@@ -312,10 +314,8 @@ public:
     /// sym[name]; throws std::out_of_range naming the symbol if missing.
     uint32_t symbol(const std::string& name) const;
     /// The symbol's size in bytes; throws like symbol().
-    uint32_t sym_size(const std::string& name) const;
     int constant(const std::string& name) const;
     int behavior(const std::string& name) const;
-    std::optional<std::string> char_of(int code) const;
 
     std::string map_name(int group, int num) const;
     std::string code_name(uint32_t addr) const;

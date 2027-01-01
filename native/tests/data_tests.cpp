@@ -432,16 +432,16 @@ TEST_SUITE("data") {
                               "flowers.tall.pink"}) {
             CAPTURE(t);
             REQUIRE(objects.type(t));
-            CHECK(objects.type(t)->model);
+            CHECK_FALSE(objects.type(t)->drawn_as<Crate>());
         }
         for (const auto& p : objects.patterns()) CHECK(objects.type(p.type));
         CHECK(objects.type("unknown"));
-        CHECK_FALSE(objects.type("unknown")->model);
+        CHECK(objects.type("unknown")->drawn_as<Crate>());
         CHECK_FALSE(objects.type("unknown")->identified);
         CHECK(objects.type("pokemon_center")->identified);
         // most types are drawn; one that only says what its ground is isn't
-        CHECK(objects.type("bridge.logs")->drawn);
-        CHECK_FALSE(objects.type("water")->drawn);
+        CHECK_FALSE(objects.type("bridge.logs")->drawn_as<Undrawn>());
+        CHECK(objects.type("water")->drawn_as<Undrawn>());
         // a table naming a type the catalogue lacks doesn't parse
         CHECK_THROWS(ObjectMap::parse(
             object_types_json,
@@ -494,18 +494,18 @@ TEST_SUITE("data") {
 
     TEST_CASE("what floats says how it gives, and stands in water") {
         const ObjectType& logs = *Game::find("BPEE")->objects.type("logs");
-        REQUIRE(logs.buoyancy);
-        CHECK(logs.buoyancy->logs.size() == 2); // side by side, as drawn
+        REQUIRE(logs.drawn_as<LogsModel>());
+        CHECK(logs.drawn_as<LogsModel>()->offsets.size() == 2); // side by side, as drawn
         CHECK(logs.ground == ObjectType::Ground::Water);
         auto parse = [](const std::string& ground, const std::string& buoyancy) {
-            return ObjectMap::parse(R"({"types": {"logs": {"ground": ")" + ground +
-                                        R"(", "model": {"props": ["log"]}, "buoyancy": )" + buoyancy + "}}}",
-                                    R"({"patterns": []})", 512);
+            return ObjectMap::parse(
+                R"({"types": {"logs": {"ground": ")" + ground + R"(", "model": {"logs": "log", )" + buoyancy + "}}}}",
+                R"({"patterns": []})", 512);
         };
-        CHECK(parse("water", R"({"logs": [0], "girth": 0.1, "sink": 0.1})").type("logs")->buoyancy);
-        CHECK_THROWS(parse("level", R"({"logs": [0], "girth": 0.1, "sink": 0.1})"));
-        CHECK_THROWS(parse("water", R"({"logs": [], "girth": 0.1, "sink": 0.1})"));
-        CHECK_THROWS(parse("water", R"({"logs": [0], "girth": 0.1, "sink": 0.1, "damping": 2})"));
+        CHECK(parse("water", R"("offsets": [0], "girth": 0.1, "sink": 0.1)").type("logs")->drawn_as<LogsModel>());
+        CHECK_THROWS(parse("level", R"("offsets": [0], "girth": 0.1, "sink": 0.1)"));
+        CHECK_THROWS(parse("water", R"("offsets": [], "girth": 0.1, "sink": 0.1)"));
+        CHECK_THROWS(parse("water", R"("offsets": [0], "girth": 0.1, "sink": 0.1, "damping": 2)"));
     }
 
     TEST_CASE("a pattern can leave what its metatiles are part of to another") {
@@ -567,9 +567,13 @@ TEST_SUITE("data") {
         const ObjectType* type = objects.type("shallow_rock");
         CHECK(type->ground == ObjectType::Ground::Shallow);
         // the same rock as in the deep sea, without the darker water round it
-        REQUIRE(type->model);
-        CHECK(type->model->props == std::vector<std::string>{"overworld/sea_rock#sea_rock_shallow"});
-        CHECK(objects.type("sea_rock")->model->props == std::vector<std::string>{"overworld/sea_rock#sea_rock"});
+        const auto props = [&](const char* name) {
+            const auto* model = objects.type(name)->drawn_as<PropModel>();
+            REQUIRE(model);
+            return model->props;
+        };
+        CHECK(props("shallow_rock") == std::vector<std::string>{"overworld/sea_rock#sea_rock_shallow"});
+        CHECK(props("sea_rock") == std::vector<std::string>{"overworld/sea_rock#sea_rock"});
     }
 
     TEST_CASE("a grey rock in the sea is one object of its 2x2 block, standing in water") {
@@ -588,9 +592,9 @@ TEST_SUITE("data") {
             CHECK((rock->width == 2 && rock->height == 2 && !rock->fragment));
         }
         const ObjectType* type = objects.type("sea_rock");
-        REQUIRE(type->model);
-        CHECK(type->model->height_jitter > 0);
-        CHECK(objects.type("tree")->model->height_jitter == 0);
+        REQUIRE(type->placement());
+        CHECK(type->placement()->height_jitter > 0);
+        CHECK(objects.type("tree")->placement()->height_jitter == 0);
         CHECK(type->ground == ObjectType::Ground::Water);
         CHECK_FALSE(type->ground == ObjectType::Ground::Free);
         CHECK_FALSE(objects.type("tree")->ground == ObjectType::Ground::Water);
@@ -609,18 +613,17 @@ TEST_SUITE("data") {
         };
         CHECK_THROWS(parse(R"("deck": true)"));
         CHECK_THROWS(parse(R"("ground": "bridge", "objects_under": true)"));
-        CHECK(parse(R"("ground": "overpass", "deck": true, "objects_under": true)").type("x")->deck);
-        // by default people stand on a connected kit, and not on what stands beside it
-        CHECK(parse(R"("ground": "overpass", "model": {"props": ["x"], "connected": true})").type("x")->deck);
-        CHECK_FALSE(parse(R"("ground": "overpass", "model": {"props": ["x"]})").type("x")->deck);
-        CHECK_FALSE(parse(R"("ground": "overpass", "drawn": false)").type("x")->objects_under);
+        CHECK(parse(R"("ground": "overpass", "deck": true, "objects_under": true)").type("x")->has_deck());
+        // by default people stand on planks, and not on what stands beside it
+        CHECK(parse(R"("ground": "overpass", "model": {"planks": "x", "across": "y"})").type("x")->has_deck());
+        CHECK_FALSE(parse(R"("ground": "overpass", "model": {"props": ["x"]})").type("x")->has_deck());
+        CHECK_FALSE(parse(R"("ground": "overpass", "model": "nothing")").type("x")->objects_under);
     }
 
     TEST_CASE("objects: height variation cannot invert a model or split a connected kit") {
         const auto parse = [](const char* json) { return ObjectMap::parse(json, R"({"patterns": []})", 512); };
         CHECK_THROWS(parse(R"({"types":{"x":{"label":"X","model":{"props":["x"],"height_jitter":2}}}})"));
-        CHECK_THROWS(
-            parse(R"({"types":{"x":{"label":"X","model":{"props":["x"],"height_jitter":0.2,"connected":true}}}})"));
+        CHECK_THROWS(parse(R"({"types":{"x":{"label":"X","model":{"kit":"x","height_jitter":0.2}}}})"));
     }
 
     TEST_CASE("objects: Verdanturf fences connect on both axes and leave gaps clear") {

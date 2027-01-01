@@ -1,52 +1,52 @@
 {
- "_doc": "The object types the 3D view knows, for any game: what stands on a map (a tree, a sign, a Pokémon Center) and the model that dresses it. A game's mapping (objects_<game>.json) says which metatiles draw which type. A type without a model is drawn as a crossed-out crate the size of its footprint until it gets one: green for a type we know (identified, the default), white for the unknowns (identified: false), the blocked metatiles nobody has named yet. stand_height: how far above its tiles' ground people stand on it, in tiles (halfway up a flight of stairs, which stands on the foot of the cliff it climbs; on a bridge's deck). risers: where the steps of a flight of stairs up north rise, in tiles from each tile's south edge; people step up there. ground: level (the default), free (the terrain shapes its tiles), water (its tiles are drawn as the water it stands in) or bridge (its tiles are drawn as water at the level of the water beside it, and its model stands at the tiles' own height: a dock, a bridge) or overpass (a bridge people also pass under: the ground beside it carries on below, and its model stands at the height of the bridge's ends, or deck_height tiles above them). drawn: false for a type that only says what its ground is, with neither a model nor a crate. joins: the type whose connected kit its tile is part of. A connected model's across: one mesh of its kit per tile instead of the pieces, laid across the run and picked by the edges where the kit stops (turned: false keeps it as modelled); carries: a prop standing on it; waterline: its mesh at the water's surface under a bridge; across_low: the mesh for a bridge less than low_clearance tiles over its water, with no waterline. A dotted name is a variant (pokemon_center.rustboro) that a location override picks; it is a type of its own, with its own model or none. See docs/objects.md.",
+ "_doc": "The object types the 3D view knows, for any game: what stands on a map (a tree, a sign, a Pokémon Center) and the model that dresses it. A game's mapping (objects_<game>.json) says which metatiles draw which type. A type without a model is drawn as a crossed-out crate the size of its footprint until it gets one: green for a type we know (identified, the default), white for the unknowns (identified: false), the blocked metatiles nobody has named yet. stand_height: how far above its tiles' ground people stand on it, in tiles (halfway up a flight of stairs, which stands on the foot of the cliff it climbs; on a bridge's deck). risers: where the steps of a flight of stairs up north rise, in tiles from each tile's south edge; people step up there. ground: level (the default), free (the terrain shapes its tiles), water (its tiles are drawn as the water it stands in) or bridge (its tiles are drawn as water at the level of the water beside it, and its model stands at the tiles' own height: a dock, a bridge) or overpass (a bridge people also pass under: the ground beside it carries on below, and its model stands at the height of the bridge's ends, or deck_height tiles above them) or niche or burrow (cut into a rock face, which stays the terrain's). A model is one of these, by its first key: scene (a whole scene), props (meshes, one picked per object), heap (what hides in it scatters it), logs (afloat, they give under people), kit (six pieces picked by the neighbours it joins) or planks; nothing is for a type that only says what its ground is, or that the terrain draws. joins: the type whose kit its tile is part of. Planks' across: one mesh of the kit per tile, laid across the run and picked by the edges where the kit stops (turned: false keeps it as modelled); carries: a prop standing on it; waterline: its mesh at the water's surface under a bridge; across_low: the mesh for a bridge less than low_clearance tiles over its water, with no waterline. A dotted name is a variant (pokemon_center.rustboro) that a location override picks; it is a type of its own, with its own model or none. See docs/objects.md.",
  "types": {
   "tree": {
-   "label": "Tree", "ground": "free", "fragments": "hide",
+   "canopy": true, "label": "Tree", "ground": "free", "fragments": "hide",
    "model": {"props": ["nature/tree", "nature/tree_b"], "at": [1.0, 1.35], "ground": [0, 1], "scale": 0.97, "scale_jitter": 0.1, "nudge": 0.1, "turn": "random"}
   },
   "tree.behind": {
-   "label": "Tree behind something", "ground": "free", "fragments": "hide",
+   "canopy": true, "label": "Tree behind something", "ground": "free", "fragments": "hide",
    "model": {"props": ["nature/tree", "nature/tree_b"], "at": [1.0, 1.35], "ground": [0, 0], "scale": 0.97, "scale_jitter": 0.1, "nudge": 0.1, "turn": "random"}
   },
   "evergreen": {
-   "label": "Small evergreen", "ground": "free",
+   "canopy": true, "label": "Small evergreen", "ground": "free",
    "model": {"props": ["overworld/evergreen"], "scale_jitter": 0.045, "turn": "random"}
   },
   "evergreen.crown": {
-   "label": "Crown of the small evergreen a tile to the south", "ground": "free", "drawn": false
+   "canopy": true, "label": "Crown of the small evergreen a tile to the south", "ground": "free", "model": "nothing"
   },
   "tree.secret": {
-   "label": "Tree a secret base can be made in", "fragments": "hide",
+   "canopy": true, "label": "Tree a secret base can be made in", "fragments": "hide",
    "model": {"props": ["overworld/secret_tree"], "at": [1.0, 1.3], "ground": [0, 1], "scale_jitter": 0.04, "turn": "random"}
   },
   "shrub.secret": {
    "label": "Shrub a secret base can be made in", "fragments": "hide", "model": {"props": ["overworld/secret_shrub"]}
   },
   "cave.secret": {
-   "label": "Niche in a cliff that a secret base can be made in", "ground": "cliff", "opening": "niche"
+   "label": "Niche in a cliff that a secret base can be made in", "ground": "niche", "model": "nothing"
   },
   "cave.secret.open": {
-   "label": "Way into a secret base in a cliff", "ground": "cliff", "opening": "burrow"
+   "label": "Way into a secret base in a cliff", "ground": "burrow", "model": "nothing"
   },
   "tree.fallarbor": {
-   "label": "Fallarbor's clipped tree", "ground": "free", "fragments": "hide",
+   "canopy": true, "label": "Fallarbor's clipped tree", "ground": "free", "fragments": "hide",
    "model": {"props": ["overworld/fallarbor_tree"], "at": [1.0, 1.65], "ground": [0, 1], "scale_jitter": 0.06}
   },
   "tree.mossdeep": {
-   "label": "Mossdeep's clipped tree", "ground": "free", "fragments": "hide",
+   "canopy": true, "label": "Mossdeep's clipped tree", "ground": "free", "fragments": "hide",
    "model": {"props": ["overworld/mossdeep_tree"], "at": [1.0, 1.6], "ground": [0, 1], "scale_jitter": 0.06, "turn": "random"}
   },
   "tree.mossdeep.water": {
-   "label": "Mossdeep's clipped tree in shallow water", "ground": "shallow",
+   "canopy": true, "label": "Mossdeep's clipped tree in shallow water", "ground": "shallow",
    "model": {"props": ["overworld/mossdeep_tree"], "at": [1.0, 0.6], "scale_jitter": 0.06, "turn": "random"}
   },
   "tree.mossdeep.big": {
-   "label": "Mossdeep's big clipped tree", "ground": "free",
+   "canopy": true, "label": "Mossdeep's big clipped tree", "ground": "free",
    "model": {"props": ["overworld/mossdeep_tree_big"], "at": [1.5, 2.3], "ground": [1, 2], "turn": "random"}
   },
   "tree.dewford": {
-   "label": "Dewford's slim tree", "ground": "free", "fragments": "hide",
+   "canopy": true, "label": "Dewford's slim tree", "ground": "free", "fragments": "hide",
    "model": {"props": ["overworld/dewford_tree"], "at": [0.5, 1.6], "ground": [0, 1], "scale_jitter": 0.06, "turn": "random"}
   },
   "rock.brown": {
@@ -69,7 +69,7 @@
    "label": "Small rock of pale cliff stone", "model": {"props": ["overworld/pale_stone"]}
   },
   "ash_heap": {
-   "label": "Heap of volcanic ash", "model": {"props": ["overworld/ash_heap"], "flat": true}, "scatters": true
+   "label": "Heap of volcanic ash", "model": {"heap": "overworld/ash_heap", "flat": true}
   },
   "crater": {
    "label": "Small crater", "model": {"props": ["overworld/crater"], "at": [1.5, 1.5], "flat": true}
@@ -112,23 +112,23 @@
   },
   "hedge": {
    "label": "Hedge",
-   "model": {"props": ["overworld/hedge"], "connected": true}
+   "model": {"kit": "overworld/hedge"}
   },
   "fence": {
    "label": "Fence",
-   "model": {"props": ["overworld/fence"], "connected": true}
+   "model": {"kit": "overworld/fence"}
   },
   "fence.rustboro": {
    "label": "Rustboro's iron railing",
-   "model": {"props": ["overworld/iron_fence"], "connected": true}
+   "model": {"kit": "overworld/iron_fence"}
   },
   "fence.lilycove": {
    "label": "Lilycove's blue railing",
-   "model": {"props": ["overworld/blue_fence"], "connected": true}
+   "model": {"kit": "overworld/blue_fence"}
   },
   "fence.mauville": {
    "label": "Mauville's log fence",
-   "model": {"props": ["overworld/log_fence"], "connected": true}
+   "model": {"kit": "overworld/log_fence"}
   },
   "sign": {
    "label": "Sign",
@@ -153,7 +153,7 @@
    "model": {"props": ["overworld/cave_entrance#ash"]}
   },
   "boulder": {
-   "label": "Boulder", "ground": "boulder", "fragments": "terrain"
+   "label": "Boulder", "ground": "boulder", "fragments": "terrain", "model": "nothing"
   },
   "stairs": {
    "label": "Stairs", "stand_height": 0.5, "risers": [0.35, 0.85],
@@ -170,50 +170,50 @@
   },
   "bridge": {
    "label": "Wooden bridge", "ground": "bridge", "stand_height": 0.2,
-   "model": {"props": ["overworld/bridge"], "connected": true, "across": "planks", "waterline": "ripples", "across_low": "planks_low", "low_clearance": 0.5}
+   "model": {"planks": "overworld/bridge", "across": "planks", "waterline": "ripples", "across_low": "planks_low", "low_clearance": 0.5}
   },
   "bridge.logs": {
    "label": "Log bridge", "ground": "overpass", "stand_height": 0.37,
-   "model": {"props": ["overworld/log_bridge"], "connected": true, "across": "logs"}
+   "model": {"planks": "overworld/log_bridge", "across": "logs"}
   },
   "bridge.cycling": {
    "label": "Raised cycling road", "ground": "overpass", "deck_height": 2,
-   "model": {"props": ["overworld/cycling_road"], "connected": true, "across": "deck", "turned": false}
+   "model": {"planks": "overworld/cycling_road", "across": "deck", "turned": false}
   },
   "bridge.cycling.sign": {
    "label": "Sign on a raised cycling road", "ground": "overpass", "joins": "bridge.cycling",
-   "model": {"props": ["overworld/cycling_road"], "connected": true, "across": "deck", "turned": false, "carries": "overworld/sign"}
+   "model": {"planks": "overworld/cycling_road", "across": "deck", "turned": false, "carries": "overworld/sign"}
   },
   "bridge.cycling.pillar": {
    "label": "Pillar of a raised cycling road", "ground": "overpass",
    "model": {"props": ["overworld/cycling_road"]}
   },
   "bridge.cycling.side": {
-   "label": "Rail or side of a raised cycling road", "ground": "overpass", "drawn": false
+   "label": "Rail or side of a raised cycling road", "ground": "overpass", "model": "nothing"
   },
   "bridge.rope": {
    "label": "Rope bridge between tree houses", "ground": "overpass", "deck_height": 2, "objects_under": true,
-   "model": {"props": ["overworld/rope_bridge"], "connected": true, "across": "slats"}
+   "model": {"planks": "overworld/rope_bridge", "across": "slats"}
   },
   "bridge.rail": {
    "label": "Rail for the Acro Bike", "ground": "overpass", "deck": true, "stand_height": 0.06,
    "model": {"props": ["overworld/acro_rail"]}
   },
   "bridge.shadow": {
-   "label": "Water by a bridge", "ground": "overpass", "drawn": false
+   "label": "Water by a bridge", "ground": "overpass", "model": "nothing"
   },
   "roof.back": {
-   "label": "Ground behind a building, under the far edge of its roof", "drawn": false
+   "label": "Ground behind a building, under the far edge of its roof", "model": "nothing"
   },
   "water": {
-   "label": "Water that is plain ground to the game", "ground": "water", "drawn": false
+   "label": "Water that is plain ground to the game", "ground": "water", "model": "nothing"
   },
   "water.shallow": {
-   "label": "Shallow water under the edge of an object that stands beside it", "ground": "shallow", "drawn": false
+   "label": "Shallow water under the edge of an object that stands beside it", "ground": "shallow", "model": "nothing"
   },
   "raft": {
    "label": "Raft of reeds", "ground": "water", "stand_height": 0.4,
-   "model": {"props": ["overworld/raft"], "connected": true, "across": "reeds", "turned": false}
+   "model": {"planks": "overworld/raft", "across": "reeds", "turned": false}
   },
   "raft.steps": {
    "label": "Steps from a raft down to the water", "ground": "water", "stand_height": 0.2,
@@ -221,8 +221,7 @@
   },
   "logs": {
    "label": "Floating logs that sink under people", "ground": "water", "stand_height": 0.13,
-   "model": {"props": ["overworld/floating_logs"]},
-   "buoyancy": {"logs": [-0.25, 0.25], "girth": 0.155, "sink": 0.15, "tilt": 0.16, "bob": 0.85, "damping": 0.4}
+   "model": {"logs": "overworld/floating_logs", "offsets": [-0.25, 0.25], "girth": 0.155, "sink": 0.15, "tilt": 0.16, "bob": 0.85, "damping": 0.4}
   },
   "house.pacifidlog": {
    "label": "Pacifidlog house", "model": {"scene": "overworld/pacifidlog_house", "at": [1.5, 0.5]}
@@ -266,7 +265,7 @@
    "model": {"props": ["overworld/treehouse"]}
   },
   "tree.fortree": {
-   "label": "Fortree's giant tree", "ground": "free",
+   "canopy": true, "label": "Fortree's giant tree", "ground": "free",
    "model": {"props": ["overworld/fortree_tree"], "at": [0.5, 1.0]}
   },
   "lamppost": {
@@ -460,7 +459,7 @@
    "label": "Pokémon League", "stand_height": 0.1, "model": {"scene": "overworld/pokemon_league", "at": [5.5, 4.5]}
   },
   "pokemon_league.porch": {
-   "label": "Pokémon League's porch", "stand_height": 0.1, "drawn": false
+   "label": "Pokémon League's porch", "stand_height": 0.1, "model": "nothing"
   },
   "gate.league": {
    "label": "Gate on the way to the League", "model": {"props": ["overworld/league_gate#wide"], "at": [3.5, 4.0], "flat": true}
@@ -469,7 +468,7 @@
    "label": "Narrow gate on the way to the League", "model": {"props": ["overworld/league_gate#narrow"], "at": [2.5, 4.0], "flat": true}
   },
   "wall.cobble": {
-   "label": "Cobblestone wall", "model": {"props": ["overworld/cobble_wall"], "connected": true}
+   "label": "Cobblestone wall", "model": {"kit": "overworld/cobble_wall"}
   },
   "flowers.low.pink": {
    "label": "Low pink and orange flowers",
@@ -639,7 +638,7 @@
    "label": "Trainer Hill's gate in the cliff", "ground": "recess", "model": {"scene": "overworld/trainer_hill_gate"}
   },
   "trainer_hill.gate.around": {
-   "label": "Rock beside and over Trainer Hill's gate", "ground": "free", "drawn": false
+   "label": "Rock beside and over Trainer Hill's gate", "ground": "free", "model": "nothing"
   },
   "battle_tower": {
    "label": "Battle Tower", "model": {"scene": "overworld/battle_tower", "at": [8.5, 13.5]}
@@ -660,7 +659,7 @@
    "label": "Arch over the Battle Frontier's road", "model": {"scene": "overworld/frontier_arch", "at": [2.5, -0.5], "flat": true}
   },
   "footprint": {
-   "label": "Ground that the building behind it stands out over", "drawn": false
+   "label": "Ground that the building behind it stands out over", "model": "nothing"
   },
   "flower_trough": {
    "label": "Trough of red flowers", "model": {"props": ["overworld/flower_trough"], "flat": true}

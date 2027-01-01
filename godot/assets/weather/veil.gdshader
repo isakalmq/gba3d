@@ -1,16 +1,19 @@
-// The dust of a sandstorm (WorldWeather): one thin veil over the whole picture, not sheets in the world, which
-// would cut trees and houses in a hard line. Its gusts lie on the ground the camera looks at, so they pass
+// The dust of a sandstorm, or fog (WorldWeather): one thin veil over the whole picture, not sheets in the world, which
+// would cut trees and houses in a hard line. Its banks lie on the ground the camera looks at, so they pass
 // over the map with the wind and stay with it when the camera moves.
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled;
 
 uniform vec3 focus;       // what the camera looks at
 uniform vec2 wind;        // east and south, tiles a second
+uniform vec2 bank;        // how long and how broad a bank is, in tiles
+uniform float between;    // how much there is between the banks
+uniform float near;       // and round the player
+uniform vec2 reach;       // tiles from the player: where it starts to thicken, and is as thick as it gets
+uniform float lift;       // how high over the ground a second layer floats, in tiles
 uniform vec3 colour;
 uniform float opacity;
 uniform float now;        // seconds
-
-const float CLEAR = 1.5, FULL = 5.0;   // tiles from the player: where it starts to thicken, and is as thick as it gets
 
 varying vec3 ray;
 
@@ -34,14 +37,20 @@ void vertex() {
 	POSITION = vec4(corner, 0.0, 1.0);
 }
 
+// The point of a level `up` over the ground that this pixel looks at.
+vec2 level(vec3 eye, vec3 way, float up) {
+	float down = min(way.y, -0.05 * length(way));
+	return eye.xz + way.xz * (focus.y + up - eye.y) / down;
+}
+
 void fragment() {
-	float down = min(ray.y, -0.05 * length(ray));
-	vec2 at = CAMERA_POSITION_WORLD.xz + ray.xz * (focus.y - CAMERA_POSITION_WORLD.y) / down;
-	vec2 along = normalize(wind);
-	// gusts, long the way the wind blows
-	vec2 p = vec2(dot(at, along) - now * length(wind) * 0.6, dot(at, vec2(-along.y, along.x)));
-	float gust = 0.6 * noise(p * vec2(0.13, 0.42)) + 0.4 * noise(p * vec2(0.31, 1.1) + 17.3);
-	float clear = smoothstep(CLEAR, FULL, distance(at, focus.xz));
+	vec2 at = level(CAMERA_POSITION_WORLD, ray, 0.0), above = level(CAMERA_POSITION_WORLD, ray, lift);
+	vec2 along = normalize(wind), across = vec2(-along.y, along.x);
+	float gone = now * length(wind);
+	// banks, long the way the wind blows
+	float thick = 0.6 * noise(vec2(dot(at, along) - gone, dot(at, across)) / bank)
+			+ 0.4 * noise(vec2(dot(above, along) - gone * 1.25, dot(above, across)) / (bank * 0.4) + 17.3);
+	float clear = smoothstep(reach.x, reach.y, distance(at, focus.xz));
 	ALBEDO = colour;
-	ALPHA = opacity * mix(0.35, 1.0, smoothstep(0.25, 0.75, gust)) * mix(0.25, 1.0, clear);
+	ALPHA = opacity * mix(between, 1.0, smoothstep(0.25, 0.75, thick)) * mix(near, 1.0, clear);
 }

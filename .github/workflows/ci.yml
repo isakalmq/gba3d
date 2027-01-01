@@ -69,11 +69,12 @@ jobs:
 
       - name: Install the linters
         run: |
-          eval "$(grep -E '^(CLANG_VERSION|RUFF_VERSION)=' tools/setup_cloud.sh)"
+          eval "$(grep -E '^(CLANG_VERSION|RUFF_VERSION|LIZARD_VERSION)=' tools/setup_cloud.sh)"
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends \
             clang-format-$CLANG_VERSION clang-tidy-$CLANG_VERSION cmake ninja-build libmgba-dev
           pipx install "ruff==$RUFF_VERSION"
+          pipx install "lizard==$LIZARD_VERSION"
 
       # A PR is compared with its base; a push with the commit before it (with its parent when
       # that is unknown, as for a tag).

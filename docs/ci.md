@@ -8,7 +8,7 @@ builds.
 
 | Job | Runs on | Does |
 |---|---|---|
-| `lint` | PRs, main, tags | `tools/lint.sh` (as `make lint`): the AGENTS.md rules (`tools/check_rules.py`), ruff and ruff format, and clang-format and clang-tidy on the C++ and bridge files the PR or push changed. No ROM or build: it reports in about a minute |
+| `lint` | PRs, main, tags | `tools/lint.sh` (as `make lint`): the AGENTS.md rules (`tools/check_rules.py`), function sizes (`tools/check_functions.py`), ruff and ruff format, and clang-format and clang-tidy on the C++ and bridge files the PR or push changed. No ROM or build: it reports in about a minute |
 | `models` | PRs and pushes that change `tools/blender/` or `godot/assets/` | `tools/check_blender_exports.py`: re-exports the overworld, Littleroot and interior models with headless Blender and fails when a committed `.glb` isn't what its script makes now (compared as triangles, materials and nodes, since Blender versions write different bytes) |
 | `test` | PRs, main, tags | `make rom`, `make test` (every suite) and `make client-test` |
 | `data` | PRs, main, tags | `make rom`, `make check-data` (the generated game data must match its generators) and `make tools-test` (the Python tools' tests) |

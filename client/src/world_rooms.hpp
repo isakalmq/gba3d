@@ -39,7 +39,7 @@ struct RoomLight {
 /// rectangle [x0, z0] .. [x1, z1], just above it.
 struct FloorShade {
     std::string image;
-    std::vector<float> rect;
+    std::array<float, 4> rect{};
     float height = 0;
 };
 

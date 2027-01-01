@@ -1,6 +1,5 @@
 #include "world_rooms.hpp"
 
-#include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/plane_mesh.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
@@ -9,11 +8,13 @@
 #include <godot_cpp/core/math.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
-#include "json_read.hpp"
+#include "asset_json.hpp"
 #include "world_meshes.hpp"
 
 using namespace godot;
-using namespace emerald;
+using emerald::Tag;
+using emerald::decode::optional;
+using emerald::decode::required;
 
 namespace gba3d {
 
@@ -25,41 +26,28 @@ Transform3D place(Vector3 at, float yaw, float scale) {
 
 }  // namespace
 
+constexpr auto fields(Tag<RoomPiece>) {
+    using P = RoomPiece;
+    return std::tuple{required("name", &P::name), required("position", &P::position), optional("yaw", &P::yaw),
+                      optional("scale", &P::scale), optional("light", &P::light)};
+}
+constexpr auto fields(Tag<RoomLight>) {
+    using L = RoomLight;
+    return std::tuple{required("image", &L::image), required("range", &L::range), required("sun", &L::sun)};
+}
+constexpr auto fields(Tag<FloorShade>) {
+    using F = FloorShade;
+    return std::tuple{required("image", &F::image), required("rect", &F::rect), required("height", &F::height)};
+}
+constexpr auto fields(Tag<RoomFile>) {
+    using R = RoomFile;
+    return std::tuple{required("map", &R::map), required("pieces", &R::pieces), optional("light", &R::light),
+                      optional("floor_shade", &R::floor_shade), emerald::decode::Unread{"source"}};
+}
+
 std::optional<RoomFile> load_room(const std::string& map) {
-    String path = String(InteriorAssets) + "rooms/" + gstr(map) + ".json";
-    if (!FileAccess::file_exists(path)) return std::nullopt;
-    namespace J = json_read;
-    auto j = J::parse(FileAccess::get_file_as_string(path).utf8().get_data());
-    if (!j.is_object()) {
-        UtilityFunctions::push_warning("room file ", path, ": not a JSON object");
-        return std::nullopt;
-    }
-    RoomFile room;
-    room.map = J::string(j, "map", "");
-    for (const auto& p : J::array(j, "pieces")) {
-        RoomPiece piece;
-        piece.name = J::string(p, "name", "");
-        auto pos = J::numbers(p, "position");
-        if (piece.name.empty() || pos.size() != 3) {
-            UtilityFunctions::push_warning("room file ", path, ": a piece needs a name and a position [x, y, z]");
-            return std::nullopt;
-        }
-        piece.position = Vector3(pos[0], pos[1], pos[2]);
-        piece.yaw = J::number(p, "yaw", 0.f);
-        piece.scale = J::number(p, "scale", 1.f);
-        if (const auto& places = J::field(p, "light"); places.is_object())
-            for (const auto& [mesh, place] : places.items())
-                if (auto r = J::numbers(places, mesh.c_str()); r.size() == 4)
-                    piece.light[mesh] = Vector4(r[0], r[1], r[2], r[3]);
-        room.pieces.push_back(std::move(piece));
-    }
-    if (const auto& fs = J::field(j, "floor_shade"); fs.is_object())
-        room.floor_shade = FloorShade{J::string(fs, "image", ""), J::numbers(fs, "rect"), J::number(fs, "height", 0.f)};
-    if (const auto& l = J::field(j, "light"); l.is_object())
-        if (auto sun = J::numbers(l, "sun"); sun.size() == 3)
-            room.light =
-                RoomLight{J::string(l, "image", ""), J::number(l, "range", 1.f), Vector3(sun[0], sun[1], sun[2])};
-    return room;
+    const String path = String(InteriorAssets) + "rooms/" + gstr(map) + ".json";
+    return FileAccess::file_exists(path) ? load_json<RoomFile>(path) : std::nullopt;
 }
 
 void build_room(const RoomFile& room, WorldModels& models, WorldLighting& lighting, WorldDoors& doors,

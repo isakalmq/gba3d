@@ -6,253 +6,237 @@
 #include <set>
 #include <sstream>
 #include <stdexcept>
-#include <unordered_set>
-
-#include "nlohmann/json.hpp"
-#include "tiles.hpp"
 
 namespace emerald {
 
-namespace {
-using Json = nlohmann::json;
+// -- what the files look like (decode.hpp) ----------------------------------------------------
 
-ObjectModel parse_model(const std::string& type, const Json& m) {
-    ObjectModel out;
-    if (auto p = m.find("props"); p != m.end())
-        for (const auto& v : *p) out.props.push_back(v.get<std::string>());
-    out.scene = m.value("scene", "");
-    if (out.props.empty() == out.scene.empty())
-        throw std::runtime_error("object type " + type + ": a model has props or a scene");
-    if (auto a = m.find("at"); a != m.end()) out.at_x = a->at(0).get<float>(), out.at_z = a->at(1).get<float>();
-    if (auto g = m.find("ground"); g != m.end()) out.ground_cell = std::pair{g->at(0).get<int>(), g->at(1).get<int>()};
-    out.scale = m.value("scale", 1.f);
-    out.scale_jitter = m.value("scale_jitter", 0.f);
-    out.height_jitter = m.value("height_jitter", 0.f);
-    if (out.height_jitter < 0 || out.height_jitter >= 2)
-        throw std::runtime_error("object type " + type + ": height_jitter must keep the vertical scale positive");
-    out.nudge = m.value("nudge", 0.f);
-    std::string turn = m.value("turn", "none");
-    if (turn != "none" && turn != "random")
-        throw std::runtime_error("object type " + type + ": turn is none or random");
-    out.random_turn = turn == "random";
-    out.flat = m.value("flat", false);
-    out.sways_from = m.value("sways_from", 0.f);
-    out.connected = m.value("connected", false);
-    if (out.connected && (out.props.empty() || out.random_turn || out.nudge || out.scale_jitter || out.height_jitter ||
-                          out.scale != 1 || out.at_x != 0.5f || out.at_z != 0.5f))
-        throw std::runtime_error("object type " + type + ": connected props must stay centred and tile-sized");
-    out.across = m.value("across", "");
-    if (!out.across.empty() && !out.connected)
-        throw std::runtime_error("object type " + type + ": only a connected kit lays a mesh across its run");
-    out.turned = m.value("turned", true);
-    if (auto c = m.find("cable"); c != m.end()) {
-        const auto& at = c->at("at");
-        out.cable = {at.at(0).get<float>(), at.at(1).get<float>(), at.at(2).get<float>(), c->at("mesh")};
-    }
-    out.carries = m.value("carries", "");
-    if (!out.carries.empty() && out.across.empty())
-        throw std::runtime_error("object type " + type + ": only a tile of an across mesh carries a prop");
-    out.waterline = m.value("waterline", "");
-    if (!out.waterline.empty() && out.across.empty())
-        throw std::runtime_error("object type " + type + ": a waterline mesh goes with an across mesh");
-    out.across_low = m.value("across_low", "");
-    out.low_clearance = m.value("low_clearance", 0.f);
-    if (!out.across_low.empty() && out.across.empty())
-        throw std::runtime_error("object type " + type + ": a low across mesh goes with an across mesh");
-    return out;
+using decode::optional;
+using decode::required;
+
+constexpr auto names(Tag<Placement::Turn>) { return std::array{"none", "random"}; }
+constexpr auto names(Tag<ObjectType::Fragments>) { return std::array{"crate", "hide", "terrain"}; }
+constexpr auto names(Tag<ObjectType::Ground>) {
+    return std::array{"level",   "free",   "water",    "shallow", "bridge",
+                      "boulder", "recess", "overpass", "niche",   "burrow"};
 }
 
-Sway parse_sway(const Json& s) {
-    Sway out;
-    out.frames = s.at("frames").get<int>();
-    for (const auto& step : s.at("steps")) out.steps.emplace_back(step.at(0).get<float>(), step.at(1).get<float>());
-    if (auto runs = s.find("runs"); runs != s.end())
-        for (const auto& first : *runs) out.runs.push_back(std::stoi(first.get<std::string>(), nullptr, 16));
-    out.variants = s.value("variants", 1);
-    if (out.frames < 1 || out.variants < 1 || out.steps.empty() || out.steps.size() > Sway::MaxSteps)
-        throw std::runtime_error("a sway has 1 to 32 steps, of a frame or more each");
-    return out;
+constexpr auto fields(Tag<Fastening>) {
+    return std::tuple{required("at", &Fastening::at), required("mesh", &Fastening::mesh)};
+}
+/// A placed model's own fields, and its Placement's.
+constexpr auto placed(auto... own) {
+    return std::tuple{own...,
+                      optional("at", &Placement::at),
+                      optional("ground", &Placement::ground_cell),
+                      optional("scale", &Placement::scale),
+                      optional("scale_jitter", &Placement::scale_jitter),
+                      optional("height_jitter", &Placement::height_jitter),
+                      optional("nudge", &Placement::nudge),
+                      optional("turn", &Placement::turn),
+                      optional("flat", &Placement::flat),
+                      optional("cable", &Placement::cable)};
+}
+constexpr auto fields(Tag<Crate>) { return std::tuple{}; }
+constexpr auto fields(Tag<Undrawn>) { return std::tuple{}; }
+constexpr auto fields(Tag<SceneModel>) { return placed(required(SceneModel::Name, &SceneModel::scene)); }
+constexpr auto fields(Tag<PropModel>) {
+    return placed(required(PropModel::Name, &PropModel::props), optional("sways_from", &PropModel::sways_from));
+}
+constexpr auto fields(Tag<HeapModel>) { return placed(required(HeapModel::Name, &HeapModel::heap)); }
+constexpr auto fields(Tag<KitModel>) { return std::tuple{required(KitModel::Name, &KitModel::kit)}; }
+constexpr auto fields(Tag<PlanksModel>) {
+    using P = PlanksModel;
+    return std::tuple{required(P::Name, &P::planks),
+                      required("across", &P::across),
+                      optional("turned", &P::turned),
+                      optional("carries", &P::carries),
+                      optional("waterline", &P::waterline),
+                      optional("across_low", &P::across_low),
+                      optional("low_clearance", &P::low_clearance)};
+}
+constexpr auto fields(Tag<LogsModel>) {
+    using L = LogsModel;
+    return std::tuple{required(L::Name, &L::logs),     required("offsets", &L::offsets), required("girth", &L::girth),
+                      required("sink", &L::sink),      optional("tilt", &L::tilt),       optional("bob", &L::bob),
+                      optional("damping", &L::damping)};
+}
+constexpr auto fields(Tag<ObjectType>) {
+    using T = ObjectType;
+    return std::tuple{optional("label", &T::label),
+                      optional("ground", &T::ground),
+                      optional("fragments", &T::fragments),
+                      optional("wet", &T::wet),
+                      optional("canopy", &T::canopy),
+                      optional("stand_height", &T::stand_height),
+                      optional("risers", &T::risers),
+                      optional("deck", &T::deck),
+                      decode::Unread{"deck_height"},   // the height solver's (tools/heights/overpasses.py)
+                      optional("objects_under", &T::objects_under),
+                      optional("model", &T::model),
+                      optional("joins", &T::joins),
+                      optional("identified", &T::identified)};
+}
+constexpr auto fields(Tag<Sway>) {
+    return std::tuple{required("types", &Sway::types), required("steps", &Sway::steps),
+                      required("frames", &Sway::frames), optional("runs", &Sway::runs),
+                      optional("variants", &Sway::variants)};
+}
+constexpr auto fields(Tag<ObjectMap::Pattern>) {
+    using P = ObjectMap::Pattern;
+    return std::tuple{required("type", &P::type),         required("rows", &P::rows),
+                      optional("primary", &P::primary),   optional("secondary", &P::secondary),
+                      optional("mirrored", &P::mirrored), optional("piece", &P::piece),
+                      optional("part", &P::part)};
+}
+constexpr auto fields(Tag<ObjectMap::Override>) {
+    using O = ObjectMap::Override;
+    return std::tuple{required("map", &O::map), optional("at", &O::at), optional("type", &O::type),
+                      required("use", &O::use)};
+}
+constexpr auto fields(Tag<ObjectMap::Table>) {
+    using T = ObjectMap::Table;
+    return std::tuple{required("patterns", &T::patterns),
+                      optional("tiles", &T::tiles),
+                      optional("empty", &T::empty),
+                      optional("cables", &T::cables),
+                      optional("connection_limits", &T::connection_limits),
+                      optional("sways", &T::sways),
+                      optional("overrides", &T::overrides)};
 }
 
-Buoyancy parse_buoyancy(const std::string& type, const Json& b) {
-    Buoyancy out;
-    for (const auto& at : b.at("logs")) out.logs.push_back(at.get<float>());
-    out.girth = b.at("girth").get<float>();
-    out.sink = b.at("sink").get<float>();
-    out.tilt = b.value("tilt", 0.f);
-    out.bob = b.value("bob", out.bob);
-    out.damping = b.value("damping", out.damping);
+const char* invalid(const Placement& p) {
+    return p.height_jitter < 0 || p.height_jitter >= 2 ? "height_jitter must keep the vertical scale positive"
+                                                       : nullptr;
+}
+const char* invalid(const PropModel& m) {
+    return m.props.empty() ? "has no props" : invalid(static_cast<const Placement&>(m));
+}
+const char* invalid(const LogsModel& l) {
     // the client steps it 60 times a second: a faster bob would never settle
-    if (out.logs.empty() || out.girth <= 0 || out.bob <= 0 || out.bob > 4 || out.damping < 0 || out.damping > 1)
-        throw std::runtime_error("object type " + type +
-                                 ": buoyancy needs logs with a girth, a bob up to 4 and a damping from 0 to 1");
-    return out;
+    return l.offsets.empty() || l.girth <= 0 || l.bob <= 0 || l.bob > 4 || l.damping < 0 || l.damping > 1
+               ? "needs logs with a girth, a bob up to 4 and a damping from 0 to 1"
+               : nullptr;
 }
+const char* invalid(const ObjectType& t) {
+    if ((t.has_deck() || t.objects_under) && t.ground != ObjectType::Ground::Overpass)
+        return "only an overpass has a deck and objects under it";
+    if (t.drawn_as<LogsModel>() && t.ground != ObjectType::Ground::Water) return "logs float on water";
+    return nullptr;
+}
+const char* invalid(const Sway& s) {
+    return s.frames < 1 || s.variants < 1 || s.steps.empty() || s.steps.size() > Sway::MaxSteps
+               ? "a sway has 1 to 32 steps, of a frame or more each"
+               : nullptr;
+}
+
+namespace {
+
+struct Catalogue {
+    std::unordered_map<std::string, ObjectType> types;
+};
+constexpr auto fields(Tag<Catalogue>) { return std::tuple{required("types", &Catalogue::types)}; }
 
 /// "1dc|1e4", "?048", ".": a pattern cell.
-ObjectMap::Pattern::Cell parse_cell(std::string s) {
-    ObjectMap::Pattern::Cell c;
-    if (s == ".") {
-        c.required = false;
-        return c;
-    }
-    if (!s.empty() && s[0] == '?') c.required = false, s.erase(0, 1);
-    std::stringstream in(s);
+ObjectMap::Pattern::Cell parse_cell(std::string_view s) {
+    ObjectMap::Pattern::Cell c{.ids = {}, .required = s != "." && !s.starts_with('?')};
+    if (!c.required) s.remove_prefix(1);
+    std::stringstream in{std::string(s)};
     for (std::string id; std::getline(in, id, '|');) c.ids.push_back(std::stoi(id, nullptr, 16));
     return c;
 }
+
 }  // namespace
 
+// -- the types --------------------------------------------------------------------------------
+
 int Sway::later(int metatile) const {
-    for (int first : runs)
+    for (auto [first] : runs)
         if (metatile >= first && metatile < first + variants) return metatile - first;
     return 0;
 }
 
-std::pair<int, int> ObjectModel::ground(int width, int height) const {
+std::pair<int, int> Placement::ground(int width, int height) const {
     if (ground_cell) return *ground_cell;
-    return {std::clamp(static_cast<int>(at_x), 0, width - 1), height - 1};
+    return {std::clamp(static_cast<int>(at.first), 0, width - 1), height - 1};
 }
+
+const Placement* ObjectType::placement() const {
+    return std::visit(
+        []<class Model>(const Model& m) -> const Placement* {
+            if constexpr (std::is_base_of_v<Placement, Model>) return &m;
+            else return nullptr;
+        },
+        model);
+}
+
+Opening ObjectType::opening() const {
+    return ground == Ground::Niche ? Opening::Niche : ground == Ground::Burrow ? Opening::Burrow : Opening::None;
+}
+
+// -- the map of them --------------------------------------------------------------------------
 
 ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_json, int metatiles_in_primary) {
     ObjectMap out;
-    std::unordered_set<std::string> terrain_fragments;
     out.metatiles_in_primary_ = metatiles_in_primary;
-    auto types = Json::parse(types_json.begin(), types_json.end());
-    for (const auto& [name, t] : types.at("types").items()) {
-        ObjectType ty;
-        ty.name = name;
-        ty.label = t.value("label", name);
-        std::string ground = t.value("ground", "level");
-        if (ground != "level" && ground != "free" && ground != "water" && ground != "shallow" && ground != "bridge" &&
-            ground != "boulder" && ground != "recess" && ground != "overpass" && ground != "cliff")
-            throw std::runtime_error(
-                "object type " + name +
-                ": ground is level, free, water, shallow, bridge, boulder, recess, overpass or cliff");
-        if (ground == "free") ty.ground = ObjectType::Ground::Free;
-        if (ground == "recess") ty.ground = ObjectType::Ground::Recess;
-        if (ground == "water") ty.ground = ObjectType::Ground::Water;
-        if (ground == "shallow") ty.ground = ObjectType::Ground::Shallow;
-        if (ground == "bridge") ty.ground = ObjectType::Ground::Bridge;
-        if (ground == "overpass") ty.ground = ObjectType::Ground::Overpass;
-        if (ground == "cliff") ty.ground = ObjectType::Ground::Cliff;
-        if (ground == "boulder") ty.ground = ObjectType::Ground::Boulder;
-        ty.wet = t.value("wet", false);
-        const std::string opening = t.value("opening", "");
-        if (opening == "niche") ty.opening = Opening::Niche;
-        if (opening == "burrow") ty.opening = Opening::Burrow;
-        if ((ty.ground == ObjectType::Ground::Cliff) != (ty.opening != Opening::None) ||
-            (!opening.empty() && ty.opening == Opening::None))
-            throw std::runtime_error("object type " + name + ": in a cliff there is an opening, a niche or a burrow");
-        std::string frag = t.value("fragments", "crate");
-        if (frag != "crate" && frag != "hide" && frag != "terrain")
-            throw std::runtime_error("object type " + name + ": fragments is crate, hide or terrain");
-        if (frag == "terrain") terrain_fragments.insert(name);
-        ty.hide_fragments = frag == "hide";
-        ty.stand_height = t.value("stand_height", 0.f);
-        ty.risers = t.value("risers", std::vector<float>{});
-        if (auto m = t.find("model"); m != t.end()) ty.model = parse_model(name, *m);
-        ty.scatters = t.value("scatters", false);
-        if (ty.scatters && (!ty.model || ty.model->props.size() != 1))
-            throw std::runtime_error("object type " + name + ": what scatters is one prop");
-        if (auto b = t.find("buoyancy"); b != t.end()) {
-            ty.buoyancy = parse_buoyancy(name, *b);
-            if (ty.ground != ObjectType::Ground::Water || !ty.model || ty.model->props.size() != 1)
-                throw std::runtime_error("object type " + name + ": what floats is one prop on water");
-        }
-        const bool overpass = ty.ground == ObjectType::Ground::Overpass;
-        ty.deck = t.value("deck", overpass && ty.model && ty.model->connected);
-        ty.objects_under = t.value("objects_under", false);
-        if ((ty.deck || ty.objects_under) && !overpass)
-            throw std::runtime_error("object type " + name + ": only an overpass has a deck and objects under it");
-        ty.identified = t.value("identified", true);
-        ty.drawn = t.value("drawn", true);
-        ty.joins = t.value("joins", "");
-        out.types_.emplace(name, std::move(ty));
+    out.types_ = decode::parse_or_throw<Catalogue>(types_json, "object types").types;
+    for (auto& [name, t] : out.types_) {
+        t.name = name;
+        if (t.label.empty()) t.label = name;
     }
-    auto known = [&](const std::string& type, const std::string& where) {
-        if (!out.types_.contains(type)) throw std::runtime_error(where + ": unknown object type " + type);
-    };
-
-    auto game = Json::parse(game_json.begin(), game_json.end());
-    for (const auto& p : game.at("patterns")) {
-        Pattern pat;
-        pat.type = p.at("type").get<std::string>();
-        known(pat.type, "pattern");
-        pat.primary = p.value("primary", "");
-        pat.secondary = p.value("secondary", "");
-        pat.mirrored = p.value("mirrored", false);
-        pat.piece = p.value("piece", "");
-        if (const auto& model = out.types_.at(pat.type).model;
-            !pat.piece.empty() && (!model || model->props.empty() || (model->connected && model->across.empty())))
-            throw std::runtime_error("pattern " + pat.type + ": a piece is a mesh of the type's props");
-        for (const auto& row : p.at("rows")) {
-            std::stringstream in(row.get<std::string>());
-            int w = 0;
-            for (std::string cell; in >> cell; w++) pat.cells.push_back(parse_cell(cell));
-            if (pat.height++ == 0) pat.width = w;
-            else if (w != pat.width) throw std::runtime_error("pattern " + pat.type + ": rows of different widths");
-        }
-        // false for what lies under another object's own metatiles: a lone one is still that object's
-        const bool names_parts = p.value("part", true);
-        bool any_required = false;
-        for (const auto& c : pat.cells) {
-            any_required |= c.required;
-            for (int id : c.ids) {
-                const std::string& ts = id < metatiles_in_primary ? pat.primary : pat.secondary;
-                if (ts.empty())
-                    throw std::runtime_error("pattern " + pat.type + ": name the tileset of its metatile ids");
-                if (names_parts && !terrain_fragments.contains(pat.type)) out.parts_[ts].try_emplace(id, pat.type);
-            }
-        }
-        if (!any_required || pat.width == 0) throw std::runtime_error("pattern " + pat.type + ": no metatile it needs");
-        out.patterns_.push_back(std::move(pat));
-    }
-    if (auto tiles = game.find("tiles"); tiles != game.end())
-        for (const auto& [ts, ids] : tiles->items())
-            for (const auto& [id, type] : ids.items()) {
-                known(type.get<std::string>(), ts + " " + id);
-                out.tiles_[ts][std::stoi(id, nullptr, 16)] = type.get<std::string>();
-            }
-    if (auto empty = game.find("empty"); empty != game.end())
-        for (const auto& [ts, ids] : empty->items())
-            for (const auto& id : ids) {
-                int mt = std::stoi(id.get<std::string>(), nullptr, 16);
-                if (out.tiles_[ts].contains(mt))
-                    throw std::runtime_error(ts + " " + id.get<std::string>() +
-                                             ": an empty metatile can't be an object tile");
-                out.empty_[ts][mt] = "";
-            }
-    if (auto cables = game.find("cables"); cables != game.end())
-        for (const auto& [ts, ids] : cables->items())
-            for (const auto& id : ids) out.cables_[ts][std::stoi(id.get<std::string>(), nullptr, 16)] = "";
-    if (auto limits = game.find("connection_limits"); limits != game.end())
-        for (const auto& [ts, ids] : limits->items())
-            for (const auto& [id, value] : ids.items()) {
-                int mt = std::stoi(id, nullptr, 16);
-                auto sides = value.get<std::string>();
-                if (!out.tiles_[ts].contains(mt) || sides.find_first_not_of("ENWS") != std::string::npos)
-                    throw std::runtime_error("invalid connection limits for " + ts + " " + id);
-                out.connection_limits_[ts][mt] = sides;
-            }
-    if (auto sways = game.find("sways"); sways != game.end())
-        for (const auto& s : *sways)
-            for (const auto& type : s.at("types")) {
-                known(type.get<std::string>(), "sways");
-                out.types_.at(type.get<std::string>()).sway = parse_sway(s);
-            }
-    if (auto ov = game.find("overrides"); ov != game.end())
-        for (const auto& o : *ov) {
-            Override r;
-            r.map = o.at("map").get<std::string>();
-            if (auto a = o.find("at"); a != o.end()) r.at = std::pair{a->at(0).get<int>(), a->at(1).get<int>()};
-            r.type = o.value("type", "");
-            r.use = o.at("use").get<std::string>();
-            if (!r.type.empty()) known(r.type, "override at " + r.map);
-            known(r.use, "override at " + r.map);
-            out.overrides_.push_back(std::move(r));
-        }
+    out.game_ = decode::parse_or_throw<Table>(game_json, "objects");
+    out.check_types();
+    for (auto& p : out.game_.patterns) out.add_pattern(p);
+    for (const auto& sway : out.game_.sways)
+        for (const auto& type : sway.types) out.types_.at(type).sway = sway;
     return out;
+}
+
+/// Throws unless the game's table names types of the catalogue, and a metatile is one thing.
+void ObjectMap::check_types() const {
+    auto known = [&](const std::string& type) {
+        if (!types_.contains(type)) throw std::runtime_error("objects: unknown type " + type);
+    };
+    for (const auto& p : game_.patterns) known(p.type);
+    for (const auto& s : game_.sways) std::ranges::for_each(s.types, known);
+    for (const auto& o : game_.overrides) known(o.use), known(o.type.empty() ? o.use : o.type);
+    for (const auto& [tileset, ids] : game_.tiles)
+        for (const auto& [id, type] : ids) known(type);
+    auto tile = [&](const std::string& tileset, decode::Hex id) {
+        const auto ids = game_.tiles.find(tileset);
+        return ids != game_.tiles.end() && ids->second.contains(id);
+    };
+    for (const auto& [tileset, ids] : game_.empty)
+        for (auto id : ids)
+            if (tile(tileset, id)) throw std::runtime_error(tileset + ": an empty metatile can't be an object tile");
+    for (const auto& [tileset, ids] : game_.connection_limits)
+        for (const auto& [id, sides] : ids)
+            if (!tile(tileset, id) || sides.find_first_not_of("ENWS") != std::string::npos)
+                throw std::runtime_error(tileset + ": invalid connection limits " + sides);
+}
+
+/// Fills in a pattern's cells from its rows, and lists its metatiles as its type's parts.
+void ObjectMap::add_pattern(Pattern& p) {
+    auto check = [&](bool right, const char* why) {
+        if (!right) throw std::runtime_error("pattern " + p.type + ": " + why);
+    };
+    const ObjectType& type = types_.at(p.type);
+    check(p.piece.empty() || type.drawn_as<PropModel>() || type.drawn_as<PlanksModel>(),
+          "a piece is a mesh of the type's props");
+    for (const auto& row : p.rows) {
+        std::stringstream in(row);
+        for (std::string cell; in >> cell;) p.cells.push_back(parse_cell(cell));
+        if (p.height++ == 0) p.width = static_cast<int>(p.cells.size());
+        check(p.cells.size() == static_cast<size_t>(p.width) * p.height, "rows of different widths");
+    }
+    check(std::ranges::any_of(p.cells, &Pattern::Cell::required), "no metatile it needs");
+    const Tilesets tilesets{p.primary, p.secondary, metatiles_in_primary_};
+    for (const auto& c : p.cells)
+        for (int id : c.ids) {
+            check(!tilesets.of(id).empty(), "name the tileset of its metatile ids");
+            if (p.part && type.fragments != ObjectType::Fragments::Terrain)
+                parts_[tilesets.of(id)].try_emplace({id}, p.type);
+        }
 }
 
 const ObjectType* ObjectMap::type(const std::string& name) const {
@@ -260,25 +244,15 @@ const ObjectType* ObjectMap::type(const std::string& name) const {
     return it == types_.end() ? nullptr : &it->second;
 }
 
-const std::string* ObjectMap::lookup(const std::unordered_map<std::string, std::unordered_map<int, std::string>>& table,
-                                     const MapGrid& g, int mt) const {
-    if (!g.data) return nullptr;
-    auto name = g.data->tileset_names.find(mt < metatiles_in_primary_ ? g.primary_tileset : g.secondary_tileset);
-    if (name == g.data->tileset_names.end()) return nullptr;
-    auto ts = table.find(name->second);
-    if (ts == table.end()) return nullptr;
-    auto it = ts->second.find(mt);
-    return it == ts->second.end() ? nullptr : &it->second;
-}
-
 const std::string* ObjectMap::part(const MapGrid& g, int bx, int by) const {
-    int mt = g.drawn_metatile(bx, by);
-    if (const std::string* t = lookup(parts_, g, mt)) return t;
-    return lookup(tiles_, g, mt);
+    const Tilesets tilesets = this->tilesets(g);
+    const int mt = g.drawn_metatile(bx, by);
+    const std::string* t = tilesets.find(parts_, mt);
+    return t ? t : tilesets.find(game_.tiles, mt);
 }
 
 const std::string& ObjectMap::overridden(const std::string& map, int x, int y, const std::string& type) const {
-    for (const auto& o : overrides_)
+    for (const auto& o : game_.overrides)
         if (o.map == map && (!o.at || *o.at == std::pair{x, y}) && (o.type.empty() || o.type == type)) return o.use;
     return type;
 }
@@ -286,37 +260,35 @@ const std::string& ObjectMap::overridden(const std::string& map, int x, int y, c
 std::vector<ObjectInstance> ObjectMap::find(const MapGrid& g, const std::string& map, int margin) const {
     std::vector<ObjectInstance> out;
     if (!g.data) return out;
-    const std::string primary = g.data->tileset_name(g.primary_tileset);
-    const std::string secondary = g.data->tileset_name(g.secondary_tileset);
+    const Tilesets tilesets = this->tilesets(g);
     const int O = g.offset;
     const int x0 = -margin, y0 = -margin, w = g.width + 2 * margin, h = g.height + 2 * margin;
     std::vector<bool> covered(static_cast<size_t>(w) * h);
     auto cover = [&](int bx, int by) { covered[static_cast<size_t>(by - y0) * w + (bx - x0)] = true; };
 
-    for (const auto& p : patterns_) {
-        if ((!p.primary.empty() && p.primary != primary) || (!p.secondary.empty() && p.secondary != secondary))
+    auto matches = [&](const Pattern& p, int bx, int by) {
+        for (size_t k = 0; k < p.cells.size(); k++) {
+            const int i = static_cast<int>(k), mt = g.drawn_metatile(bx + i % p.width, by + i / p.width);
+            if (p.cells[k].required && std::ranges::find(p.cells[k].ids, mt) == p.cells[k].ids.end()) return false;
+        }
+        return true;
+    };
+    for (const auto& p : game_.patterns) {
+        if ((!p.primary.empty() && p.primary != tilesets.primary) ||
+            (!p.secondary.empty() && p.secondary != tilesets.secondary))
             continue;
-        const auto& model = types_.at(p.type).model;
-        const bool connected = model && model->connected;
+        // A connected kit needs one piece per cell, even where another
+        // pattern (e.g. a roof above a hedge) covers the same tiles.
+        const bool connected = types_.at(p.type).connected();
+        const int pw = connected ? 1 : p.width, ph = connected ? 1 : p.height;
         for (int by = y0; by + p.height <= y0 + h; by++)
             for (int bx = x0; bx + p.width <= x0 + w; bx++) {
-                bool match = true;
-                for (int j = 0; j < p.height && match; j++)
-                    for (int i = 0; i < p.width && match; i++) {
-                        const auto& c = p.at(i, j);
-                        if (!c.required) continue;
-                        int mt = g.drawn_metatile(bx + i, by + j);
-                        match = std::find(c.ids.begin(), c.ids.end(), mt) != c.ids.end();
-                    }
-                if (!match) continue;
-                // A connected kit needs one piece per cell, even where another
-                // pattern (e.g. a roof above a hedge) covers the same tiles.
-                if (!connected)
-                    out.push_back({p.type, bx - O, by - O, p.width, p.height, p.mirrored, false, p.type, 0, p.piece});
+                if (!matches(p, bx, by)) continue;
                 for (int j = 0; j < p.height; j++)
                     for (int i = 0; i < p.width; i++) {
-                        if (connected)
-                            out.push_back({p.type, bx + i - O, by + j - O, 1, 1, false, false, p.type, 0, p.piece});
+                        if (i % pw == 0 && j % ph == 0)
+                            out.push_back({p.type, bx + i - O, by + j - O, pw, ph, p.mirrored && !connected, false,
+                                           p.type, 0, p.piece});
                         cover(bx + i, by + j);
                     }
             }
@@ -325,16 +297,22 @@ std::vector<ObjectInstance> ObjectMap::find(const MapGrid& g, const std::string&
         for (int bx = x0; bx < x0 + w; bx++) {
             if (covered[static_cast<size_t>(by - y0) * w + (bx - x0)] || g.collision(bx, by) == 0) continue;
             int mt = g.drawn_metatile(bx, by);
-            if (lookup(empty_, g, mt)) continue;   // plain ground the game blocks: nothing stands there
-            if (const std::string* t = lookup(tiles_, g, mt))
+            if (tilesets.find(game_.empty, mt)) continue;   // plain ground the game blocks: nothing stands there
+            if (const std::string* t = tilesets.find(game_.tiles, mt))
                 out.push_back({*t, bx - O, by - O, 1, 1, false, false, *t});
-            else if (const std::string* p = lookup(parts_, g, mt))
+            else if (const std::string* p = tilesets.find(parts_, mt))
                 out.push_back({*p, bx - O, by - O, 1, 1, false, true, *p});
         }
     auto [mw, mh] = g.map_bounds();
     for (auto& o : out)
         if (o.x >= 0 && o.y >= 0 && o.x < mw && o.y < mh) o.type = overridden(map, o.x, o.y, o.type);
+    connect(g, out);
+    return out;
+}
 
+/// Joins the tiles of each kit to those beside them.
+void ObjectMap::connect(const MapGrid& g, std::vector<ObjectInstance>& objects) const {
+    const Tilesets tilesets = this->tilesets(g);
     // Work on actual placements after overrides, so openings and unblocked tiles stay empty.
     // Test each seam once and update both ends, including in the border.
     struct Link {
@@ -343,11 +321,10 @@ std::vector<ObjectInstance> ObjectMap::find(const MapGrid& g, const std::string&
         bool allows(char side) const { return !limits || limits->find(side) != std::string::npos; }
     };
     std::map<std::pair<int, int>, Link> links;
-    for (auto& o : out) {
-        const auto& model = types_.at(o.type).model;
-        if (!model || !model->connected || o.fragment || o.width != 1 || o.height != 1) continue;
-        int mt = g.drawn_metatile(o.x + O, o.y + O);
-        links.emplace(std::pair{o.x, o.y}, Link{&o, lookup(connection_limits_, g, mt)});
+    for (auto& o : objects) {
+        if (!types_.at(o.type).connected() || o.fragment || o.width != 1 || o.height != 1) continue;
+        links.emplace(std::pair{o.x, o.y},
+                      Link{&o, tilesets.find(game_.connection_limits, g.drawn_metatile_at(o.x, o.y))});
     }
     auto kit = [&](const std::string& type) -> const std::string& {
         const std::string& joins = types_.at(type).joins;
@@ -365,24 +342,24 @@ std::vector<ObjectInstance> ObjectMap::find(const MapGrid& g, const std::string&
         join(pos.first + 1, pos.second, 'E', 'W', ObjectInstance::East, ObjectInstance::West);
         join(pos.first, pos.second + 1, 'S', 'N', ObjectInstance::South, ObjectInstance::North);
     }
-    return out;
 }
 
 std::vector<CableSpan> ObjectMap::cables(const MapGrid& g, const std::vector<ObjectInstance>& objects) const {
     using Tile = std::pair<int, int>;
     std::vector<CableSpan> out;
-    if (!g.data || cables_.empty()) return out;
+    if (!g.data || game_.cables.empty()) return out;
     std::map<Tile, size_t> held;   // the tiles of what cables are fastened to
     for (size_t i = 0; i < objects.size(); i++) {
         const auto& o = objects[i];
-        const ObjectType* t = type(o.type);
-        if (!t || !t->model || !t->model->cable || o.fragment) continue;
+        const Placement* placed = types_.at(o.type).placement();
+        if (!placed || !placed->cable || o.fragment) continue;
         for (int y = 0; y < o.height; y++)
             for (int x = 0; x < o.width; x++) held.emplace(Tile{o.x + x, o.y + y}, i);
     }
+    const Tilesets tilesets = this->tilesets(g);
     auto drawn = [&](Tile t) {
         const int bx = t.first + g.offset, by = t.second + g.offset;
-        return g.defined(bx, by) && !held.contains(t) && lookup(cables_, g, g.metatile(bx, by));
+        return g.defined(bx, by) && !held.contains(t) && tilesets.find(game_.cables, g.metatile(bx, by));
     };
     auto around = [](Tile t) {
         std::vector<Tile> tiles;

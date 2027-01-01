@@ -39,8 +39,8 @@ std::pair<float, float> settled(const FloatingBody& b, size_t log, std::optional
 std::vector<FloatingBody> floating_bodies(const MapGrid& grid, const Game& game, const std::string& map_name) {
     std::vector<FloatingBody> out;
     for (const auto& o : game.objects.find(grid, map_name))
-        if (const ObjectType* t = game.objects.type(o.type); t && t->buoyancy && !o.fragment)
-            out.push_back({o.x, o.y, o.width, o.height, t->stand_height, *t->buoyancy});
+        if (const auto& t = *game.objects.type(o.type); t.drawn_as<LogsModel>() && !o.fragment)
+            out.push_back({o.x, o.y, o.width, o.height, t.stand_height, *t.drawn_as<LogsModel>()});
     return out;
 }
 
@@ -56,7 +56,7 @@ bool same_but_floats(const MapGrid& a, const MapGrid& b, const Game& game) {
             if (differs & ~gen3::GridMetatileMask) return false;   // or its collision or elevation did
             const std::string *was = game.objects.part(a, x, y), *is = game.objects.part(b, x, y);
             if (!was || !is || *was != *is) return false;
-            if (const ObjectType* t = game.objects.type(*is); !t || !t->buoyancy) return false;
+            if (!game.objects.type(*is)->drawn_as<LogsModel>()) return false;
         }
     return true;
 }
@@ -69,7 +69,7 @@ void Floats::place(const std::vector<FloatingBody>& bodies, std::optional<std::p
             now.push_back(*was);
             continue;
         }
-        Floating f{body, std::vector<Log>(body.buoyancy.logs.size())};
+        Floating f{body, std::vector<Log>(body.buoyancy.offsets.size())};
         for (size_t i = 0; i < f.logs.size(); i++) std::tie(f.logs[i].sunk, f.logs[i].slope) = settled(body, i, at);
         now.push_back(std::move(f));
     }

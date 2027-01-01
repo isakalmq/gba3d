@@ -25,9 +25,6 @@
 //   --seed N                                  seed the random numbers (NPCs' idle animations), for repeatable screenshots
 #pragma once
 
-#include <deque>
-#include <map>
-#include <memory>
 #include <string>
 
 #include <godot_cpp/classes/box_container.hpp>
@@ -40,7 +37,8 @@
 #include <godot_cpp/classes/v_box_container.hpp>
 #include <godot_cpp/classes/window.hpp>
 
-#include "controller.hpp"
+#include "command_line.hpp"
+#include "script_runner.hpp"
 
 namespace gba3d {
 
@@ -81,11 +79,12 @@ protected:
 
 private:
     /// Opens the emulator before committing a launcher selection.
-    std::string open_session(const std::map<std::string, std::string>& args);
+    std::string open_session(const CommandLine& args);
     /// Builds the UI for the open session and starts processing frames.
-    void start(std::map<std::string, std::string> args);
-    /// The next scripted step (--intents); empty, or what was wrong with it.
-    std::string run_script();
+    void start(CommandLine args);
+    bool read_options(CommandLine& args);
+    void build_stage();
+    void build_side();
     void show_error(const std::string& error);
     void finish();
     void save_screenshot();
@@ -109,7 +108,6 @@ private:
     GbaScreen* gba_ = nullptr;
     Hud* hud_ = nullptr;
     godot::VBoxContainer* debug_overlay_ = nullptr;
-    DebugStats* stats_ = nullptr;
     DebugPanel* debug_panel_ = nullptr;
     TileInspector* inspector_ = nullptr;
     godot::Control* view3d_ = nullptr;
@@ -124,9 +122,7 @@ private:
     std::string player_model_;
     bool generated_characters_ = false;
 
-    std::deque<std::string> script_;
-    std::shared_ptr<emerald::Intent> script_intent_;
-    int script_wait_ = 0, script_hold_ = 0;
+    ScriptRunner script_; // --intents
     int frames_left_ = -1;
     std::string screenshot_;
 };

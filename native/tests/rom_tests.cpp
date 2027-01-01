@@ -42,7 +42,7 @@ void until(GameHost& host, uint32_t keys, const std::function<bool(const Snapsho
         seen.push_back(host.step(keys));
         if (done(host.s())) return;
     }
-    FAIL("timed out holding " << keys << ": " << mode_name(host.s().mode) << " " << host.s().screen << " "
+    FAIL("timed out holding " << keys << ": " << name_of(host.s().mode) << " " << host.s().screen << " "
                               << host.s().map_name);
 }
 
@@ -132,7 +132,7 @@ const GameEvent* event(const FrameResult& r, EventKind kind) {
 const EventValue& field(const GameEvent& e, const std::string& key) {
     for (auto& [k, v] : e.data)
         if (k == key) return v;
-    FAIL("no " << key << " in " << event_name(e.kind));
+    FAIL("no " << key << " in " << name_of(e.kind));
     throw;   // unreachable
 }
 
@@ -1314,8 +1314,8 @@ TEST_SUITE("rom") {
                 if (!collision_at(*grid, x, y)) continue;
                 CAPTURE(x);
                 CAPTURE(y);
-                CHECK(std::any_of(objects.begin(), objects.end(), [&](const auto& o) {
-                    return o.covers(x, y) && !o.fragment && catalog.type(o.type)->model;
+                CHECK(std::any_of(objects.begin(), objects.end(), [&](const ObjectInstance& o) {
+                    return o.covers(x, y) && !o.fragment && !catalog.type(o.type)->drawn_as<Crate>();
                 }));
             }
         }
@@ -1442,10 +1442,10 @@ TEST_SUITE("rom") {
     // drawn with its model, standing on the post's tile
         const ObjectType* type = objects.type("lamppost");
         REQUIRE(type);
-        REQUIRE(type->model);
-        CHECK(type->model->at_x == doctest::Approx(0.5f));
-        CHECK(type->model->at_z == doctest::Approx(1.5f));
-        CHECK(type->model->ground(1, 2) == std::pair{0, 1});
+        REQUIRE(type->placement());
+        CHECK(type->placement()->at.first == doctest::Approx(0.5f));
+        CHECK(type->placement()->at.second == doctest::Approx(1.5f));
+        CHECK(type->placement()->ground(1, 2) == std::pair{0, 1});
     }
 
     TEST_CASE("objects: Route 105's blocked open sea is just water") {
@@ -1538,11 +1538,11 @@ TEST_SUITE("rom") {
         REQUIRE(type);
         CHECK(type->ground == ObjectType::Ground::Bridge);
         CHECK(type->stand_height > 0);
-        REQUIRE(type->model);
-        CHECK(type->model->connected);
-        CHECK(type->model->across == "planks");
-        CHECK(type->model->waterline == "ripples");
-        CHECK(type->model->across_low == "planks_low");
+        const auto* planks = type->drawn_as<PlanksModel>();
+        REQUIRE(planks);
+        CHECK(planks->across == "planks");
+        CHECK(planks->waterline == "ripples");
+        CHECK(planks->across_low == "planks_low");
     }
 
     TEST_CASE("objects: the log bridges of Routes 119 and 120") {
@@ -2235,4 +2235,20 @@ TEST_CASE("ash comes in over Route 113 and goes again") {
     play.walk_to(14, 11);
     REQUIRE(host.run_until([](const FrameResult& r) { return r.snapshot->weather.kind == WeatherKind::None; }, 300));
     CHECK(host.s().weather.haze == 0);
+}
+
+// Lavaridge's gym has WEATHER_FOG_HORIZONTAL (data/maps/LavaridgeTown_Gym_1F/map.json), its door is at (5, 15).
+// FogHorizontal_InitAll has it all the way in as the map loads: a blend of 12 (Weather_SetTargetBlendCoeffs(12, 8, 3)).
+TEST_CASE("Lavaridge's gym is full of fog, the town is not") {
+    auto hp = rom_states::finished();
+    auto& host = *hp;
+    fly_to(host, 5, 3, "LAVARIDGE_TOWN");
+    RomPlay play(host);
+    play.settle();
+    CHECK(host.s().weather.kind == WeatherKind::None);
+    CHECK(host.s().weather.haze == 0);
+    play.warp(5, 16, keys::Up, "LAVARIDGE_TOWN_GYM_1F");
+    CHECK(host.s().weather.kind == WeatherKind::Fog);
+    CHECK(host.s().weather.haze == 1);
+    CHECK(host.s().weather.dark == 0);
 }

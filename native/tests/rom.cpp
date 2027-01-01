@@ -310,7 +310,7 @@ const StepDir& step_of_key(uint32_t key) {
 
 void RomPlay::fail(const std::string& why) const {
     auto& snap = s();
-    std::string msg = why + " (frame " + std::to_string(snap.frame) + ", " + mode_name(snap.mode) + " " + snap.screen +
+    std::string msg = why + " (frame " + std::to_string(snap.frame) + ", " + name_of(snap.mode) + " " + snap.screen +
                       " " + snap.map_name;
     if (snap.player) msg += " (" + std::to_string(snap.player->x) + "," + std::to_string(snap.player->y) + ")";
     msg += ", text '" + (snap.text ? snap.text->box() : std::string()) + "')";
@@ -320,7 +320,7 @@ void RomPlay::fail(const std::string& why) const {
 }
 
 void RomPlay::note(const std::string& what) {
-    log_.push_back(std::to_string(s().frame) + ": " + what + " [" + mode_name(s().mode) + " " + s().map_name + "]");
+    log_.push_back(std::to_string(s().frame) + ": " + what + " [" + name_of(s().mode) + " " + s().map_name + "]");
 }
 
 bool RomPlay::free() const {

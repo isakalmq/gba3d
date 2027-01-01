@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <optional>
 #include <vector>
 
 #include "terrain.hpp"
@@ -31,71 +32,87 @@ public:
     }
 
 private:
+    static bool sea(const TerrainTile& t) { return t.is_water() || t.sea_rock(); }
+    static float level(const TerrainTile& t) { return t.sea_rock() ? t.foot : t.height; }
+
+    /// The four tiles round an intersection, row by row, and what they are between them.
+    struct Quadrants {
+        std::array<const TerrainTile*, 4> cells;
+        float low, high;
+        bool wet_bank = false, water = false, offshore = false, mapped = false;
+
+        explicit Quadrants(const std::array<const TerrainTile*, 4>& tiles)
+            : cells(tiles), low(level(*tiles[0])), high(low) {
+            for (const auto* t : cells) {
+                water |= sea(*t);
+                offshore |= t->sea_rock();
+                wet_bank |= t->surface == TerrainTile::Surface::Bank && t->standing_water();
+                mapped |= t->role != SurfaceRole::Ground;
+                low = std::min(low, level(*t));
+                high = std::max(high, level(*t));
+            }
+        }
+        /// The quadrant that is alone in being `inside`, or in not being it.
+        template <class Inside>
+        std::optional<int> isolated(Inside inside) const {
+            int count = 0, sum = 0;
+            for (int i = 0; i < 4; i++)
+                if (inside(*cells[i])) ++count, sum += i;
+            if (count != 1 && count != 3) return std::nullopt;
+            return count == 1 ? sum : 6 - sum;
+        }
+        /// A separate summit is irrelevant to the bank. Follow the
+        /// raised shelf first, then the actual water footprint at its foot.
+        std::optional<int> turn() const {
+            if (!mapped || (offshore && !wet_bank) || (wet_bank && at_cut_bank(cells, low))) return std::nullopt;
+            if (high != low) return isolated([&](const TerrainTile& t) { return level(t) == high; });
+            return wet_bank && water ? isolated(sea) : isolated(cliff_face);
+        }
+        /// Whether quadrant q can draw back. Beside water that shows what is under it: the water, if it
+        /// carries on there. On a level beach it draws the sand on that, where the artwork has some.
+        bool draws_back(int q) const {
+            const auto& back = *cells[q];
+            const bool sandy = back.sand & (1u << (3 - q));
+            if (water && !sea(back) && !back.waterline() && (!back.water || (high == low && !sandy))) return false;
+            // Water is drawn in whole tiles: its edge over lower ground stays where it is.
+            const float ground = sea(back) ? low : level(back);
+            return std::none_of(cells.begin(), cells.end(),
+                                [&](const TerrainTile* t) { return t->is_water() && t->height > ground; });
+        }
+    };
+
+    /// Whether the terrain can bend a tile's sides.
+    template <class Supports>
+    static bool bends(const TerrainTile& t, Supports supports) {
+        if (t.pinned || t.surface == TerrainTile::Surface::None) return false;
+        return sea(t) || t.surface == TerrainTile::Surface::Boulder || (supports(t) && !t.rock_edges);
+    }
+
     // A turn in a contour has one quadrant on one side and three on the
     // other. Cut toward the isolated quadrant, whether it is high or low.
     // Use the shelf boundary first, then the face footprint on level ground.
     template <class Supports>
     V3 contour_turn(int x, int y, Supports supports) const {
-        std::array<const TerrainTile*, 4> cells{&in_.at(x - 1, y - 1), &in_.at(x, y - 1), &in_.at(x - 1, y),
-                                                &in_.at(x, y)};
-        bool mapped = false;
-        // A far corner has the turn at each of its ends in its own shape.
-        for (int i = 0; i < 4; ++i)
-            if (far_.at(x - 1 + i % 2, y - 1 + i / 2).side) return {};
-        auto level = [](const TerrainTile& t) { return t.sea_rock() ? t.foot : t.height; };
-        float high = level(*cells[0]), low = high;
-        using Surface = TerrainTile::Surface;
-        auto sea = [](const TerrainTile& t) { return t.is_water() || t.sea_rock(); };
-        bool wet_bank = false, water = false, offshore = false;
+        const std::array<const TerrainTile*, 4> cells{&in_.at(x - 1, y - 1), &in_.at(x, y - 1), &in_.at(x - 1, y),
+                                                      &in_.at(x, y)};
         for (int i = 0; i < 4; ++i) {
-            const auto* t = cells[i];
-            if (t->pinned || t->surface == Surface::None) return {};
-            const bool bank = t->surface == Surface::Bank;
-            water |= sea(*t);
-            offshore |= t->sea_rock();
-            wet_bank |= bank && t->standing_water();
-            if (!sea(*t) && t->surface != Surface::Boulder) {
-                if (!supports(*t) || t->rock_edges) return {};
-            }
-            mapped |= t->role != SurfaceRole::Ground;
-            low = std::min(low, level(*t));
-            high = std::max(high, level(*t));
+            // A far corner has the turn at each of its ends in its own shape.
+            if (far_.at(x - 1 + i % 2, y - 1 + i / 2).side || !bends(*cells[i], supports)) return {};
         }
-        if (!mapped || (offshore && !wet_bank)) return {};
-        if (wet_bank && at_cut_bank(cells, low)) return {};
-        auto turn = [&](auto inside) {
-            int count = 0, sum = 0;
-            for (int i = 0; i < 4; i++)
-                if (inside(*cells[i])) {
-                    ++count;
-                    sum += i;
-                }
-            if (count != 1 && count != 3) return V3{};
-            int q = count == 1 ? sum : 6 - sum;
-            // The isolated quadrant draws back. Beside water that shows what is under it: the water, if it
-            // carries on there. On a level beach it draws the sand on that, where the artwork has some.
-            const auto& back = *cells[q];
-            // A wall that ends at a lip ends square, as it is drawn: the lip runs on under it.
-            if (!(q & 2) && wall_ends_at_lip(in_, x - 1 + q, y)) return V3{};
-            const bool sandy = back.sand & (1u << (3 - q));
-            if (water && !sea(back) && !back.waterline() && (!back.water || (high == low && !sandy))) return V3{};
-            // Water is drawn in whole tiles: its edge over lower ground stays where it is.
-            for (const auto* t : cells)
-                if (t->is_water() && t->height > (sea(back) ? low : level(back))) return V3{};
-            constexpr float cut = 0.25f;
-            V3 offset{q & 1 ? cut : -cut, 0, q & 2 ? cut : -cut};
-            // Where a face ends at a rim, its slope already rounds the turn. Only bend along the
-            // rim, so the crest cannot double back. Two adjoining faces need the full corner.
-            bool across = cliff_face(*cells[q ^ 1]), along = cliff_face(*cells[q ^ 2]);
-            if (across && !along) offset.z = 0;
-            if (along && !across) offset.x = 0;
-            return offset;
-        };
-        // A separate summit is irrelevant to the bank. Follow the
-        // raised shelf first, then the actual water footprint at its foot.
-        if (high != low) return turn([&](const TerrainTile& t) { return level(t) == high; });
-        if (wet_bank && water) return turn(sea);
-        return turn(cliff_face);
+        const Quadrants around(cells);
+        const auto turn = around.turn();
+        if (!turn || !around.draws_back(*turn)) return {};
+        const int q = *turn;
+        // A wall that ends at a lip ends square, as it is drawn: the lip runs on under it.
+        if (!(q & 2) && wall_ends_at_lip(in_, x - 1 + q, y)) return {};
+        constexpr float cut = 0.25f;
+        V3 offset{q & 1 ? cut : -cut, 0, q & 2 ? cut : -cut};
+        // Where a face ends at a rim, its slope already rounds the turn. Only bend along the
+        // rim, so the crest cannot double back. Two adjoining faces need the full corner.
+        const bool across = cliff_face(*cells[q ^ 1]), along = cliff_face(*cells[q ^ 2]);
+        if (across && !along) offset.z = 0;
+        if (along && !across) offset.x = 0;
+        return offset;
     }
 
 public:

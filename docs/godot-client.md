@@ -29,7 +29,7 @@ client/          the client (C++, a GDExtension): make client builds godot/bin/l
   src/world_rooms.*    rooms modelled piece by piece
   src/world_doors.*    the doors of placed models
   src/world_marks.*    footprints, tire tracks and ripples
-  src/world_weather.*  rain and where it lands, ash, sandstorms; weather_look.* its looks
+  src/world_weather.*  rain and where it lands, ash, sandstorms, fog, bubbles; weather_look.* its looks
   src/world_reflection.*  the people mirrored in still water
   src/world_models.*   loading models, and world_meshes.* the plain meshes and materials
   src/world_plan.*     what the 3D layer builds for a map, without Godot (tested in client/tests)
@@ -53,7 +53,7 @@ client/          the client (C++, a GDExtension): make client builds godot/bin/l
   src/shoreline.*      the water's distance to the bank, for curved coasts (see Water)
   src/game_audio.*     the game's sound (see Sound)
   src/text_icons.*     keypad icons in the game's text, drawn as buttons
-  src/json_read.*      reading the client's own JSON files without exceptions
+  src/asset_json.hpp   reading the client's own JSON files into typed values (native/src/decode.hpp)
   src/hud.*            status text
   src/intents.*        describing intents and events for the HUD
   src/main.*           Gba3dMain: builds the UI, switches views, command line
@@ -407,9 +407,34 @@ Littleroot’s grass is the default lawn across the world. The `lawn` weight in
 The class supplies its colour, so long grass stays darker and Fortree keeps its leaf
 litter. Sand at doorsteps, worn paths, ash and thick turf use their own looks.
 
-Open **F1** or tap **DBG** and switch **Enhanced scenery** off to skip the wider
-moving shade around trees and buildings and the optional decorative meshes.
-The grass texture stays on. The choice takes effect immediately and is saved.
+The client estimates lawn growth when it plans the terrain (`grass_growth.hpp`).
+Trees give full height. Sheltered rock faces, fences, hedges, rear gardens and
+encounter grass favour taller blades. Cliff tops, beaches, volcanic ground and
+ash favour shorter, drier grass. Paths, paving, stairs and building fronts
+wear grass down. A flood from streets finds walkable approaches up to ten
+steps from doorways. This estimate never changes collision or encounters.
+
+The `grass_growth` section of `native/data/ground_looks.json` supplies effects
+for ground classes, object types and terrain features. Ground and object names
+match exactly first, then by family (before the first dot). Each effect has a
+`radius` in tiles (0 < radius ≤ 10). Optional `growth` and `moisture` values
+range from −1 to 1. `wear` removes a fraction of growth (0–1) after other
+effects. `path` marks destinations for doorway traffic. The strongest increase
+and decrease of each kind count, so a row of fences has the same reach as
+one fence. Effects stay on the same level except where a wall exposes the
+higher terrace.
+
+Two bytes per tile hold height and moisture. Height drives tuft size, density,
+colour and surface relief. Moisture makes fresh banks greener and saltwater
+banks warmer, independently of height. Water connected to open sea borders
+or offshore rocks counts as saltwater. Ponds and waterfalls stop the search,
+so enclosed lakes can stay fresh even when the game uses ocean tiles.
+The shader adds noise in connected
+world coordinates, fading it out at maximum growth.
+
+Open **F1** or tap **DBG** and switch **Enhanced scenery** off to skip the extra
+painted blades, moving shade and optional decorative meshes. The grass texture
+and colour variation stay on. The choice takes effect immediately and is saved.
 
 - Run `python3 tools/lawn_texture.py` with NumPy and Pillow to regenerate the lawn
   in the upper left RGB cell of `meadow.png`. Reimport the atlas with mipmaps.
@@ -738,9 +763,10 @@ took about 20 ms at every step.
 `WorldView3D::update_weather` shows `Snapshot::weather`, a little behind the game, whose colours change in steps
 (`WeatherEase`). `assets/weather/looks.json` holds how it looks, for any game:
 
-- `light`: what rain's `dark`, a lightning bolt's `flash`, a drought's `glare`, `ash` and `sand` multiply the sun,
-  the sky's light and the shadows by. `WorldLighting::set_weather` applies them, in rooms too. A flash lights the
-  ground up brightly with sharp shadows: it comes quickly and fades slowly, without a flicker. No bolt is drawn.
+- `light`: what rain's `dark`, a lightning bolt's `flash`, a drought's `glare`, `ash`, `sand`, `fog` and
+  `underwater` multiply the sun, the sky's light and the shadows by. `WorldLighting::set_weather` applies them, in
+  rooms too. A flash lights the ground up brightly with sharp shadows: it comes quickly and fades slowly, without a
+  flicker. No bolt is drawn.
 - `rain` and `downpour`: how the drops fall (tiles and seconds), how many are in the air (`amount`, over the GBA
   screen's ground) and how many land (`landings`, a second on each tile) in the heaviest rain.
 
@@ -752,13 +778,15 @@ ground only three tiny droplets (`rain_splash.gdshader`), never a ring; on cliff
 In ash and in a sandstorm (`Weather::haze`), as in the game, it is mostly what flies past: `ash`'s flakes sink and sway
 (`flakes.gdshader`), and `sand`'s grains, a third of them `other_colour`, are the rain's streaks blown sideways.
 Between them turn the original's swirls (`sand_swirls`, `swirls.gdshader`): whirls of grains that widen as they drift.
-A sandstorm also has a thin veil of dust (`sand_veil`, `veil.gdshader`), thinnest round the player. It covers the
-whole picture and is not a sheet in the world, which would cut trees and houses in a hard line; its gusts lie on the
-ground the camera looks at, so they stay with the map.
-Fog and the underwater maps aren't drawn yet.
+
+Dust (`sand_veil`), fog (`fog_veil`) and the haze under water (`water_veil`) are one thin veil over the whole picture
+(`veil.gdshader`), thinnest round the player. It is not a sheet in the world, which would cut trees and houses in a
+hard line; its banks lie on the ground the camera looks at, so they stay with the map, and a second layer `lift`
+tiles higher gives them depth. Fog is much thinner than the game's, and also fills caves and rooms. Under water,
+bubbles rise (`bubbles`: the ash's flakes, hollow, falling upwards).
 
 The debug panel's **Weather in 3D** button, or `weather:NAME` in a script (`rain`, `thunderstorm`, `downpour`,
-`shade`, `drought`, `ash`, `sandstorm`, `game`), shows a weather anywhere, in the
+`shade`, `drought`, `ash`, `sandstorm`, `fog`, `underwater`, `game`), shows a weather anywhere, in the
 3D view only. It isn't kept for the next start.
 
 ## Footprints, tire tracks and ripples

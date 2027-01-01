@@ -1,4 +1,4 @@
-// Flakes of ash sinking slowly through the air (WorldWeather), placed in the world as streaks.gdshader's
+// Flakes of ash sinking slowly through the air, or bubbles rising under water (WorldWeather), placed in the world as streaks.gdshader's
 // are, each swaying on its own.
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
@@ -10,6 +10,7 @@ uniform float half_width; // in tiles
 uniform vec3 colour;      // two in three have this one
 uniform vec3 other_colour;
 uniform float opacity;
+uniform float hollow;     // 1 for bubbles
 uniform float now;        // seconds
 
 const float BELOW = 1.5;   // how far under the focus the box starts, for lower ground
@@ -41,5 +42,10 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = tint;
-	ALPHA = strength * (1.0 - smoothstep(0.3, 0.5, length(UV - 0.5)));
+	float out_to = length(UV - 0.5);
+	float disc = 1.0 - smoothstep(0.3, 0.5, out_to);
+	// a thin skin, with the light caught at its top left
+	float bubble = smoothstep(0.3, 0.4, out_to) * (1.0 - smoothstep(0.42, 0.5, out_to))
+			+ 0.9 * (1.0 - smoothstep(0.05, 0.12, length(UV - vec2(0.36, 0.34)))) + 0.12 * disc;
+	ALPHA = strength * mix(disc, min(bubble, 1.0), hollow);
 }

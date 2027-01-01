@@ -3,9 +3,12 @@
 #include <algorithm>
 #include <cmath>
 
-#include "json_read.hpp"
+#include "decode.hpp"
 
 using namespace emerald;
+using emerald::decode::Json;
+using emerald::decode::optional;
+using emerald::decode::required;
 
 namespace gba3d {
 
@@ -13,41 +16,81 @@ namespace {
 
 float mix(float a, float b, float t) { return a + (b - a) * t; }
 
-/// j[key] over `out`; false if it isn't three numbers.
-bool read_colour(const json_read::Json& j, const char* key, std::array<float, 3>& out) {
-    auto v = json_read::numbers(j, key);
-    if (v.size() != 3) return false;
-    std::copy(v.begin(), v.end(), out.begin());
-    return true;
-}
-
-/// A light's numbers over `out`'s; false if there is no such light or a colour isn't three numbers.
-bool read_tint(const json_read::Json& root, const char* key, LightTint& out) {
-    const auto& j = json_read::field(json_read::object(root, "light"), key);
-    if (!j.is_object()) return false;
-    if (!read_colour(j, "sun", out.sun) || !read_colour(j, "sky", out.sky)) return false;
-    out.sun_energy = json_read::number(j, "sun_energy", 1);
-    out.sky_energy = json_read::number(j, "sky_energy", 1);
-    out.shadow = json_read::number(j, "shadow", 1);
-    out.shadow_blur = json_read::number(j, "shadow_blur", 1);
-    return true;
-}
-
-AirLook read_air(const json_read::Json& j, AirLook out) {
-    out.speed = json_read::number(j, "speed", out.speed);
-    out.wind = json_read::number(j, "wind", out.wind);
-    out.length = json_read::number(j, "length", out.length);
-    out.drift = json_read::number(j, "drift", out.drift);
-    out.width = json_read::number(j, "width", out.width);
-    out.opacity = json_read::number(j, "opacity", out.opacity);
-    out.amount = std::max(0.f, json_read::number(j, "amount", out.amount));
-    out.height = json_read::number(j, "height", out.height);
-    if (read_colour(j, "colour", out.colour)) out.other_colour = out.colour;
-    read_colour(j, "other_colour", out.other_colour);
-    return out;
+struct File : WeatherLooks {
+    Json downpour_file = Json::object();   // like rain but for what it says
+};
+constexpr auto fields(Tag<File>) {
+    using F = File;
+    return std::tuple{required("light", &F::lights),
+                      optional("rain", &F::rain),
+                      optional("downpour", &F::downpour_file),
+                      optional("ash", &F::ash_flakes),
+                      optional("sand", &F::sand_grains),
+                      optional("bubbles", &F::bubbles),
+                      optional("sand_swirls", &F::sand_swirls),
+                      optional("sand_veil", &F::sand_veil),
+                      optional("fog_veil", &F::fog_veil),
+                      optional("water_veil", &F::water_veil)};
 }
 
 }  // namespace
+
+constexpr auto fields(Tag<LightTint>) {
+    using L = LightTint;
+    return std::tuple{required("sun", &L::sun),
+                      required("sky", &L::sky),
+                      optional("sun_energy", &L::sun_energy),
+                      optional("sky_energy", &L::sky_energy),
+                      optional("shadow", &L::shadow),
+                      optional("shadow_blur", &L::shadow_blur)};
+}
+constexpr auto fields(Tag<WeatherLooks::Lights>) {
+    using L = WeatherLooks::Lights;
+    return std::tuple{required("dark", &L::dark),
+                      required("flash", &L::flash),
+                      required("glare", &L::glare),
+                      required("ash", &L::ash),
+                      required("sand", &L::sand),
+                      required("fog", &L::fog),
+                      required("underwater", &L::underwater)};
+}
+/// What falls through the air, and its own fields.
+constexpr auto air(auto... own) {
+    using A = AirLook;
+    return std::tuple{own...,
+                      optional("speed", &A::speed),
+                      optional("wind", &A::wind),
+                      optional("drift", &A::drift),
+                      optional("length", &A::length),
+                      optional("width", &A::width),
+                      optional("opacity", &A::opacity),
+                      optional("amount", &A::amount),
+                      optional("height", &A::height),
+                      optional("colour", &A::colour),
+                      optional("other_colour", &A::other_colour)};
+}
+constexpr auto fields(Tag<AirLook>) { return air(); }
+constexpr auto fields(Tag<RainLook>) { return air(optional("landings", &RainLook::landings)); }
+constexpr auto fields(Tag<SwirlLook>) {
+    using S = SwirlLook;
+    return std::tuple{optional("amount", &S::amount), optional("size", &S::size),   optional("seconds", &S::seconds),
+                      optional("spin", &S::spin),     optional("wind", &S::wind),   optional("drift", &S::drift),
+                      optional("length", &S::length), optional("width", &S::width), optional("opacity", &S::opacity)};
+}
+constexpr auto fields(Tag<VeilLook>) {
+    using V = VeilLook;
+    return std::tuple{
+        optional("colour", &V::colour),   optional("opacity", &V::opacity), optional("wind", &V::wind),
+        optional("drift", &V::drift),     optional("length", &V::length),   optional("breadth", &V::breadth),
+        optional("between", &V::between), optional("near", &V::near),       optional("from", &V::from),
+        optional("to", &V::to),           optional("lift", &V::lift)};
+}
+const char* invalid(const AirLook& a) { return a.height <= 0 || a.amount < 0 ? "has no air to fill" : nullptr; }
+const char* invalid(const RainLook& r) {
+    return r.landings < 0 ? "lands less than never" : invalid(static_cast<const AirLook&>(r));
+}
+const char* invalid(const SwirlLook& s) { return s.amount < 0 || s.seconds <= 0 ? "is never there" : nullptr; }
+const char* invalid(const VeilLook& v) { return v.length < 0.1f || v.breadth < 0.1f ? "has banks too small" : nullptr; }
 
 LightTint mix(const LightTint& a, const LightTint& b, float t) {
     LightTint out;
@@ -60,41 +103,29 @@ LightTint mix(const LightTint& a, const LightTint& b, float t) {
 }
 
 std::optional<WeatherLooks> WeatherLooks::parse(std::string_view json, std::string& error) {
-    const auto root = json_read::parse(json);
-    WeatherLooks out;
-    for (auto [name, tint] : {std::pair{"dark", &out.dark}, std::pair{"flash", &out.flash},
-                              std::pair{"glare", &out.glare}, std::pair{"ash", &out.ash}, std::pair{"sand", &out.sand}})
-        if (!read_tint(root, name, *tint)) return error = std::string("light: ") + name + " isn't one", std::nullopt;
-    const auto& rain = json_read::object(root, "rain");
-    out.rain = read_air(rain, out.rain);
-    out.downpour = read_air(json_read::object(root, "downpour"), out.rain);
-    out.ash_flakes = read_air(json_read::object(root, "ash"), out.ash_flakes);
-    out.sand_grains = read_air(json_read::object(root, "sand"), out.sand_grains);
-    const auto& swirls = json_read::object(root, "sand_swirls");
-    SwirlLook& s = out.sand_swirls;
-    for (auto [name, number] :
-         {std::pair{"amount", &s.amount}, std::pair{"size", &s.size}, std::pair{"seconds", &s.seconds},
-          std::pair{"spin", &s.spin}, std::pair{"wind", &s.wind}, std::pair{"drift", &s.drift},
-          std::pair{"length", &s.length}, std::pair{"width", &s.width}, std::pair{"opacity", &s.opacity}})
-        *number = json_read::number(swirls, name, *number);
-    if (s.amount < 0 || s.seconds <= 0) return error = "sand_swirls: never there", std::nullopt;
-    const auto& veil = json_read::object(root, "sand_veil");
-    read_colour(veil, "colour", out.sand_veil.colour);
-    out.sand_veil.opacity = json_read::number(veil, "opacity", 0);
-    out.landings = json_read::number(rain, "landings", out.landings);
-    for (const AirLook* air : {&out.rain, &out.downpour, &out.ash_flakes, &out.sand_grains})
-        if (air->speed <= 0 || air->height <= 0) return error = "the air: falls the wrong way", std::nullopt;
-    if (out.landings < 0) return error = "rain: lands less than never", std::nullopt;
-    return out;
+    auto file = emerald::decode::parse<File>(json, error);
+    if (!file) return std::nullopt;
+    file->downpour = file->rain;
+    emerald::decode::Reader reader;
+    reader.read(file->downpour_file, file->downpour, {nullptr, "downpour"});
+    error = reader.error;
+    for (const AirLook* air :
+         std::array<const AirLook*, 4>{&file->rain, &file->downpour, &file->ash_flakes, &file->sand_grains})
+        if (air->speed <= 0) error = "what is in the air falls the wrong way";
+    return error.empty() ? std::optional<WeatherLooks>(*file) : std::nullopt;
 }
 
 LightTint WeatherLooks::light(const Weather& weather) const {
-    LightTint out = mix(LightTint{}, dark, weather.dark);
-    out = mix(out, flash, weather.flash);
-    out = mix(out, glare, weather.glare);
-    if (weather.kind == WeatherKind::Ash) return mix(out, ash, weather.haze);
-    if (weather.kind == WeatherKind::Sandstorm) return mix(out, sand, weather.haze);
-    return out;
+    LightTint out = mix(LightTint{}, lights.dark, weather.dark);
+    out = mix(out, lights.flash, weather.flash);
+    out = mix(out, lights.glare, weather.glare);
+    switch (weather.kind) {
+        case WeatherKind::Ash: return mix(out, lights.ash, weather.haze);
+        case WeatherKind::Sandstorm: return mix(out, lights.sand, weather.haze);
+        case WeatherKind::Fog: return mix(out, lights.fog, weather.haze);
+        case WeatherKind::Underwater: return mix(out, lights.underwater, weather.haze);
+        default: return out;
+    }
 }
 
 Weather full_weather(WeatherKind kind, double seconds) {
@@ -106,7 +137,9 @@ Weather full_weather(WeatherKind kind, double seconds) {
         case WeatherKind::Downpour: w.rain = 1; break;
         case WeatherKind::Drought: w.glare = 1; return w;
         case WeatherKind::Ash:
-        case WeatherKind::Sandstorm: w.haze = 1; return w;
+        case WeatherKind::Sandstorm:
+        case WeatherKind::Fog:
+        case WeatherKind::Underwater: w.haze = 1; return w;
         case WeatherKind::Shade: break;
         default: return w;
     }

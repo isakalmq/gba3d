@@ -63,7 +63,7 @@ RULES = {
             "no-exceptions",
             "The web build aborts on a throw: don't rely on catching C++ exceptions in client/ and native/.",
             "Return an error instead (std::optional, an error string, or a result struct; see "
-            "client/src/json_read.hpp and native/src/memory.hpp). Throwing on broken bundled data that "
+            "native/src/decode.hpp and native/src/memory.hpp). Throwing on broken bundled data that "
             "should abort anyway needs an entry in tools/check_rules_allow.txt saying so.",
         ),
         Rule(

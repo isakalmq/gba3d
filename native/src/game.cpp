@@ -43,6 +43,7 @@ struct GameLoader {
         g->objects = ObjectMap::parse(object_types_json, f.objects, g->tiles.metatiles_in_primary);
         g->heights = Heights::parse(f.heights);
         g->ground_looks = parse_ground_looks(ground_looks_json, g->heights.ground_classes);
+        g->grass_profiles = GrassProfiles::parse(ground_looks_json);
         return g;
     }
 };

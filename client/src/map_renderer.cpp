@@ -42,14 +42,6 @@ const std::vector<std::string> ViewNames = {"game", "se", "sw", "ne", "nw"};
 const std::map<std::string, float> ViewYaws = {
     {"game", 0.f}, {"se", 45.f}, {"sw", -45.f}, {"ne", 135.f}, {"nw", -135.f}};
 
-std::vector<std::string> split(const std::string& s) {
-    std::vector<std::string> out;
-    std::stringstream in(s);
-    for (std::string part; std::getline(in, part, ',');)
-        if (!part.empty()) out.push_back(part);
-    return out;
-}
-
 std::string vec(Vector3 v) {
     std::ostringstream o;
     o << "[" << v.x << ", " << v.y << ", " << v.z << "]";
@@ -111,11 +103,8 @@ bool write_png(const Ref<Image>& img, const std::string& path) {
 
 } // namespace
 
-bool MapRenderer::configure(const std::map<std::string, std::string>& args) {
-    auto arg = [&](const char* k) {
-        auto it = args.find(k);
-        return it == args.end() ? std::string() : it->second;
-    };
+bool MapRenderer::configure(const CommandLine& args) {
+    auto arg = [&](const char* k) { return args.text(k); };
     // Godot runs in the project's folder: relative paths are the shell's
     std::string pwd = OS::get_singleton()->get_environment("PWD").utf8().get_data();
     auto path = [&](const char* k) {
@@ -143,7 +132,7 @@ bool MapRenderer::configure(const std::map<std::string, std::string>& args) {
     reader_ = std::make_unique<GridReader>(d);
     if (!arg("scale").empty())
         scale_ = std::max(1.f, static_cast<float>(String::utf8(arg("scale").c_str()).to_float()));
-    for (const auto& v : split(arg("views").empty() ? "game,se,sw,ne,nw" : arg("views"))) {
+    for (const auto& v : items(arg("views").empty() ? "game,se,sw,ne,nw" : arg("views"), ',')) {
         auto it = ViewYaws.find(v);
         if (it == ViewYaws.end()) {
             UtilityFunctions::printerr(String::utf8(("unknown view " + v + " (game, se, sw, ne, nw)").c_str()));
@@ -152,7 +141,7 @@ bool MapRenderer::configure(const std::map<std::string, std::string>& args) {
         if (v == "game") views_.push_back({v, it->second, std::nullopt, GameScale});
         else views_.push_back({v, it->second, DimetricDeg, scale_});
     }
-    auto wanted = split(arg("maps"));
+    auto wanted = items(arg("maps"), ',');
     explicit_maps_ = !arg("maps").empty();
     if (views_.empty() || (explicit_maps_ && wanted.empty())) {
         UtilityFunctions::printerr("empty view or map selection");

@@ -18,12 +18,16 @@ const char* Looks = R"({
   "flash": {"sun": [1, 1, 1], "sun_energy": 1.5, "sky": [1, 1, 1]},
   "glare": {"sun": [1, 1, 0.5], "sun_energy": 2, "sky": [1, 1, 1]},
   "ash": {"sun": [1, 1, 1], "sun_energy": 0.8, "sky": [1, 1, 1]},
-  "sand": {"sun": [1, 1, 1], "sun_energy": 0.6, "sky": [1, 1, 1]}
+  "sand": {"sun": [1, 1, 1], "sun_energy": 0.6, "sky": [1, 1, 1]},
+  "fog": {"sun": [1, 1, 1], "sun_energy": 0.5, "sky": [1, 1, 1]},
+  "underwater": {"sun": [0.5, 1, 1], "sky": [1, 1, 1]}
  },
  "rain": {"speed": 10, "wind": -2},
  "downpour": {"speed": 20},
  "sand": {"speed": 1, "colour": [1, 0.9, 0.7]},
- "sand_swirls": {"amount": 5, "spin": 4}
+ "sand_swirls": {"amount": 5, "spin": 4},
+ "fog_veil": {"opacity": 0.5, "length": 9},
+ "bubbles": {"speed": -2}
 })";
 
 WeatherLooks looks() {
@@ -46,7 +50,7 @@ TEST_CASE("weather looks: a file that isn't right is refused") {
     std::string error;
     CHECK_FALSE(WeatherLooks::parse("not JSON", error));
     CHECK_FALSE(WeatherLooks::parse(R"({"light": {"dark": {"sun": [1, 1]}}})", error));
-    CHECK(error == "light: dark isn't one");
+    CHECK(error == "light.dark.sun: is a list of 3");
 }
 
 TEST_CASE("weather looks: the light goes with how far the weather has come in") {
@@ -99,7 +103,7 @@ TEST_CASE("a lightning bolt comes quickly and goes slowly") {
 
 TEST_CASE("ash and sand turn the light as they come in, and keep their kind until they are gone") {
     const WeatherLooks l = looks();
-    CHECK(l.sand_grains.other_colour == l.sand_grains.colour);   // unless it says otherwise
+    CHECK_FALSE(l.sand_grains.other_colour);   // unless it says otherwise
     CHECK(l.sand_swirls.amount == 5);
     CHECK(l.sand_swirls.spin == 4);
     Weather w;
@@ -115,4 +119,14 @@ TEST_CASE("ash and sand turn the light as they come in, and keep their kind unti
     CHECK(now.haze > 0);
     for (int i = 0; i < 100; i++) now = ease.update({}, 0.1f);
     CHECK(now.kind == WeatherKind::None);
+}
+
+TEST_CASE("fog and the water's haze turn the light and have their own veils") {
+    const WeatherLooks l = looks();
+    CHECK(l.fog_veil.opacity == 0.5f);
+    CHECK(l.fog_veil.length == 9);
+    CHECK(l.water_veil.opacity == 0);   // none unless the file says so
+    CHECK(l.bubbles.speed == -2);       // up
+    CHECK(l.light(full_weather(WeatherKind::Fog, 0)).sun_energy == doctest::Approx(0.5f));
+    CHECK(l.light(full_weather(WeatherKind::Underwater, 0)).sun[0] == doctest::Approx(0.5f));
 }

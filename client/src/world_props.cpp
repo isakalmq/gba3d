@@ -105,7 +105,7 @@ void WorldProps::build_floats(const WorldPlan& plan, const Ref<ShaderMaterial>& 
             parent->add_child(mi);
             return mi;
         };
-        for (size_t log = 0; log < f.body.buoyancy.logs.size(); log++) {
+        for (size_t log = 0; log < f.body.buoyancy.offsets.size(); log++) {
             const FloatParts at = float_parts(f, log, {f.body.rest, 0});
             floats_.push_back({i, log, part("log", at.log), part("foam", at.foam), part("deep", at.deep)});
         }
