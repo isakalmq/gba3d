@@ -27,6 +27,7 @@
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/classes/sub_viewport.hpp>
 
+#include "command_line.hpp"
 #include "map_grid.hpp"
 #include "memory.hpp"
 
@@ -40,7 +41,7 @@ class MapRenderer : public godot::Node {
 public:
     /// The command line's options (render-maps, rom, maps, views, scale); false, having
     /// printed why, if they can't be used.
-    bool configure(const std::map<std::string, std::string>& args);
+    bool configure(const CommandLine& args);
 
     void _ready() override;
     void _process(double delta) override;
