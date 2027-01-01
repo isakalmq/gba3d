@@ -111,6 +111,31 @@ private:
 
     // -- a tile by itself --
 
+    /// What kind of ground a tile of the map has.
+    Surface surface_of(int x, int y) const {
+        const auto& f = map_.at(x, y);
+        if (f.object == ObjectGround::Boulder) return Surface::Boulder;
+        if (f.coast && f.blocked && !modelled(f) && !watered(f)) return Surface::Bank;
+        if (f.sea_rock && !modelled(f)) return rock_in_sea(f);
+        if (f.object == ObjectGround::Recess) return Surface::Recess;
+        if (shallow(f) || f.water || watered(f)) return Surface::Water;
+        return f.waterfall || rock_face(f) || unblocked_wall(x, y) ? Surface::Slope : Surface::Floor;
+    }
+
+    /// Whether what stands there is drawn in water.
+    static bool watered(const TerrainFacts& f) { return f.object == ObjectGround::Water || f.under_bridge; }
+
+    static Surface rock_in_sea(const TerrainFacts& f) {
+        if (!f.blocked) return Surface::Landing;
+        return role_of(f) == SurfaceRole::Ground ? Surface::Shelf : Surface::Outcrop;
+    }
+
+    /// Blocked ground no model stands on, or ground under one that the terrain may shape.
+    bool rock_face(const TerrainFacts& f) const {
+        if (f.object == ObjectGround::Free && f.role != SurfaceRole::Lip) return true;
+        return (f.object == ObjectGround::Free || (f.blocked && !modelled(f))) && !plateau(f);
+    }
+
     void surface(int x, int y) {
         const auto& f = map_.at(x, y);
         if (f.source == Source::Absent) return;
@@ -122,26 +147,15 @@ private:
             t.surface = f.water ? Surface::Water : Surface::Floor;
             return;
         }
-        const bool watered = f.object == ObjectGround::Water || f.under_bridge;
-        const bool bank = f.coast && f.blocked && !modelled(f) && !watered;
-        if (f.object == ObjectGround::Boulder) t.surface = Surface::Boulder;
-        else if (bank) {
-            t.surface = Surface::Bank;
+        t.surface = surface_of(x, y);
+        if (t.surface == Surface::Bank) {
             t.foot = *f.coast;
             t.sand = f.coast_wet ? 0 : sand(f);
             t.meets = f.coast_wet ? Foot::Water : t.sand ? Foot::Ground : Foot::Stone;
-        } else if (f.sea_rock && !modelled(f)) {
-            t.surface = !f.blocked                          ? Surface::Landing
-                        : role_of(f) == SurfaceRole::Ground ? Surface::Shelf
-                                                            : Surface::Outcrop;
+        } else if (t.sea_rock()) {
             t.foot = *f.sea_rock;
             t.rock_edges = f.rock_edges;
-        } else if (f.object == ObjectGround::Recess) t.surface = Surface::Recess;
-        else if (shallow(f) || f.water || watered) t.surface = Surface::Water;
-        else if (f.waterfall || (f.blocked && !modelled(f) && !plateau(f)) || unblocked_wall(x, y) ||
-                 (f.object == ObjectGround::Free && !(f.role == SurfaceRole::Lip && plateau(f))))
-            t.surface = Surface::Slope;
-        else t.surface = Surface::Floor;
+        }
 
         // Only geometry that replaces ground pins the outline. Props occupy the terrain
         // without claiming its material.

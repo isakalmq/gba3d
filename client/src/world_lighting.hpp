@@ -25,12 +25,15 @@ public:
     /// The light of set_room as the weather turns it.
     void set_weather(godot::DirectionalLight3D* sun, godot::Environment* env, bool indoors,
                      const LightTint& tint) const;
+    /// Whose model it is: a thing's, what someone rides, or a character's.
+    enum class Of { Thing, Mount, Character };
+
     /// Shade instantiated models without modifying the GLB shared with other views. A person
     /// (a character, or what they ride) gets materials of its own that the water's reflection
     /// can lift (paint_person.gdshader, or paint_figure.gdshader for a generated one; WorldPeople's ReflectionLift).
-    void shade(godot::Node* node, bool character = false, bool person = false);
+    void shade(godot::Node* node, Of of = Of::Thing);
     godot::Ref<godot::Material> paint(const godot::Ref<godot::Mesh>& mesh, const godot::Ref<godot::Material>& source,
-                                      bool character = false, bool person = false);
+                                      Of of = Of::Thing);
     /// The paint of rock in the colours of a cliff's style (paint_rock.gdshader).
     godot::Ref<godot::Material> rock(const godot::Ref<godot::Mesh>& mesh, const godot::Ref<godot::Material>& source,
                                      const emerald::TerrainStyle& style);
