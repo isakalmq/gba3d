@@ -8,6 +8,7 @@
 #include <godot_cpp/classes/input_event_mouse_button.hpp>
 #include <godot_cpp/classes/theme_db.hpp>
 
+#include "cells.hpp"
 #include "game_session.hpp"
 #include "intents.hpp"
 #include "map_features.hpp"
@@ -68,79 +69,86 @@ Color MapView2D::tile_color(const MapGrid& grid, int x, int y, const Data& d) {
 }
 
 void MapView2D::_draw() {
-    Vector2 size = get_size();
+    const Vector2 size = get_size();
     draw_rect(Rect2(Vector2(), size), Bg);
     const MapGrid* grid = session->grid();
-    const auto& pres = session->presentation();
-    Ref<Font> fallback = ThemeDB::get_singleton()->get_fallback_font();
-    if (!grid || !pres.player()) {
-        draw_string(fallback, Vector2(10, 24), "no overworld yet", HORIZONTAL_ALIGNMENT_LEFT, -1, 16,
-                    Color(0.75f, 0.75f, 0.75f));
+    const auto* player = session->presentation().player();
+    if (!grid || !player) {
+        draw_string(ThemeDB::get_singleton()->get_fallback_font(), Vector2(10, 24), "no overworld yet",
+                    HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.75f, 0.75f, 0.75f));
         return;
     }
-    double frame = session->render_frame();
     tile_ = std::max(4.f, std::min(size.x, size.y) / tiles_across);
-    TileVec player = pres.player()->at(frame);
-    centre_ = Vector2(player.x + 0.5f, player.y + 0.5f);
-    const Data& d = session->data();
-    auto [mw, mh] = grid->map_bounds();
+    const TileVec at = player->at(session->render_frame());
+    centre_ = Vector2(at.x + 0.5f, at.y + 0.5f);
 
-    int x0 = static_cast<int>(std::floor(to_tile(Vector2()).x)) - 1,
-        y0 = static_cast<int>(std::floor(to_tile(Vector2()).y)) - 1;
-    int x1 = static_cast<int>(std::ceil(to_tile(size).x)) + 1, y1 = static_cast<int>(std::ceil(to_tile(size).y)) + 1;
-    for (int y = y0; y <= y1; y++)
-        for (int x = x0; x <= x1; x++) {
-            if (!grid->inside(x + grid->offset, y + grid->offset)) continue;
-            Color c = tile_color(*grid, x, y, d);
-            if (x < 0 || y < 0 || x >= mw || y >= mh) c = c.darkened(0.5f);   // connected maps
-            draw_rect(Rect2(to_screen(Vector2(x, y)), Vector2(tile_ - 1, tile_ - 1)), c);
-        }
-
-    // the debug mode's tile layer over the tiles
-    if (TileLayer layer = session->debug.layer; layer != TileLayer::None)
-        for (int y = y0; y <= y1; y++)
-            for (int x = x0; x <= x1; x++) {
-                const emerald::TileInfo* t = session->tile(x, y);
-                if (!t) continue;
-                int quarters = layer_by_quarter(layer) ? 4 : 1;
-                for (int q = 0; q < quarters; q++) {
-                    std::string v = layer_value(layer, *t, q);
-                    if (v.empty()) continue;
-                    Color c = layer_colour(layer, v, *t, session->game(), q);
-                    c.a = 0.6f;
-                    Vector2 at = to_screen(Vector2(x, y));
-                    if (quarters == 1) draw_rect(Rect2(at, Vector2(tile_ - 1, tile_ - 1)), c);
-                    else draw_rect(Rect2(at + Vector2(q & 1, q >> 1) * tile_ / 2, Vector2(tile_, tile_) / 2), c);
-                }
-            }
-
+    draw_tiles(*grid);
+    if (session->debug.layer != TileLayer::None) draw_layer(session->debug.layer);
     // the Pokémon the player surfs on, under them
     if (const auto& mount = session->snapshot().surf_mount) {
-        const TileVec at = mount->ridden ? player : TileVec(mount->x, mount->y);
-        draw_circle(to_screen(Vector2(at.x + 0.5f, at.y + 0.5f)), tile_ * 0.62f, Surfed);
+        const TileVec under = mount->ridden ? at : TileVec(mount->x, mount->y);
+        draw_circle(to_screen(Vector2(under.x + 0.5f, under.y + 0.5f)), tile_ * 0.62f, Surfed);
     }
-
-    // objects at their interpolated positions
-    for (const auto& [_, t] : pres.tracks()) {
-        if (!t.visible) continue;
-        TileVec at = t.at(frame);
-        Vector2 c = to_screen(Vector2(at.x + 0.5f, at.y + 0.5f)) - Vector2(0, t.hop(frame) * tile_ * 0.5f);
-        Color color = t.is_player           ? Color(1, 1, 1)
-                      : t.trainer_type != 0 ? Color(0.9f, 0.47f, 0.35f)
-                                            : Color(0.86f, 0.67f, 1.f);
-        float r = tile_ * 0.4f;
-        draw_circle(c, r, color);
-        auto [dx, dy] = dir_vec(t.facing);
-        draw_line(c, c + Vector2(dx, dy) * r, Color(0, 0, 0), std::max(2.f, tile_ * 0.12f));
-        if (session->debug.npc_ids && !t.is_player && tile_ >= 12)
-            draw_string(fallback, c + Vector2(-4, -r - 2), String::num_int64(t.local_id), HORIZONTAL_ALIGNMENT_LEFT, -1,
-                        12);
-    }
+    for (const auto& [_, t] : session->presentation().tracks())
+        if (t.visible) draw_person(t);
     if (const auto& picked = session->debug.picked; picked && session->debug.inspector) {
         Rect2 r(to_screen(Vector2(picked->first, picked->second)), Vector2(tile_, tile_));
         draw_rect(r, Color(1, 0.85f, 0.2f), false, std::max(2.f, tile_ * 0.1f));
     }
     draw_rect(Rect2(Vector2(), size), Color(1, 1, 1, 0.15f), false);
+}
+
+/// f(x, y) for every tile the control shows.
+void MapView2D::each_shown(auto f) const {
+    const Vector2 from = to_tile(Vector2()).floor(), to = to_tile(get_size()).ceil();
+    for (int y = static_cast<int>(from.y) - 1; y <= static_cast<int>(to.y) + 1; y++)
+        for (int x = static_cast<int>(from.x) - 1; x <= static_cast<int>(to.x) + 1; x++) f(x, y);
+}
+
+void MapView2D::draw_tiles(const MapGrid& grid) {
+    const auto [mw, mh] = grid.map_bounds();
+    const Cells map{mw, mh};
+    each_shown([&](int x, int y) {
+        if (!grid.inside(x + grid.offset, y + grid.offset)) return;
+        Color c = tile_color(grid, x, y, session->data());
+        if (!map.has(x, y)) c = c.darkened(0.5f);   // connected maps
+        draw_rect(Rect2(to_screen(Vector2(x, y)), Vector2(tile_ - 1, tile_ - 1)), c);
+    });
+}
+
+/// The debug mode's tile layer, over the tiles.
+void MapView2D::draw_layer(TileLayer layer) {
+    each_shown([&](int x, int y) {
+        const TileInfo* t = session->tile(x, y);
+        if (!t) return;
+        const bool quartered = layer_by_quarter(layer);
+        const Vector2 at = to_screen(Vector2(x, y));
+        const Vector2 size = quartered ? Vector2(tile_, tile_) / 2 : Vector2(tile_ - 1, tile_ - 1);
+        for (int q = 0; q < (quartered ? 4 : 1); q++) {
+            const std::string v = layer_value(layer, *t, q);
+            if (v.empty()) continue;
+            Color c = layer_colour(layer, v, *t, session->game(), q);
+            c.a = 0.6f;
+            draw_rect(Rect2(at + Vector2(q & 1, q >> 1) * tile_ / 2, size), c);
+        }
+    });
+}
+
+/// Someone, at their interpolated position.
+void MapView2D::draw_person(const Presentation::Track& t) {
+    const double frame = session->render_frame();
+    const TileVec at = t.at(frame);
+    const Vector2 c = to_screen(Vector2(at.x + 0.5f, at.y + 0.5f)) - Vector2(0, t.hop(frame) * tile_ * 0.5f);
+    const Color color = t.is_player           ? Color(1, 1, 1)
+                        : t.trainer_type != 0 ? Color(0.9f, 0.47f, 0.35f)
+                                              : Color(0.86f, 0.67f, 1.f);
+    const float r = tile_ * 0.4f;
+    draw_circle(c, r, color);
+    const auto [dx, dy] = dir_vec(t.facing);
+    draw_line(c, c + Vector2(dx, dy) * r, Color(0, 0, 0), std::max(2.f, tile_ * 0.12f));
+    if (session->debug.npc_ids && !t.is_player && tile_ >= 12)
+        draw_string(ThemeDB::get_singleton()->get_fallback_font(), c + Vector2(-4, -r - 2),
+                    String::num_int64(t.local_id), HORIZONTAL_ALIGNMENT_LEFT, -1, 12);
 }
 
 }  // namespace gba3d

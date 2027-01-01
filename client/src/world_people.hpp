@@ -61,9 +61,17 @@ private:
     Person make_person(const std::optional<CharacterLook>& look, const std::string& mount, godot::Node* parent);
     /// The track's person, made anew when their sprite or what they ride changed.
     Person& person_for(int slot, const GameSession& session, const Presentation::Track& t, godot::Node* parent);
-    void update_person(Person& p, const GameSession& session, const Presentation::Track& t,
-                       const emerald::MapGrid* grid, const WorldGround& ground, double frame, double delta,
-                       godot::Node* parent);
+    /// What people are drawn from: the game, the map they are on, and when.
+    struct Moment {
+        const GameSession& session;
+        const emerald::MapGrid* grid;
+        const WorldGround& ground;
+        double frame, delta;
+    };
+    void update_person(Person& p, const Presentation::Track& t, const Moment& now, godot::Node* parent);
+    float standing_height(const Presentation::Track& t, TileVec at, const Moment& now) const;
+    void lift_reflection(Person& p, const Presentation::Track& t, const Moment& now);
+    void pose(Person& p, const Presentation::Track& t, const Moment& now);
     /// What the player rides (a model under assets/: the bike, say), or nothing. What someone
     /// else rides is in their look.
     std::string player_mount(const GameSession& session) const;

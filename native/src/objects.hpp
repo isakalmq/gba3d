@@ -237,6 +237,10 @@ public:
         std::vector<std::string> rows;    // the cells as the file writes them
         bool part = true; // false for what lies under another object's own metatiles: a lone one is still that object's
         const Cell& at(int i, int j) const { return cells[static_cast<size_t>(j) * width + i]; }
+        /// Whether it is for a map of these tilesets.
+        bool fits(const Tilesets& t) const;
+        /// Whether its metatiles are at (bx, by) of the grid's buffer.
+        bool drawn_at(const MapGrid& g, int bx, int by) const;
     };
     /// Another type for the objects at a map, or at one place on it.
     struct Override {

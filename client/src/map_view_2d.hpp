@@ -7,7 +7,9 @@
 #include <godot_cpp/classes/input_event.hpp>
 
 #include "controller.hpp"
+#include "debug_options.hpp"
 #include "map_grid.hpp"
+#include "presentation.hpp"
 
 namespace gba3d {
 
@@ -33,6 +35,11 @@ protected:
     static void _bind_methods() {}
 
 private:
+    void each_shown(auto f) const;
+    void draw_tiles(const emerald::MapGrid& grid);
+    void draw_layer(TileLayer layer);
+    void draw_person(const Presentation::Track& t);
+
     godot::Vector2 to_screen(godot::Vector2 tile) const { return get_size() / 2 + (tile - centre_) * tile_; }
     godot::Vector2 to_tile(godot::Vector2 screen) const { return centre_ + (screen - get_size() / 2) / tile_; }
 

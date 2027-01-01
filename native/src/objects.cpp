@@ -7,6 +7,8 @@
 #include <sstream>
 #include <stdexcept>
 
+#include "cells.hpp"
+
 namespace emerald {
 
 // -- what the files look like (decode.hpp) ----------------------------------------------------
@@ -257,55 +259,54 @@ const std::string& ObjectMap::overridden(const std::string& map, int x, int y, c
     return type;
 }
 
+bool ObjectMap::Pattern::fits(const Tilesets& t) const {
+    return (primary.empty() || primary == t.primary) && (secondary.empty() || secondary == t.secondary);
+}
+
+bool ObjectMap::Pattern::drawn_at(const MapGrid& g, int bx, int by) const {
+    for (size_t k = 0; k < cells.size(); k++) {
+        const int i = static_cast<int>(k), mt = g.drawn_metatile(bx + i % width, by + i / width);
+        if (cells[k].required && std::ranges::find(cells[k].ids, mt) == cells[k].ids.end()) return false;
+    }
+    return true;
+}
+
 std::vector<ObjectInstance> ObjectMap::find(const MapGrid& g, const std::string& map, int margin) const {
     std::vector<ObjectInstance> out;
     if (!g.data) return out;
     const Tilesets tilesets = this->tilesets(g);
     const int O = g.offset;
-    const int x0 = -margin, y0 = -margin, w = g.width + 2 * margin, h = g.height + 2 * margin;
-    std::vector<bool> covered(static_cast<size_t>(w) * h);
-    auto cover = [&](int bx, int by) { covered[static_cast<size_t>(by - y0) * w + (bx - x0)] = true; };
-
-    auto matches = [&](const Pattern& p, int bx, int by) {
-        for (size_t k = 0; k < p.cells.size(); k++) {
-            const int i = static_cast<int>(k), mt = g.drawn_metatile(bx + i % p.width, by + i / p.width);
-            if (p.cells[k].required && std::ranges::find(p.cells[k].ids, mt) == p.cells[k].ids.end()) return false;
-        }
-        return true;
-    };
+    const Cells cells{g.width + 2 * margin, g.height + 2 * margin};   // from (-margin, -margin)
+    std::vector<bool> covered(cells.count());
     for (const auto& p : game_.patterns) {
-        if ((!p.primary.empty() && p.primary != tilesets.primary) ||
-            (!p.secondary.empty() && p.secondary != tilesets.secondary))
-            continue;
+        if (!p.fits(tilesets)) continue;
         // A connected kit needs one piece per cell, even where another
         // pattern (e.g. a roof above a hedge) covers the same tiles.
         const bool connected = types_.at(p.type).connected();
         const int pw = connected ? 1 : p.width, ph = connected ? 1 : p.height;
-        for (int by = y0; by + p.height <= y0 + h; by++)
-            for (int bx = x0; bx + p.width <= x0 + w; bx++) {
-                if (!matches(p, bx, by)) continue;
-                for (int j = 0; j < p.height; j++)
-                    for (int i = 0; i < p.width; i++) {
-                        if (i % pw == 0 && j % ph == 0)
-                            out.push_back({p.type, bx + i - O, by + j - O, pw, ph, p.mirrored && !connected, false,
-                                           p.type, 0, p.piece});
-                        cover(bx + i, by + j);
-                    }
-            }
+        Cells{cells.width - p.width + 1, cells.height - p.height + 1}.each([&](int cx, int cy) {
+            const int bx = cx - margin, by = cy - margin;
+            if (!p.drawn_at(g, bx, by)) return;
+            Cells{p.width, p.height}.each([&](int i, int j) {
+                covered[cells.at(cx + i, cy + j)] = true;
+                if (i % pw == 0 && j % ph == 0)
+                    out.push_back(
+                        {p.type, bx + i - O, by + j - O, pw, ph, p.mirrored && !connected, false, p.type, 0, p.piece});
+            });
+        });
     }
-    for (int by = y0; by < y0 + h; by++)
-        for (int bx = x0; bx < x0 + w; bx++) {
-            if (covered[static_cast<size_t>(by - y0) * w + (bx - x0)] || g.collision(bx, by) == 0) continue;
-            int mt = g.drawn_metatile(bx, by);
-            if (tilesets.find(game_.empty, mt)) continue;   // plain ground the game blocks: nothing stands there
-            if (const std::string* t = tilesets.find(game_.tiles, mt))
-                out.push_back({*t, bx - O, by - O, 1, 1, false, false, *t});
-            else if (const std::string* p = tilesets.find(parts_, mt))
-                out.push_back({*p, bx - O, by - O, 1, 1, false, true, *p});
-        }
-    auto [mw, mh] = g.map_bounds();
+    cells.each([&](int cx, int cy) {
+        const int bx = cx - margin, by = cy - margin;
+        if (covered[cells.at(cx, cy)] || g.collision(bx, by) == 0) return;
+        const int mt = g.drawn_metatile(bx, by);
+        if (tilesets.find(game_.empty, mt)) return;   // plain ground the game blocks: nothing stands there
+        const std::string* whole = tilesets.find(game_.tiles, mt);
+        if (const std::string* type = whole ? whole : tilesets.find(parts_, mt))
+            out.push_back({*type, bx - O, by - O, 1, 1, false, !whole, *type});
+    });
+    const auto [mw, mh] = g.map_bounds();
     for (auto& o : out)
-        if (o.x >= 0 && o.y >= 0 && o.x < mw && o.y < mh) o.type = overridden(map, o.x, o.y, o.type);
+        if (Cells{mw, mh}.has(o.x, o.y)) o.type = overridden(map, o.x, o.y, o.type);
     connect(g, out);
     return out;
 }
@@ -344,8 +345,41 @@ void ObjectMap::connect(const MapGrid& g, std::vector<ObjectInstance>& objects) 
     }
 }
 
+namespace {
+
+using Tile = std::pair<int, int>;
+
+std::vector<Tile> around(Tile t) {
+    std::vector<Tile> tiles;
+    for (int dy = -1; dy <= 1; dy++)
+        for (int dx = -1; dx <= 1; dx++)
+            if (dx || dy) tiles.push_back({t.first + dx, t.second + dy});
+    return tiles;
+}
+
+/// The far end of a cable from object `from` that reaches no other, drawn on the tiles of `run`: the last
+/// column (or row) of them as seen from `start`, out to their edge.
+CableSpan loose_end(size_t from, Tile start, const std::vector<Tile>& run) {
+    Tile end{0, 0};   // the furthest each way
+    for (const Tile& t : run) {
+        const int x = t.first - start.first, y = t.second - start.second;
+        if (std::abs(x) > std::abs(end.first)) end.first = x;
+        if (std::abs(y) > std::abs(end.second)) end.second = y;
+    }
+    const bool wide = std::abs(end.first) >= std::abs(end.second);
+    const int last = wide ? end.first : end.second;
+    float side = 0, count = 0;
+    for (const Tile& t : run) {
+        const int x = t.first - start.first, y = t.second - start.second;
+        if ((wide ? x : y) == last) side += static_cast<float>(wide ? y : x), count++;
+    }
+    const float reach = static_cast<float>(last), grown = 1 + 0.5f / std::abs(reach);
+    return {from, std::nullopt, (wide ? reach : side / count) * grown, (wide ? side / count : reach) * grown};
+}
+
+}  // namespace
+
 std::vector<CableSpan> ObjectMap::cables(const MapGrid& g, const std::vector<ObjectInstance>& objects) const {
-    using Tile = std::pair<int, int>;
     std::vector<CableSpan> out;
     if (!g.data || game_.cables.empty()) return out;
     std::map<Tile, size_t> held;   // the tiles of what cables are fastened to
@@ -353,52 +387,29 @@ std::vector<CableSpan> ObjectMap::cables(const MapGrid& g, const std::vector<Obj
         const auto& o = objects[i];
         const Placement* placed = types_.at(o.type).placement();
         if (!placed || !placed->cable || o.fragment) continue;
-        for (int y = 0; y < o.height; y++)
-            for (int x = 0; x < o.width; x++) held.emplace(Tile{o.x + x, o.y + y}, i);
+        Cells{o.width, o.height}.each([&](int x, int y) { held.emplace(Tile{o.x + x, o.y + y}, i); });
     }
     const Tilesets tilesets = this->tilesets(g);
-    auto drawn = [&](Tile t) {
+    std::set<Tile> seen;
+    /// Whether a cable is drawn on a tile that no run has yet.
+    auto take = [&](Tile t) {
         const int bx = t.first + g.offset, by = t.second + g.offset;
-        return g.defined(bx, by) && !held.contains(t) && tilesets.find(game_.cables, g.metatile(bx, by));
-    };
-    auto around = [](Tile t) {
-        std::vector<Tile> tiles;
-        for (int dy = -1; dy <= 1; dy++)
-            for (int dx = -1; dx <= 1; dx++)
-                if (dx || dy) tiles.push_back({t.first + dx, t.second + dy});
-        return tiles;
+        return g.defined(bx, by) && !held.contains(t) && tilesets.find(game_.cables, g.metatile(bx, by)) &&
+               seen.insert(t).second;
     };
     // follow each run of cable tiles once, from an object it touches
-    std::set<Tile> seen;
     for (const auto& [start, from] : held)
-        for (Tile first : around(start)) {
-            if (!drawn(first) || !seen.insert(first).second) continue;
+        for (const Tile& first : around(start)) {
+            if (!take(first)) continue;
             std::vector<Tile> run{first};
             std::set<size_t> reached;
             for (size_t k = 0; k < run.size(); k++)
-                for (Tile next : around(run[k])) {
+                for (const Tile& next : around(run[k])) {
                     if (auto h = held.find(next); h != held.end() && h->second != from) reached.insert(h->second);
-                    else if (drawn(next) && seen.insert(next).second) run.push_back(next);
+                    else if (take(next)) run.push_back(next);
                 }
             for (size_t to : reached) out.push_back({from, to});
-            if (!reached.empty()) continue;
-            // its far end: the last column (or row) of tiles it is drawn on, out to their edge
-            auto far = [&](auto along, int at) {
-                int most = 0;
-                for (Tile t : run)
-                    if (int d = along(t) - at; std::abs(d) > std::abs(most)) most = d;
-                return most;
-            };
-            const int east = far([](Tile t) { return t.first; }, start.first);
-            const int south = far([](Tile t) { return t.second; }, start.second);
-            const bool wide = std::abs(east) >= std::abs(south);
-            float side = 0, count = 0;
-            for (Tile t : run)
-                if (wide ? t.first - start.first == east : t.second - start.second == south)
-                    side += static_cast<float>(wide ? t.second - start.second : t.first - start.first), count++;
-            const float reach = static_cast<float>(wide ? east : south), grown = 1 + 0.5f / std::abs(reach);
-            out.push_back(
-                {from, std::nullopt, (wide ? reach : side / count) * grown, (wide ? side / count : reach) * grown});
+            if (reached.empty()) out.push_back(loose_end(from, start, run));
         }
     return out;
 }

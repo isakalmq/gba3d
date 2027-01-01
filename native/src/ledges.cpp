@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <map>
+#include <optional>
 #include <string>
 
+#include "cells.hpp"
 #include "objects.hpp"
 #include "game.hpp"
 
@@ -59,68 +61,86 @@ std::pair<int, int> to_foot(LedgeShape shape, Dir f) {
     return {x, y};
 }
 
-std::vector<MapFeature> find(const MapGrid& g) {
+namespace {
+
+/// What tiles_<game>.json says: of the behaviors, runs (shape settled later) and outside
+/// corners; of the metatiles, inside corners.
+Pieces named_pieces(const MapGrid& g) {
     const Tiles& tiles = Game::of(*g.data).tiles;
     const std::string primary = g.data->tileset_name(g.primary_tileset);
     const std::string secondary = g.data->tileset_name(g.secondary_tileset);
-
-    // 1. what tiles_<game>.json says: of the behaviors, runs (shape settled below) and outside
-    // corners; of the metatiles, inside corners
     Pieces pieces;
-    for (int by = 0; by < g.height; by++)
-        for (int bx = 0; bx < g.width; bx++) {
-            if (!g.defined(bx, by)) continue;
-            int beh = g.behavior_at(bx, by);
-            TileClass cls = tiles.of_behavior(beh);
-            if (cls == TileClass::Ledge) pieces[{bx, by}] = {LedgeShape::Straight, tiles.ledge_facing(beh)};
-            else if (cls == TileClass::LedgeCorner)
-                pieces[{bx, by}] = {LedgeShape::OuterCorner, tiles.ledge_facing(beh)};
-            else if (Dir turn = tiles.ledge_corner(g.metatile(bx, by), primary, secondary); turn != Dir::None)
-                pieces[{bx, by}] = {LedgeShape::InnerCorner, turn};
-        }
+    Cells{g.width, g.height}.each([&](int bx, int by) {
+        if (!g.defined(bx, by)) return;
+        const int beh = g.behavior_at(bx, by);
+        const TileClass cls = tiles.of_behavior(beh);
+        if (cls == TileClass::Ledge) pieces[{bx, by}] = {LedgeShape::Straight, tiles.ledge_facing(beh)};
+        else if (cls == TileClass::LedgeCorner) pieces[{bx, by}] = {LedgeShape::OuterCorner, tiles.ledge_facing(beh)};
+        else if (Dir turn = tiles.ledge_corner(g.metatile(bx, by), primary, secondary); turn != Dir::None)
+            pieces[{bx, by}] = {LedgeShape::InnerCorner, turn};
+    });
+    return pieces;
+}
 
-    // 2. corners the tables don't name: a blocked tile two ridges run into at a right angle
-    Pieces inferred;
+/// The corner that two ridges running into a tile make, each from its port: none unless they turn.
+std::optional<Piece> corner_between(Port a, Port b) {
+    const auto [p1, d1] = a;
+    const auto [p2, d2] = b;
+    if (p2 == p1 || p2 == opposite(p1)) return std::nullopt;
+    if (d1 == p2 && d2 == p1)   // the low ground is between the ports
+        return Piece{LedgeShape::InnerCorner, ccw(p1) == p2 ? p1 : p2};
+    const Dir o1 = opposite(p1), o2 = opposite(p2);
+    if (d1 == o2 && d2 == o1)   // the high ground is between them
+        return Piece{LedgeShape::OuterCorner, ccw(o1) == o2 ? o1 : o2};
+    return std::nullopt;
+}
+
+/// The ridges that run into a tile from its neighbours.
+std::vector<Port> incoming(const Pieces& pieces, int bx, int by) {
+    std::vector<Port> out;
+    for (Dir p : {Dir::South, Dir::North, Dir::West, Dir::East}) {
+        const auto [dx, dy] = dir_vec(p);
+        const auto n = pieces.find({bx + dx, by + dy});
+        if (n == pieces.end()) continue;
+        for (auto [port, drop] : ports(n->second.shape, n->second.f))
+            if (port == opposite(p)) out.push_back({p, drop});
+    }
+    return out;
+}
+
+/// Corners the tables don't name: a blocked tile two ridges run into at a right angle.
+Pieces inferred_corners(const MapGrid& g, const Pieces& pieces) {
     const ObjectMap& objects = Game::of(*g.data).objects;
-    for (int by = 0; by < g.height; by++)
-        for (int bx = 0; bx < g.width; bx++) {
-            if (pieces.contains({bx, by}) || !g.defined(bx, by) || g.collision(bx, by) == 0) continue;
-            if (const std::string* t = objects.part(g, bx, by); t && *t == "tree") continue;
-            std::vector<Port> incoming;
-            for (Dir p : {Dir::South, Dir::North, Dir::West, Dir::East}) {
-                auto [dx, dy] = dir_vec(p);
-                auto n = pieces.find({bx + dx, by + dy});
-                if (n == pieces.end()) continue;
-                for (auto [np, ndrop] : ports(n->second.shape, n->second.f))
-                    if (np == opposite(p)) incoming.push_back({p, ndrop});
-            }
-            if (incoming.size() != 2) continue;
-            auto [p1, d1] = incoming[0];
-            auto [p2, d2] = incoming[1];
-            if (p2 == p1 || p2 == opposite(p1)) continue;   // not a turn
-            if (d1 == p2 && d2 == p1)                       // the low ground is between the ports
-                inferred[{bx, by}] = {LedgeShape::InnerCorner, ccw(p1) == p2 ? p1 : p2};
-            else if (d1 == opposite(p2) && d2 == opposite(p1)) {   // the high ground is between them
-                Dir o1 = opposite(p1), o2 = opposite(p2);
-                inferred[{bx, by}] = {LedgeShape::OuterCorner, ccw(o1) == o2 ? o1 : o2};
-            }
-        }
-    for (auto& [k, v] : inferred) pieces[k] = v;
+    Pieces out;
+    Cells{g.width, g.height}.each([&](int bx, int by) {
+        if (pieces.contains({bx, by}) || !g.defined(bx, by) || g.collision(bx, by) == 0) return;
+        if (const std::string* t = objects.part(g, bx, by); t && *t == "tree") return;
+        const auto ridges = incoming(pieces, bx, by);
+        if (ridges.size() != 2) return;
+        if (const auto corner = corner_between(ridges[0], ridges[1])) out[{bx, by}] = *corner;
+    });
+    return out;
+}
 
-    // 3. a run's shape: which of its two ports carry on into a neighbour
+/// A piece's shape, a run's by which of its two ports carry on into a neighbour.
+LedgeShape settled_shape(const Pieces& pieces, int bx, int by, const Piece& piece) {
+    if (piece.shape != LedgeShape::Straight) return piece.shape;
+    const bool left = joins(pieces, bx, by, ccw(piece.f), piece.f);
+    const bool right = joins(pieces, bx, by, cw(piece.f), piece.f);
+    if (left) return right ? LedgeShape::Straight : LedgeShape::EndLeft;
+    return right ? LedgeShape::EndRight : LedgeShape::Single;
+}
+
+}  // namespace
+
+std::vector<MapFeature> find(const MapGrid& g) {
+    Pieces pieces = named_pieces(g);
+    pieces.merge(inferred_corners(g, pieces));
     std::vector<MapFeature> out;
-    for (auto& [pos, piece] : pieces) {
-        auto [bx, by] = pos;
-        LedgeShape shape = piece.shape;
-        Dir f = piece.f;
-        if (shape == LedgeShape::Straight) {
-            bool left = joins(pieces, bx, by, ccw(f), f), right = joins(pieces, bx, by, cw(f), f);
-            shape = left && right ? LedgeShape::Straight
-                    : left        ? LedgeShape::EndLeft
-                    : right       ? LedgeShape::EndRight
-                                  : LedgeShape::Single;
-        }
-        out.push_back({FeatureKind::Ledge, bx - g.offset, by - g.offset, f, shape});
+    for (const auto& [pos, piece] : pieces) {
+        const auto [bx, by] = pos;
+        out.push_back(
+            {FeatureKind::Ledge, bx - g.offset, by - g.offset, piece.f, settled_shape(pieces, bx, by, piece)});
     }
     std::sort(out.begin(), out.end(),
               [](const MapFeature& a, const MapFeature& b) { return a.y != b.y ? a.y < b.y : a.x < b.x; });

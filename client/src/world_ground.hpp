@@ -3,6 +3,7 @@
 
 #include <functional>
 #include <optional>
+#include <vector>
 
 #include "map_grid.hpp"
 #include "presentation.hpp"
@@ -44,6 +45,13 @@ public:
     }
 
 private:
+    /// The deck someone on `level` is on over a tile, if any.
+    const WorldPlan::Deck* deck(int x, int y, std::optional<int> level) const;
+    /// How much higher than the ground people stand on a tile.
+    float stand(int x, int y, bool afloat, bool at_rest) const;
+    /// Where the steps of a tile's stairs rise.
+    const std::vector<float>& risers(int x, int y) const;
+
     const WorldPlan* plan_ = nullptr;
 };
 
