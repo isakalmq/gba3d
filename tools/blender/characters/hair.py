@@ -316,11 +316,21 @@ def hair_parts(recipe, build, centre):
             y=-0.205,
             power=0.70,
         )
+    # Long hair hangs straight down from where the head is widest, though the chin is up, or an edge
+    # shows across the back. Short hair follows the neck.
+    lowest = min((v.co.z for p in parts for v in p.bm.verts), default=0.0)
+    long = step(-0.85, -1.15, lowest)
+
+    def hang(z, start, bend):
+        """How far below start, bending there little by little."""
+        d = max(0.0, start - z)
+        return d**2 / (2 * bend) if d < bend else d - bend / 2
+
     for p in parts:
         for v in p.bm.verts:
-            # Hair hangs straight down though the chin is up: behind the shoulders, not into them.
-            # A tail that stands out from the head has room as it is.
+            # Behind the shoulders, not into them. A tail that stands out from the head has room as it is.
             behind = step(-0.06, 0.22, v.co.y) * (1 - step(1.15, 1.5, v.co.y))
-            v.co.y += max(0.0, -0.40 - v.co.z) * (0.20 + 0.27 * behind)
+            short = (0.20 + 0.27 * behind) * hang(v.co.z, 0.15, 1.1)
+            v.co.y += short + (0.41 * hang(v.co.z, 0.40, 0.5) - short) * long * behind
             v.co = centre + v.co * R
     return parts

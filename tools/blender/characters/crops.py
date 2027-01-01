@@ -4,16 +4,16 @@ from locks import CROPPED_SIDE, OPEN_FRINGE, RAGGED_FRINGE, STRAIGHT_FRINGE
 
 # Where the locks start (carved.CROWN): from a parting on the left, on the right or in the
 # middle, or all from the forehead, combed back.
-LEFT = {"line": (-0.26, -0.50, 0.34), "dip": 0.07, "swirl": 0}
+LEFT = {"line": (-0.26, -0.50, 0.34), "dip": 0.07}
 RIGHT = {**LEFT, "line": (0.26, -0.50, 0.34)}
-MIDDLE = {"line": (0.0, -0.50, 0.40), "dip": 0.08, "swirl": 0}
-BACK = {"line": (0.0, -0.50, -0.42), "swirl": 0, "lap": 0.3}
+MIDDLE = {"line": (0.0, -0.50, 0.40), "dip": 0.08}
+BACK = {"line": (0.0, -0.50, -0.42), "lap": 0.3}
 
 CROPS = {
     "bowl": dict(fringe=STRAIGHT_FRINGE, side=CROPPED_SIDE, lift=0.11, bulge=0.09),
     # What shows under a hat: short all round.
     "cropped": dict(fringe=OPEN_FRINGE, side=CROPPED_SIDE, lift=0.06, bulge=0.05),
-    # A boy's short hair, with a tuft that stands up on the crown.
+    # A boy's short hair.
     "tuft": dict(
         fringe=[(-66, -30, 0.16, 0.36, 0.52, 0.6), (-30, 6, 0.52, 0.32, 0.50, 0.55), (6, 66, 0.50, 0.30, 0.16, 0.35)],
         side=CROPPED_SIDE,
@@ -21,7 +21,7 @@ CROPS = {
         bulge=0.09,
         sweep=10,
     ),
-    # Soft and thick, from a swirl on the crown down to the ears and the nape.
+    # Soft and thick, from the crown down to the ears and the nape.
     "mushroom": dict(
         fringe=[
             (-74, -44, 0.06, -0.02, 0.24, 0.45),
@@ -188,7 +188,6 @@ CROPS = {
         bulge=0.13,
         flare=(0.12, 0.10),
         sweep=16,
-        crown={"swirl": -30},
     ),
     # A cloud of soft waves that covers the ears and stands well off the head.
     "cloud": dict(
@@ -207,7 +206,7 @@ CROPS = {
         lift=0.13,
         bulge=0.11,
         roll=(-0.10, 1.20, 0.26, 0.11, 0.10),
-        crown={"groove": 0.35, "swirl": 0},
+        crown={"groove": 0.35},
         wave=0.05,
         ears=False,
     ),

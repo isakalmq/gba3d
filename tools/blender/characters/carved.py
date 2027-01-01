@@ -25,6 +25,11 @@ from spikes import SPIKES, spike
 from updos import MORE_CUTS, MORE_EXTRAS
 
 
+def at_back(a):
+    """1 at the back of the head and 0 in front of the ears, by longitude."""
+    return step(0.1, -0.45, math.cos(a))
+
+
 def carved_hair(part, lobes, height, flare, sweep, lift, bulge, tied=False, roll=None, crown=None, wave=0.0, cap=False):
     """Each lobe is (from, to, start, tip, end, peak), in order round the head.
 
@@ -48,8 +53,11 @@ def carved_hair(part, lobes, height, flare, sweep, lift, bulge, tied=False, roll
     columns = []
     for lobe, (a0, a1, start, tip, end, peak) in enumerate(lobes):
         n = max(6, int((a1 - a0) / 5))
-        # Locks overlap away from a parting, and all the same way round a swirl.
-        lap = crown["lap"] * (-1 if parted and (a0 + a1) / 2 % 360 > 180 else 1)
+        # Locks overlap away from a parting, and at the back away from its middle: both halves are
+        # alike there. A fringe without a parting overlaps one way.
+        middle = (a0 + a1) / 2 % 360
+        fringe = middle < 76 or middle > 284
+        lap = crown["lap"] * (-1 if middle > 180 and (parted or not fringe) else 1)
         for i in range(n):
             # Closer together at the grooves, where the surface turns the most.
             q = 0.5 - 0.5 * math.cos(math.pi * i / n)
@@ -61,9 +69,12 @@ def carved_hair(part, lobes, height, flare, sweep, lift, bulge, tied=False, roll
             high = q ** (1 / (1 + lap)) if lap >= 0 else 1 - (1 - q) ** (1 / (1 - lap))
             # A wide lobe swells no more than a narrow one, or it would hide the eyes.
             hill = math.sin(math.pi * min(1.0, high)) ** 0.6 * min(1.0, 40 / (a1 - a0))
+            # At the back the hair is one even sheet down from the crown, with shallow grooves.
+            back = at_back(a)
+            hill = 1 - (1 - hill) * (1 - (1 - crown["behind"]) * back)
             # Not every groove reaches the top of the head, or it would look like a peeled orange.
             reach = REACH[(lobe + (q > 0.5)) % len(lobes) % len(REACH)]
-            columns.append((a, hem, hill, 1 - (1 - hill) * reach, lobe))
+            columns.append((a, hem, hill, 1 - (1 - hill) * reach * (1 - back), lobe))
 
     def widened(a, z):
         middle, above, tuck, thick = roll
@@ -71,49 +82,50 @@ def carved_hair(part, lobes, height, flare, sweep, lift, bulge, tied=False, roll
             return thick(a) * max(0, 1 - ((z - middle) / above) ** 2) ** 0.6
         return thick(a) - (thick(a) + tuck) * step(middle, -1.05, z) ** 1.4
 
-    def swell(hill, high, t):
+    def crest(a):
+        """How much of the swell reaches the crown: all of it at the back, or a ledge shows there."""
+        return crown["groove"] + (1 - crown["groove"]) * at_back(a)
+
+    def swell(a, hill, high, t):
         """The grooves run up to the crown, shallower there than near the ends."""
         low = step(0, 0.55, t)
-        return (high + (hill - high) * low) * (crown["groove"] + (1 - crown["groove"]) * low)
+        return (high + (hill - high) * low) * (crest(a) + (1 - crest(a)) * low)
 
     def out(a, hill, high, lobe, z, t):
         kick = flare(a) * step(0.25, -0.95, z) ** 1.2 * (0.8 + 0.2 * hill)
         if tied:
             grown = 1 - t**3
-            return (lift + bulge * swell(hill, high, 1.8 * t)) * grown - 0.045 * (1 - grown)
+            return (lift + bulge * swell(a, hill, high, 1.8 * t)) * grown - 0.045 * (1 - grown)
         if roll:
             kick += widened(a, z)
         if wave:
             # Every lock has curls of its own, one below the other.
             kick += wave * math.sin(5.2 * z + 2.4 * lobe) * step(0, 0.4, t) * (0.4 + 0.6 * hill)
         free = flat + (1 - flat) * step(0.42, 0.08, z)
-        return (lift + bulge * swell(hill, high, t)) * free + kick
-
-    def turn(a, t):
-        """How far a lock has turned round the head: t is 0 where the crown ends, and -1 at its middle."""
-        a = math.remainder(a, math.tau)
-        begun = step(-1, 1, t) if t < 1 else 1.0
-        behind = step(0.2, -0.6, math.cos(a))
-        return math.radians(crown["swirl"]) * behind * begun
+        return (lift + bulge * swell(a, hill, high, t)) * free + kick
 
     def point(a, z, puff):
         r = (1 - max(0, z / top) ** square) ** (1 / square) * (1 + puff)
         return r * math.sin(a), -r * math.cos(a) * 0.98 + 0.02, z
 
     def over(a, hill, ring):
-        """On top of the head. Every lock starts from the parting, or from the swirl."""
+        """On top of the head. Every lock starts from the line on the crown."""
         z = ring * top
-        puff = lift * flat + (widened(a, z) * 0.85 if roll else 0)
+        # At the back it swells outwards alone, as further down, so that no edge shows round the head.
+        back = at_back(a)
+        puff = (lift + back * bulge * hill) * flat + (widened(a, z) * 0.85 if roll else 0)
         r = (1 - ring**square) ** (1 / square)
         far = r / (1 - 0.76**square) ** (1 / square)
         near = (1 - far) ** 1.1
-        x, y, _ = point(a + turn(a, far - 1), z, puff)
+        x, y, _ = point(a, z, puff)
         x += near * line_x
         y += near * (0.5 * (line_front + line_back) - 0.5 * (line_back - line_front) * math.cos(a))
         rho = min(0.999, math.hypot(x, (y - 0.02) / 0.98) / (1 + puff))
         z = top * (1 - rho**square) ** (1 / square)
         # Swell along the normal, which leans out as the dome curves down.
-        rise = flat * bulge * hill * crown["groove"] * step(0.12, 0.75, far) - crown["dip"] * (1 - step(0, 0.45, far))
+        rise = flat * bulge * hill * crest(a) * (1 - back) * step(0.12, 0.75, far) - crown["dip"] * (
+            1 - step(0, 0.45, far)
+        )
         n = Vector((x * rho, y * rho, max(0.15, 1 - rho**2))).normalized()
         return Vector((x, y, z)) + n * rise
 
@@ -129,7 +141,7 @@ def carved_hair(part, lobes, height, flare, sweep, lift, bulge, tied=False, roll
         row = []
         for a, hem, hill, high, lobe in columns:
             z = edge + (hem - edge) * t
-            row.append(point(a + sweep(a) * step(0, 1, t) + turn(a, t), z, out(a, hill, high, lobe, z, t)))
+            row.append(point(a + sweep(a) * step(0, 1, t), z, out(a, hill, high, lobe, z, t)))
         rows.append(row)
 
     # Roll the ends under and run back up inside, against the head.
@@ -140,7 +152,7 @@ def carved_hair(part, lobes, height, flare, sweep, lift, bulge, tied=False, roll
     for rise, k in ((-0.025, 0.72), (0.03, 0.35), (0.16, 0.12), (0.34, 0.02)):
         rows.append(
             [
-                point(a + sweep(a) + turn(a, 1), min(edge, hem + rise), inside(out(a, hill, high, lobe, hem, 1), k))
+                point(a + sweep(a), min(edge, hem + rise), inside(out(a, hill, high, lobe, hem, 1), k))
                 for a, hem, hill, high, lobe in columns
             ]
         )
@@ -148,15 +160,15 @@ def carved_hair(part, lobes, height, flare, sweep, lift, bulge, tied=False, roll
 
 
 # How locks leave the top of the head. They start from a line on the crown, from front to back:
-# a parting, or a swirl where it is only a point.
+# a parting, or hardly more than a point.
 #   line    (across, front end, back end) of it
 #   dip     how deep it lies
 #   groove  how much of the lobes' swell reaches the crown
 #   lap     how much each lock lies over the next one
-#   swirl   degrees that the locks turn round the head on their way down
+#   behind  how deep the grooves at the back are, compared with the front
 # How far up each groove goes, in turn.
-REACH = (1.0, 0.15, 0.8, 0.0, 0.6)
-CROWN = {"line": (0.0, 0.16, 0.22), "dip": 0.02, "groove": 0.55, "lap": 0.5, "swirl": 24}
+REACH = (0.7, 0.1, 0.55, 0.0, 0.4)
+CROWN = {"line": (0.0, 0.16, 0.22), "dip": 0.02, "groove": 0.55, "lap": 0.5, "behind": 0.5}
 
 
 # Haircuts by style name. Lobes are listed from the middle of the forehead round to the back:
@@ -487,12 +499,6 @@ def quiff(new, height):
         spike(new, (x, y, z), tip, width, swell=0.16)
 
 
-def boy_tuft(new, height):
-    """Two short locks that won't lie down, where the hair swirls."""
-    spike(new, (0.06, 0.26, height - 0.08), (-0.20, 0.50, height + 0.30), 0.32, swell=0.10, flat=0.8)
-    spike(new, (0.14, 0.10, height - 0.06), (0.30, 0.18, height + 0.20), 0.28, swell=0.08, flat=0.8)
-
-
 def pigtails(new, height):
     for s in (-1, 1):
         new("Accent").oval((s * 1.02, 0.34, -0.30), (0.13, 0.17, 0.17), 10, 6)
@@ -796,7 +802,6 @@ EXTRAS = {
     "bigbun": big_bun,
     "flicked": flicked,
     "quiff": quiff,
-    "tuft": boy_tuft,
     "pigtails": pigtails,
     "bows": side_bows,
     "loops": loops,
