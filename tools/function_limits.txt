@@ -3,8 +3,6 @@
 # smaller, run  tools/check_functions.py --update
 client/src/character_model.cpp gba3d::CharacterModel::update_from 52 21 3
 client/src/floats.cpp gba3d::same_but_floats 16 18 3
-client/src/grass_growth.hpp gba3d::grass_growth 117 58 4
-client/src/ground_edges.cpp gba3d::ground_edges 113 48 6
 client/src/ground_materials.cpp gba3d::prepare_ground_edges 30 18 5
 client/src/ground_materials.cpp gba3d::prepare_ground_materials 67 17 4
 client/src/ground_pieces.cpp gba3d::ground_piece 28 26 6
@@ -18,8 +16,6 @@ client/src/persistence.cpp gba3d::RomSlots::prepare 30 23 3
 client/src/persistence.cpp gba3d::RomSlots::select_save 24 19 0
 client/src/presentation.cpp gba3d::Presentation::sync 53 26 2
 client/src/rom_launcher.cpp gba3d::RomLauncher::_ready 98 11 0
-client/src/shoreline.hpp gba3d::Shoreline::Shoreline 50 38 5
-client/src/shoreline.hpp gba3d::Shoreline::coast 85 51 4
 client/src/touch_controls.cpp gba3d::TouchControls::touch 31 17 4
 client/src/world_ground.cpp gba3d::WorldGround::under 36 28 5
 client/src/world_lighting.cpp gba3d::WorldLighting::paint 72 37 4
@@ -44,8 +40,6 @@ native/src/emerald_reader.cpp emerald::read_fly 33 16 3
 native/src/emerald_reader.cpp emerald::read_object 41 16 3
 native/src/events.cpp emerald::diff 50 33 2
 native/src/gba_video.cpp emerald::bg0_pixel 33 15 8
-native/src/gba_video.cpp emerald::compose 82 44 5
-native/src/gba_video.cpp emerald::sprite_layer 71 36 5
 native/src/heights.cpp emerald::fill_rings 48 24 6
 native/src/ledges.cpp emerald::ledges::find 60 35 1
 native/src/map_grid.cpp emerald::GridReader::load 57 20 3
@@ -64,9 +58,7 @@ native/src/terrain.cpp emerald::Builder::snap_beach 14 17 6
 native/src/terrain.cpp emerald::Builder::submerge 33 17 6
 native/src/terrain.cpp emerald::Builder::tile 58 22 2
 native/src/terrain.cpp emerald::Builder::wall_material 32 18 4
-native/src/terrain_contours.hpp emerald::TerrainContours::contour_turn 53 44 3
 native/src/terrain_corner.hpp emerald::TerrainCorners::extend_crests 33 17 1
-native/src/terrain_corner.hpp emerald::terrain_corner 58 50 4
 native/src/terrain_far_corner.hpp emerald::far_corner 21 16 3
 native/src/terrain_opening.hpp emerald::opening_patch 61 16 6
 native/src/terrain_plan.cpp emerald::Classifier::banks 43 27 0
@@ -74,7 +66,6 @@ native/src/terrain_plan.cpp emerald::Classifier::ground 36 23 0
 native/src/terrain_plan.cpp emerald::Classifier::settle 18 16 1
 native/src/terrain_plan.cpp emerald::Classifier::shore 30 27 2
 native/src/terrain_plan.cpp emerald::Classifier::surface 38 38 2
-native/src/terrain_surfaces.hpp emerald::TerrainSurfaces::TerrainSurfaces 71 51 4
 native/src/text.cpp emerald::decode_text 32 19 4
 native/src/tile_info.cpp emerald::TileInfo::lines 32 21 0
 native/src/tile_info.cpp emerald::describe_tile 51 27 6

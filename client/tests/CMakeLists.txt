@@ -12,6 +12,8 @@ add_library(world_planning STATIC
     ${ROOT}/client/src/world_plan.cpp
     ${ROOT}/client/src/world_ground.cpp
     ${ROOT}/client/src/ground_edges.cpp
+    ${ROOT}/client/src/grass_growth.cpp
+    ${ROOT}/client/src/shoreline.cpp
     ${ROOT}/client/src/ground_pieces.cpp
     ${ROOT}/client/src/ground_marks.cpp
     ${ROOT}/client/src/ground_materials.cpp)
