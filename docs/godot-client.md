@@ -419,12 +419,12 @@ higher terrace.
 One filtered texture holds two stacked RGBA8 images at one pixel per tile.
 The upper image stores grass height, moisture, traffic and proximity to water.
 The lower image tracks canopy, rock, fresh water and salt water separately.
-Both images use the same terrain levels and effect radii. Distance falls off
-linearly so the shader can place a wet band within the first tile of sand.
+Both images use the same terrain levels and effect radii. Proximity falls
+off linearly with distance from each source.
 
 Enhanced scenery uses these fields to lighten the centres of existing roads,
 scatter stones near cliffs and leaves near trees, and darken damp soil.
-The sea leaves a moving sheen on sand. Rock faces pick up water stains and
+A thin foam edge follows the beach. Rock faces pick up water stains and
 sheltered shelves grow moss. Turning the setting off skips those shader effects.
 
 Height drives tuft size, density, colour and surface relief. Moisture makes

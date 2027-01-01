@@ -87,24 +87,6 @@ vec3 surface_weights(float index, float sand) {
 	            max(float(soil), smoothstep(0.5, 1.0, sand)));
 }
 
-// Shared phase on the water mesh and the land it washes over.
-float sea_swell(vec2 pos) {
-	return sin(4.2 * pos.y + 0.85 * pos.x + sin(2.2 * pos.x + TIME * 0.55) - TIME * 1.75);
-}
-
-// A dark high-water mark with a thin, moving reflection of the sky on
-// the smoother sand below. Only the sea has a swell.
-vec3 wet_sand(vec2 p, float bank, float sea, float grain) {
-	float wave = sea > 0.0 ? sea_swell(p) : 0.0;
-	float reach = bank + 0.13 * grain + sea * 0.046 * wave;
-	float damp = smoothstep(0.43, 0.69, reach);
-	float wet = smoothstep(0.63, 0.70, reach);
-	float film = smoothstep(0.69, 0.83, reach);
-	return (1.0 - damp) * vec3(0.018, 0.007, -0.01)
-	     - damp * vec3(0.043, 0.059, 0.051) - wet * vec3(0.049, 0.048, 0.031)
-	     + film * vec3(0.042, 0.063, 0.082) * (1.0 + 0.24 * wave * sea);
-}
-
 vec3 loose_ground(vec2 p, vec2 surface, vec4 field, vec4 around, inout vec4 weights) {
 	float grain = vnoise(vec3(p * 1.24, 17.0)) - 0.5;
 	float fleck = vnoise(vec3(p * 5.3, 5.0)) - 0.5;
@@ -116,7 +98,7 @@ vec3 loose_ground(vec2 p, vec2 surface, vec4 field, vec4 around, inout vec4 weig
 	weights.a *= 1.0 - 0.8 * cover * wear;
 	weights.a = max(weights.a, verge * pocket * (0.65 * around.g + 0.16 * field.b));
 	weights.b = max(weights.b, verge * pocket * around.r * 0.24);
-	vec3 colour = surface.x * wet_sand(p, field.a, around.a, grain + 0.45 * fleck);
+	vec3 colour = surface.x * vec3(0.018, 0.007, -0.01);
 	colour -= surface.y * smoothstep(0.18, 0.84, field.a + 0.24 * grain) * vec3(0.135, 0.12, 0.099);
 	colour += cover * wear * vec3(0.044, 0.035, 0.023);
 	colour -= verge * (0.06 * around.r + 0.05 * around.g + 0.068 * field.b);
@@ -425,7 +407,7 @@ vec3 lawn_blades(vec2 point, float growth, float pixel) {
 	return ink * colour * smoothstep(0.2, 0.9, growth) * fade;
 }
 
-vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation, out float lawn_cover) {
+vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation, out float lawn_cover, out float sand_cover) {
 	vec4 weights = texture(coverage, ground_uv(p));
 	ivec2 size = textureSize(ground_colours, 0);
 	ivec2 cell = clamp(ivec2(ground_uv(p) * vec2(size)), ivec2(0), size - 1);
@@ -441,6 +423,7 @@ vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation, out
 	if (weights.r > 0.0 || (enhanced_shade && surface.y + surface.z > 0.0)) {
 		field = textureLod(ground_environment, env_uv, 0.0);
 	}
+	sand_cover = surface.y;
 	lawn_cover = clamp(weights.r + grass, 0.0, 1.0);
 	// Coverage belongs to this map. Keep the pattern fixed across map transitions.
 	p += world_offset;
@@ -508,6 +491,6 @@ vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation, out
 }
 
 vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
-	float lawn_cover;
-	return ground_detail(base, p, normal, view_rotation, lawn_cover);
+	float lawn_cover, sand_cover;
+	return ground_detail(base, p, normal, view_rotation, lawn_cover, sand_cover);
 }

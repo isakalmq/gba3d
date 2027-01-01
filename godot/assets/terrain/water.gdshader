@@ -73,7 +73,7 @@ void fragment() {
 	// Mix independent phases rather than varying time across a transition.
 	float small_wave = sin(3.3 * pos.x + sin(pos.y * 4.7) + TIME * 1.4)
 	                 + sin(5.5 * pos.y - 1.7 * pos.x - TIME * 1.1);
-	float swell = sea_swell(pos);
+	float swell = sin(4.2 * pos.y + 0.85 * pos.x + sin(2.2 * pos.x + TIME * 0.55) - TIME * 1.75);
 	float still = sin(2.5 * pos.y + sin(pos.x * 2.2) + TIME * 0.32);
 	float wave = mix(small_wave + sea * swell, still * 0.22, pond);
 	float depth = max(0.0, bank_distances.g + wave * 0.055);
@@ -88,13 +88,16 @@ void fragment() {
 	// The land a gentle coast reaches into the water with. Its ground textures
 	// carry the land's ground on over the water tiles (Shoreline).
 	float aa = max(fwidth(d), 0.008);
-	float cover = 0.0;
+	float cover = 0.0, beach = 0.0;
 	vec3 land = vec3(0.0);
 	vec3 land_normal = NORMAL;
 	if (d < 0.43 + 0.25 * pond && ground_size.x > 0.0 && top > 0.5) {
 		cover = 1.0 - smoothstep(0.15, 0.8, bank_distances.g - max(d, 0.0));   // none at a steep bank
 		vec3 base = texture(ground_colours, ground_uv(local_pos)).rgb;
-		land = to_linear(clamp(ground_detail(base, local_pos, land_normal, mat3(VIEW_MATRIX)), 0.0, 1.0)) * contact(local_pos);
+		float lawn_cover, sand_cover;
+		vec3 soil = ground_detail(base, local_pos, land_normal, mat3(VIEW_MATRIX), lawn_cover, sand_cover);
+		land = to_linear(clamp(soil, 0.0, 1.0)) * contact(local_pos);
+		if (enhanced_shade) beach = sand_cover * cover * sea;
 	}
 	float irregular = vnoise(vec3(pos * 2.1, 0.5));
 	// The coast already reaches into the water. Only roughen it a little.
@@ -104,6 +107,13 @@ void fragment() {
 	float foam = 1.0 - smoothstep(0.008, 0.032 + aa, abs(edge - lip));
 	float wash = 1.0 - smoothstep(0.0, lip + 0.08, edge);
 	float breaking = (0.25 + 0.19 * sea) * foam * max(0.0, 0.62 + 0.26 * wave) + 0.09 * wash;
+	// Keep the wash on the water side of the drawn beach. Replace the
+	// offshore crest here so the sand has just one ivory edge.
+	if (beach > 0.0) {
+		float width = 0.08 + 0.018 * wave + 0.045 * irregular;
+		float lace = 1.0 - smoothstep(0.018, width + aa, edge);
+		breaking = mix(breaking, lace * (0.66 + 0.12 * wave) + 0.08 * wash, beach);
+	}
 	// Break up the bright rim where waves meet steep stone.
 	float steep = smoothstep(0.15, 0.8, bank_distances.g - d);
 	breaking *= mix(1.0, 0.34 + 0.5 * irregular, steep);
@@ -113,7 +123,7 @@ void fragment() {
 	float bank = smoothstep(0.3, 0.7, texture(water_banks, uv_style).r / max(style.b, 0.001));
 	float light = max(0.235 * ripple, breaking * (1.0 - max(pond, bank)));
 	vec3 surface = mix(water, vec3(0.68, 0.86, 0.83), light * top);
-	surface *= 1.0 - 0.16 * cover * (1.0 - smoothstep(0.0, 0.095, edge));
+	surface *= 1.0 - 0.16 * (1.0 - beach) * cover * (1.0 - smoothstep(0.0, 0.095, edge));
 	// Clouds and people mirrored where the game draws reflections, under the bank and the land a
 	// coast carries over the water.
 	float mirror = top * clamp(style.a / max(style.b, 0.001), 0.0, 1.0);
@@ -144,7 +154,7 @@ void fragment() {
 		surface = cut_bank(surface, pos, edge, aa, cut);
 		shine *= mix(1.0, smoothstep(0.3, 0.49, edge), cut);
 	}
-	land *= 1.0 - 0.24 * smoothstep(-0.05, 0.018, edge);
+	land *= 1.0 - 0.24 * (1.0 - beach) * smoothstep(-0.05, 0.018, edge);
 	float ground = cover * (1.0 - smoothstep(-aa, aa, edge));
 	// Shadows end with the land: the drawn coast, or the bank's foot where the water is cut in.
 	dry = max(ground, cut * (1.0 - smoothstep(0.12, 0.24, edge)));

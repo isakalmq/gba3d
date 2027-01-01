@@ -148,8 +148,8 @@ void fragment() {
 			// The mesh already blends the floor and cliff palettes. Apply
 			// texture detail and normal perturbation with the same coverage.
 			vec3 floor_normal = NORMAL;
-			float lawn_cover;
-			vec3 floor_rgb = ground_detail(base, world_pos, floor_normal, mat3(VIEW_MATRIX), lawn_cover);
+			float lawn_cover, sand_cover;
+			vec3 floor_rgb = ground_detail(base, world_pos, floor_normal, mat3(VIEW_MATRIX), lawn_cover, sand_cover);
 			if (flat_edge) rock_coverage = 1.0 - lawn_cover;
 			stone = mix(floor_rgb, stone, rock_coverage);
 			NORMAL = normalize(mix(floor_normal, NORMAL, rock_coverage));
