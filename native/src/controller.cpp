@@ -72,12 +72,12 @@ struct Outcome {
 std::optional<Outcome> on_mode_left(const Intent& it, const Snapshot& snap) {
     bool started = snap.mode == Mode::Script || snap.mode == Mode::Screen || snap.mode == Mode::Transition;
     if (it.kind() == IntentKind::Interact && it.pressed && started)
-        return Outcome{IntentStatus::Done, "started:" + std::string(mode_name(snap.mode))};
+        return Outcome{IntentStatus::Done, "started:" + std::string(name_of(snap.mode))};
     if ((it.kind() == IntentKind::AdvanceText || it.kind() == IntentKind::Choose) && it.pressed)
-        return Outcome{IntentStatus::Done, "closed:" + std::string(mode_name(snap.mode))};
+        return Outcome{IntentStatus::Done, "closed:" + std::string(name_of(snap.mode))};
     if (snap.mode == Mode::Transition && it.frames_run < 2) return std::nullopt;   // let it settle for a frame
     return Outcome{IntentStatus::Aborted,
-                   snap.mode == Mode::Screen ? "screen:" + snap.screen : std::string(mode_name(snap.mode))};
+                   snap.mode == Mode::Screen ? "screen:" + snap.screen : std::string(name_of(snap.mode))};
 }
 
 /// One frame pressed, then one frame released, so the game sees a new press.

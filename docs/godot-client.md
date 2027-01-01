@@ -53,7 +53,7 @@ client/          the client (C++, a GDExtension): make client builds godot/bin/l
   src/shoreline.*      the water's distance to the bank, for curved coasts (see Water)
   src/game_audio.*     the game's sound (see Sound)
   src/text_icons.*     keypad icons in the game's text, drawn as buttons
-  src/json_read.*      reading the client's own JSON files without exceptions
+  src/asset_json.hpp   reading the client's own JSON files into typed values (native/src/decode.hpp)
   src/hud.*            status text
   src/intents.*        describing intents and events for the HUD
   src/main.*           Gba3dMain: builds the UI, switches views, command line

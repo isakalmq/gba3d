@@ -748,7 +748,7 @@ std::string Gba3dMain::run_script() {
         // weather:NAME  the weather the 3D view shows instead of the game's ("rain", "drought"); "game": its own
         if (trim(rest) == "game") return session_->debug.weather.reset(), "";
         for (auto kind : DebugWeathers)
-            if (trim(rest) == emerald::weather_kind_name(kind)) return session_->debug.weather = kind, "";
+            if (trim(rest) == name_of(kind)) return session_->debug.weather = kind, "";
         return bad;
     }
     std::vector<int> nums;

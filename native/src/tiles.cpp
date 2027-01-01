@@ -1,18 +1,19 @@
 #include "tiles.hpp"
 
+#include <algorithm>
 #include <stdexcept>
-
-#include "nlohmann/json.hpp"
 
 namespace emerald {
 
+using decode::optional;
+using decode::required;
+
+constexpr auto names(Tag<Tiles::Corner>) { return std::array{"nw", "sw", "se", "ne"}; }
+
 namespace {
-struct Named {
-    const char* name;
-    TileClass cls;
-    Dir facing;
-};
-constexpr Named Classes[] = {
+
+constexpr Tiles::Kind NoKind{"", TileClass::None, Dir::None};
+constexpr Tiles::Kind Kinds[] = {
     {"door", TileClass::Door, Dir::None},
     {"warp", TileClass::Warp, Dir::None},
     {"tall_grass", TileClass::TallGrass, Dir::None},
@@ -26,66 +27,60 @@ constexpr Named Classes[] = {
     {"ledge_n", TileClass::Ledge, Dir::North},
     {"ledge_e", TileClass::Ledge, Dir::East},
     {"ledge_w", TileClass::Ledge, Dir::West},
-    // an outside corner faces the drop whose ccw is the other (ledges.hpp)
     {"ledge_se", TileClass::LedgeCorner, Dir::South},
     {"ledge_ne", TileClass::LedgeCorner, Dir::East},
     {"ledge_nw", TileClass::LedgeCorner, Dir::North},
     {"ledge_sw", TileClass::LedgeCorner, Dir::West},
 };
+/// By Tiles::Corner.
+constexpr Dir CornerTurns[] = {Dir::South, Dir::East, Dir::North, Dir::West};
 
-/// An inside corner's turn (ledges.hpp) by which corner of the low ground it is.
-Dir corner_turn(std::string_view corner) {
-    if (corner == "nw") return Dir::South;
-    if (corner == "sw") return Dir::East;
-    if (corner == "se") return Dir::North;
-    if (corner == "ne") return Dir::West;
-    return Dir::None;
+struct File {
+    struct Counts {
+        int primary = 0, total = 0;
+    } metatiles;
+    std::map<std::string, std::string> behaviors;
+    MetatileSet grass_tufts, water_ledges, bank_lips;
+    MetatileTable<Tiles::Corner> ledge_corners;
+};
+constexpr auto fields(Tag<File::Counts>) {
+    return std::tuple{required("primary", &File::Counts::primary), required("total", &File::Counts::total)};
 }
+constexpr auto fields(Tag<File>) {
+    return std::tuple{required("metatiles", &File::metatiles),     required("behaviors", &File::behaviors),
+                      optional("grass_tufts", &File::grass_tufts), optional("water_ledges", &File::water_ledges),
+                      optional("bank_lips", &File::bank_lips),     optional("ledge_corners", &File::ledge_corners)};
+}
+const char* invalid(const File::Counts& c) {
+    return c.primary <= 0 || c.total <= c.primary ? "isn't a split of the ids" : nullptr;
+}
+
 }  // namespace
 
 Tiles Tiles::parse(std::string_view text, const Data& d) {
-    auto root = nlohmann::json::parse(text.begin(), text.end());
+    auto file = decode::parse_or_throw<File>(text, "tiles");
     Tiles t;
-    const auto& mt = root.at("metatiles");
-    t.metatiles_in_primary = mt.at("primary").get<int>();
-    t.metatiles_total = mt.at("total").get<int>();
-    if (t.metatiles_in_primary <= 0 || t.metatiles_total <= t.metatiles_in_primary)
-        throw std::runtime_error("tiles: bad metatile counts");
-    for (const auto& [beh, v] : root.at("behaviors").items()) {
-        auto cls = v.get<std::string>();
-        const Named* named = nullptr;
-        for (const auto& n : Classes)
-            if (cls == n.name) named = &n;
-        if (!named) throw std::runtime_error("tiles: unknown class " + cls + " for " + beh);
-        auto it = d.mb.find(beh);
-        if (it == d.mb.end()) throw std::runtime_error("tiles: unknown behavior " + beh);
-        if (it->second < 0 || it->second >= 256) throw std::runtime_error("tiles: behavior out of range " + beh);
-        t.classes_[it->second] = named->cls;
-        t.facing_[it->second] = named->facing;
-        t.class_names_[it->second] = named->name;
+    t.metatiles_in_primary = file.metatiles.primary;
+    t.metatiles_total = file.metatiles.total;
+    for (const auto& [name, kind] : file.behaviors) {
+        const auto* named = std::ranges::find(Kinds, kind, [](const Kind& k) { return std::string_view(k.name); });
+        if (named == std::end(Kinds)) throw std::runtime_error("tiles: unknown class " + kind + " for " + name);
+        t.kinds_.at(static_cast<size_t>(d.behavior(name))) = named;
     }
-    auto metatiles = [&](const char* key, Metatiles& out) {
-        if (auto list = root.find(key); list != root.end())
-            for (const auto& [ts, ids] : list->items())
-                for (const auto& id : ids) out[ts].insert(std::stoi(id.get<std::string>(), nullptr, 16));
-    };
-    metatiles("grass_tufts", t.tufts_);
-    metatiles("water_ledges", t.water_ledges_);
-    metatiles("bank_lips", t.bank_lips_);
-    if (auto corners = root.find("ledge_corners"); corners != root.end())
-        for (const auto& [ts, ids] : corners->items())
-            for (const auto& [id, v] : ids.items()) {
-                auto corner = v.get<std::string>();
-                const Dir turn = corner_turn(corner);
-                if (turn == Dir::None) throw std::runtime_error("tiles: unknown ledge corner " + corner + " for " + id);
-                t.corners_[ts][std::stoi(id, nullptr, 16)] = turn;
-            }
+    t.tufts_ = std::move(file.grass_tufts);
+    t.water_ledges_ = std::move(file.water_ledges);
+    t.bank_lips_ = std::move(file.bank_lips);
+    t.corners_ = std::move(file.ledge_corners);
     return t;
 }
 
-bool Tiles::listed(const Metatiles& in, int mt, const std::string& primary, const std::string& secondary) const {
-    auto it = in.find(mt < metatiles_in_primary ? primary : secondary);
-    return it != in.end() && it->second.contains(mt);
+const Tiles::Kind& Tiles::kind(int behavior) const {
+    const bool known = behavior >= 0 && static_cast<size_t>(behavior) < kinds_.size() && kinds_[behavior];
+    return known ? *kinds_[behavior] : NoKind;
+}
+
+bool Tiles::listed(const MetatileSet& in, int mt, const std::string& primary, const std::string& secondary) const {
+    return Tilesets{primary, secondary, metatiles_in_primary}.find(in, mt) != nullptr;
 }
 
 bool Tiles::grass_tuft(int mt, const std::string& primary, const std::string& secondary) const {
@@ -101,10 +96,8 @@ bool Tiles::bank_lip(int mt, const std::string& primary, const std::string& seco
 }
 
 Dir Tiles::ledge_corner(int mt, const std::string& primary, const std::string& secondary) const {
-    auto ts = corners_.find(mt < metatiles_in_primary ? primary : secondary);
-    if (ts == corners_.end()) return Dir::None;
-    auto it = ts->second.find(mt);
-    return it != ts->second.end() ? it->second : Dir::None;
+    const Corner* corner = Tilesets{primary, secondary, metatiles_in_primary}.find(corners_, mt);
+    return corner ? CornerTurns[static_cast<size_t>(*corner)] : Dir::None;
 }
 
 }  // namespace emerald

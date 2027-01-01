@@ -179,7 +179,7 @@ void DebugPanel::sync() {
     orbit_->set_pressed_no_signal(session->debug.orbit);
     layer_->set_text(String("Tile colours: ") + layer_name(session->debug.layer));
     const auto& weather = session->debug.weather;
-    weather_->set_text(String("Weather in 3D: ") + (weather ? emerald::weather_kind_name(*weather) : "the game's"));
+    weather_->set_text(String("Weather in 3D: ") + (weather ? name_of(*weather) : "the game's"));
     reset_camera_->set_disabled(session->debug.camera_turn == 0 && session->debug.camera_tilt == 0);
     fast_->set_pressed_no_signal(session->speed > 1);
     load_->set_disabled(!session->has_quick_state());

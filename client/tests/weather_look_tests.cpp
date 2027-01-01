@@ -50,7 +50,7 @@ TEST_CASE("weather looks: a file that isn't right is refused") {
     std::string error;
     CHECK_FALSE(WeatherLooks::parse("not JSON", error));
     CHECK_FALSE(WeatherLooks::parse(R"({"light": {"dark": {"sun": [1, 1]}}})", error));
-    CHECK(error == "light: dark isn't one");
+    CHECK(error == "light.dark.sun: is a list of 3");
 }
 
 TEST_CASE("weather looks: the light goes with how far the weather has come in") {
@@ -103,7 +103,7 @@ TEST_CASE("a lightning bolt comes quickly and goes slowly") {
 
 TEST_CASE("ash and sand turn the light as they come in, and keep their kind until they are gone") {
     const WeatherLooks l = looks();
-    CHECK(l.sand_grains.other_colour == l.sand_grains.colour);   // unless it says otherwise
+    CHECK_FALSE(l.sand_grains.other_colour);   // unless it says otherwise
     CHECK(l.sand_swirls.amount == 5);
     CHECK(l.sand_swirls.spin == 4);
     Weather w;

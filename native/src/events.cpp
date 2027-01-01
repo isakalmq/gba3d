@@ -6,8 +6,6 @@
 #include <set>
 #include <tuple>
 
-#include "nlohmann/json.hpp"
-
 namespace emerald {
 
 namespace {
@@ -27,31 +25,10 @@ std::set<ObjKey> object_keys(const Snapshot& s) {
 
 }  // namespace
 
-const char* event_name(EventKind k) {
-    switch (k) {
-        case EventKind::Sync: return "sync";
-        case EventKind::MapChanged: return "map_changed";
-        case EventKind::ModeChanged: return "mode_changed";
-        case EventKind::ScreenChanged: return "screen_changed";
-        case EventKind::BattleStarted: return "battle_started";
-        case EventKind::BattleEnded: return "battle_ended";
-        case EventKind::TextOpened: return "text_opened";
-        case EventKind::TextChanged: return "text_changed";
-        case EventKind::TextClosed: return "text_closed";
-        case EventKind::MenuOpened: return "menu_opened";
-        case EventKind::MenuClosed: return "menu_closed";
-        case EventKind::MenuCursor: return "menu_cursor";
-        case EventKind::PlayerStep: return "player_step";
-        case EventKind::ObjectSpawned: return "object_spawned";
-        case EventKind::ObjectDespawned: return "object_despawned";
-    }
-    return "?";
-}
-
 std::vector<GameEvent> diff(const Snapshot* prev, const Snapshot& cur) {
     std::vector<GameEvent> ev;
     if (!prev) {
-        ev.push_back(E(EventKind::Sync, {{"map", cur.map_name}, {"mode", mode_name(cur.mode)}}));
+        ev.push_back(E(EventKind::Sync, {{"map", cur.map_name}, {"mode", name_of(cur.mode)}}));
         return ev;
     }
     if (prev->map_group != cur.map_group || prev->map_num != cur.map_num) {
@@ -65,7 +42,7 @@ std::vector<GameEvent> diff(const Snapshot* prev, const Snapshot& cur) {
     }
     if (prev->mode != cur.mode)
         ev.push_back(E(EventKind::ModeChanged,
-                       {{"from", mode_name(prev->mode)}, {"to", mode_name(cur.mode)}, {"screen", cur.screen}}));
+                       {{"from", name_of(prev->mode)}, {"to", name_of(cur.mode)}, {"screen", cur.screen}}));
     else if (prev->screen != cur.screen)
         ev.push_back(E(EventKind::ScreenChanged, {{"from", prev->screen}, {"to", cur.screen}}));
 
@@ -102,21 +79,6 @@ std::vector<GameEvent> diff(const Snapshot* prev, const Snapshot& cur) {
     for (auto& o : before)
         if (!after.contains(o)) ev.push_back(object(EventKind::ObjectDespawned, o));
     return ev;
-}
-
-std::string events_json(const std::vector<GameEvent>& events) {
-    using Json = nlohmann::ordered_json;
-    Json out = Json::array();
-    for (auto& e : events) {
-        Json data = Json::object();
-        for (auto& [k, v] : e.data) {
-            if (auto* i = std::get_if<int>(&v)) data[k] = *i;
-            else if (auto* s = std::get_if<std::string>(&v)) data[k] = *s;
-            else data[k] = Json{{"dir", static_cast<int>(std::get<Dir>(v))}};
-        }
-        out.push_back({{"kind", event_name(e.kind)}, {"data", data}});
-    }
-    return out.dump();
 }
 
 }  // namespace emerald

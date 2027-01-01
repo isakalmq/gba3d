@@ -26,7 +26,6 @@ struct WindowStyle {
         float side = 0, top = 0;
     };
 
-    std::string name;
     std::vector<Band> bands;
     godot::Color page, ink, shadow;
     /// The "more text" arrow at a page prompt: its fill and outline.
@@ -46,11 +45,14 @@ struct WindowStyle {
 };
 
 /// A game's window styles and which kind of window uses which.
-class WindowStyles {
-public:
+struct WindowStyles {
     /// GBA pixels per line of text in a window (the client sizes frames from it).
     float line_px = 16;
     int frames = 0;
+    /// Each kind's style; "frame" for the one the player's frame option picks (frame_1 ...).
+    std::string dialogue = "frame", menus = "frame", calls = "frame";
+    std::string map_popup;   // what the names of the map name pop-up's styles start with
+    std::map<std::string, WindowStyle> styles;
 
     /// The style a window of `kind` has when the player's frame option is `frame`
     /// (Snapshot::window_frame, from 0).
@@ -61,11 +63,6 @@ public:
     const WindowStyle& map_popup_style(const std::string& theme) const;
 
     static WindowStyles load(const std::string& game_code);
-
-private:
-    std::map<std::string, WindowStyle> styles_;
-    std::map<WindowKind, std::string> rule_;
-    std::string map_popup_prefix_;
 };
 
 }  // namespace gba3d

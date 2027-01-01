@@ -7,6 +7,7 @@
 // Coordinates as the 3D view's: tile (x, y) covers x..x+1 on X and y..y+1 on Z, Y is up.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -38,7 +39,7 @@ struct Xform {
     static Xform place(float x, float y, float z, float yaw, float scale);
     /// What lies along x from 0 to 1, drawn out from `a` to `b` (not straight above it) without getting
     /// thicker.
-    static Xform between(const float (&a)[3], const float (&b)[3]);
+    static Xform between(const std::array<float, 3>& a, const std::array<float, 3>& b);
     /// The basis scaled along the world's axes (Godot's Basis::scaled): its rows times (sx, sy, sz).
     Xform scaled(float sx, float sy, float sz) const;
     /// The basis scaled along its own axes (basis * Basis::from_scale): its columns times (sx, sy, sz).
@@ -112,7 +113,7 @@ struct WorldPlan {
         float surface = 0;   // the water's height
     };
 
-    /// A heap that is scattered when who hides in it jumps out (ObjectType::scatters).
+    /// A heap that is scattered when who hides in it jumps out (HeapModel).
     struct Heap {
         int x = 0, y = 0;   // its tile
         std::string model;

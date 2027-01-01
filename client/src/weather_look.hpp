@@ -30,7 +30,12 @@ struct AirLook {
     float opacity = 0.5f;
     float amount = 500;      // in the air over the game's 15 by 10 tiles, when it is all the way in
     float height = 9;        // of the air they fill
-    std::array<float, 3> colour{0.8f, 0.9f, 1}, other_colour = colour;   // a third have the other
+    std::array<float, 3> colour{0.8f, 0.9f, 1};
+    std::optional<std::array<float, 3>> other_colour;   // a third have it
+};
+struct RainLook : AirLook {
+    /// How many drops land a second on each tile in the heaviest rain (Weather::rain is 1).
+    float landings = 2.4f;
 };
 
 /// Whirls of grains that turn as they drift and widen, in tiles and seconds.
@@ -58,12 +63,13 @@ struct VeilLook {
 struct WeatherLooks {
     /// The light of rain's dark, of a lightning bolt and of a drought, and that in ash, sand, fog and under water, all
     /// the way in.
-    LightTint dark, flash, glare, ash, sand, fog, underwater;
-    AirLook rain, downpour, ash_flakes, sand_grains, bubbles;
+    struct Lights {
+        LightTint dark, flash, glare, ash, sand, fog, underwater;
+    } lights;
+    RainLook rain;
+    AirLook downpour, ash_flakes, sand_grains, bubbles;
     SwirlLook sand_swirls; // in the grains' colours
     VeilLook sand_veil, fog_veil, water_veil;
-    /// How many drops land a second on each tile in the heaviest rain (Weather::rain is 1).
-    float landings = 2.4f;
 
     /// Parse looks.json's text; nothing, and `error` says why, if it isn't right.
     static std::optional<WeatherLooks> parse(std::string_view json, std::string& error);

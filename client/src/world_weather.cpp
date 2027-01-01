@@ -157,7 +157,7 @@ void WorldWeather::fly(MultiMeshInstance3D* batch, const AirLook& look, float sh
     set(batch, "half_width", look.width / 2);
     set(batch, "opacity", look.opacity);
     set(batch, "colour", colour(look.colour));
-    set(batch, "other_colour", colour(look.other_colour));
+    set(batch, "other_colour", colour(look.other_colour.value_or(look.colour)));
     set(batch, "now", now_);
 }
 
@@ -218,7 +218,7 @@ void WorldWeather::update(const Weather& weather, const Camera3D* camera, Vector
         set(swirls_, "half_width", swirls.width / 2);
         set(swirls_, "opacity", swirls.opacity * weather.haze);
         set(swirls_, "colour", colour(looks_.sand_grains.colour));
-        set(swirls_, "other_colour", colour(looks_.sand_grains.other_colour));
+        set(swirls_, "other_colour", colour(looks_.sand_grains.other_colour.value_or(looks_.sand_grains.colour)));
         set(swirls_, "now", now_);
         cover(looks_.sand_veil, weather.haze, focus);
     }
@@ -236,7 +236,8 @@ void WorldWeather::update(const Weather& weather, const Camera3D* camera, Vector
         keep_to_coast(rings_.node->get_material_override(), water);
     }
     if (grid) {
-        due_ += std::min(looks_.landings * weather.rain * across * down * delta, static_cast<float>(MostLandings) / 8);
+        due_ +=
+            std::min(looks_.rain.landings * weather.rain * across * down * delta, static_cast<float>(MostLandings) / 8);
         for (; due_ >= 1; due_ -= 1)
             land(*grid, ground, focus.x + (random() - 0.5f) * across, focus.z + (random() - 0.5f) * down);
     }

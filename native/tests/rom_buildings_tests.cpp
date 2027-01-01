@@ -63,12 +63,11 @@ std::string type_at(const std::vector<ObjectInstance>& objects, Pos at) {
 
 /// The view has nothing but a crate to draw it with.
 bool is_crate(const ObjectInstance& o) {
-    using Ground = ObjectType::Ground;
     const ObjectType* type = Game::of(bpee()).objects.type(o.type);
     REQUIRE(type);
     if (!type->identified) return true;
-    if (o.fragment) return !type->hide_fragments;
-    return !type->model && type->drawn && type->ground != Ground::Boulder && type->ground != Ground::Cliff;
+    if (o.fragment) return type->fragments != ObjectType::Fragments::Hide;
+    return type->drawn_as<Crate>();
 }
 
 /// Where the decomp has a type on a map: a building's door (map.json's warps, named after them)
@@ -391,7 +390,7 @@ TEST_SUITE("rom") {
                 CHECK((std::string(c.type).find('#') != std::string::npos ? found : found.substr(0, found.find('#'))) ==
                       c.type);
             }
-        CHECK_FALSE(Game::of(bpee()).objects.type("evergreen.crown")->drawn);
+        CHECK(Game::of(bpee()).objects.type("evergreen.crown")->drawn_as<Undrawn>());
     }
 
     TEST_CASE("objects: no crates are left in the towns, the cities and on the routes") {

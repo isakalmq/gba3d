@@ -13,7 +13,7 @@
 #include "snapshot.hpp"
 
 namespace emerald {
-inline std::ostream& operator<<(std::ostream& o, Mode m) { return o << mode_name(m); }
+inline std::ostream& operator<<(std::ostream& o, Mode m) { return o << name_of(m); }
 inline std::ostream& operator<<(std::ostream& o, Dir d) {
     const char* names[] = {"None", "South", "North", "West", "East"};
     return o << names[static_cast<int>(d)];

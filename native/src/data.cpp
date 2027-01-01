@@ -3,153 +3,196 @@
 #include <algorithm>
 #include <cstdio>
 #include <stdexcept>
+#include <tuple>
 
-#include "nlohmann/json.hpp"
+#include "decode.hpp"
 
 namespace emerald {
 
-const char* weather_kind_name(WeatherKind k) {
-    constexpr const char* Names[WeatherKindCount] = {"none",     "clouds", "rain",    "thunderstorm",
-                                                     "downpour", "snow",   "ash",     "sandstorm",
-                                                     "fog",      "shade",  "drought", "underwater"};
-    return Names[static_cast<int>(k)];
+using decode::optional;
+using decode::required;
+
+namespace {
+
+/// bpee.json where it isn't as Data has it: by name, where Data goes by number or address.
+struct File : Data {
+    struct Symbol {
+        uint32_t addr = 0, size = 0;
+    };
+    decode::Ordered<Symbol> symbols_by_name;
+    decode::Ordered<uint32_t> tilesets;
+    std::unordered_map<std::string, int> constants;
+    decode::Ordered<int> behaviors, graphics;
+    std::map<std::string, std::string> maps_by_number;
+    std::map<decode::Hex, std::string> characters, keypad_icons;
+    std::vector<std::string> callbacks;
+    struct Marks : MarkData {
+        std::map<std::string, MarkKind> kinds;   // by the name of the template
+    } marks_file;
+    struct Clouds : CloudData {
+        std::string template_name;
+    } clouds_file;
+    struct Mount : SurfMountData {
+        std::string template_name;
+    } mount_file;
+    struct Plants : PlantData {
+        std::map<std::string, uint32_t> images;
+    } plants_file;
+    struct Buried {
+        int movement_type = 0, trainer_type = 0;
+    } buried;
+};
+constexpr auto fields(Tag<File::Symbol>) {
+    return std::tuple{required("addr", &File::Symbol::addr), optional("size", &File::Symbol::size)};
+}
+constexpr auto fields(Tag<File::Marks>) {
+    using M = File::Marks;
+    return std::tuple{required("templates", &M::kinds),
+                      required("footprint_dirs", &M::footprint_dirs),
+                      required("tire_track_edges", &M::tire_track_edges),
+                      required("ripple_frames", &M::ripple_frames),
+                      required("ripple_images", &M::ripple_images),
+                      required("track_timer", &M::track_timer),
+                      required("track_flicker_from", &M::track_flicker_from),
+                      required("track_frames", &M::track_frames)};
+}
+const char* invalid(const File::Marks& m) {
+    return m.ripple_images.size() != m.ripple_frames.size() ? "needs a ripple picture for each frame" : nullptr;
+}
+constexpr auto fields(Tag<File::Clouds>) {
+    using C = File::Clouds;
+    return std::tuple{required("template", &C::template_name), required("step_timer", &C::step_timer),
+                      required("step_frames", &C::step_frames), required("step_pixels", &C::step_pixels)};
+}
+const char* invalid(const File::Clouds& c) { return c.step_frames < 1 ? "needs a frame a step" : nullptr; }
+constexpr auto fields(Tag<File::Mount>) {
+    using M = File::Mount;
+    return std::tuple{required("template", &M::template_name),    required("state", &M::state),
+                      required("ridden_state", &M::ridden_state), required("alone_state", &M::alone_state),
+                      required("velocity", &M::velocity),         required("timer", &M::timer),
+                      required("interval", &M::interval),         required("interval_masks", &M::interval_masks)};
+}
+constexpr auto fields(Tag<File::Plants>) {
+    using P = File::Plants;
+    return std::tuple{required("movement_type", &P::movement_type), required("stages", &P::stages),
+                      required("images", &P::images)};
+}
+constexpr auto fields(Tag<File::Buried>) {
+    using B = File::Buried;
+    return std::tuple{required("movement_type", &B::movement_type), required("trainer_type", &B::trainer_type)};
+}
+constexpr auto fields(Tag<File>) {
+    using F = File;
+    return std::tuple{required("game_code", &F::game_code),
+                      required("symbols", &F::symbols_by_name),
+                      required("tilesets", &F::tilesets),
+                      required("constants", &F::constants),
+                      required("metatile_behaviors", &F::behaviors),
+                      required("surfable_behaviors", &F::surfable),
+                      required("encounter_behaviors", &F::encounter),
+                      required("reflective_behaviors", &F::reflective),
+                      required("object_gfx", &F::graphics),
+                      required("movement_actions", &F::movement_actions),
+                      required("step_frames", &F::step_frames),
+                      required("maps", &F::maps_by_number),
+                      required("charmap", &F::characters),
+                      required("keypad_icons", &F::keypad_icons),
+                      required("start_menu_actions", &F::start_menu_actions),
+                      required("start_menu_callbacks", &F::callbacks),
+                      required("yes_no", &F::yes_no),
+                      required("save_info_labels", &F::save_info_labels),
+                      required("map_sections", &F::map_sections),
+                      required("map_popup_themes", &F::map_popup_themes),
+                      required("fly_out_steps", &F::fly_out_steps),
+                      required("fly_in_steps", &F::fly_in_steps),
+                      required("hoenn_dex", &F::regional_dex),
+                      required("ground_marks", &F::marks_file),
+                      required("clouds", &F::clouds_file),
+                      required("weather", &F::weather),
+                      required("surf_mount", &F::mount_file),
+                      required("plants", &F::plants_file),
+                      required("buried", &F::buried),
+                      decode::Unread{"game"},   // these are the tools'
+                      decode::Unread{"map_types"},
+                      decode::Unread{"outdoor_map_types"}};
 }
 
-using Json = nlohmann::ordered_json;   // document order: the first name for a value wins
+/// Adds the values that the bridge reads by name to `missing` where the file lacks them.
+struct Resolver {
+    std::string missing;
+    auto find(const auto& table, const char* kind, const std::string& name) {
+        const auto it = table.find(name);
+        if (it != table.end()) return it->second;
+        missing += (missing.empty() ? "" : ", ") + std::string(kind) + " " + name;
+        return typename std::decay_t<decltype(table)>::mapped_type{};
+    }
+};
+
+}  // namespace
+
+constexpr auto fields(Tag<WeatherData>) {
+    using W = WeatherData;
+    return std::tuple{required("kinds", &W::kinds),           required("most_drops", &W::most_drops),
+                      required("dark_step", &W::dark_step),   required("flash_step", &W::flash_step),
+                      required("glare_step", &W::glare_step), required("haze_blends", &W::haze_blends),
+                      required("fading_in", &W::fading_in)};
+}
+const char* invalid(const WeatherData& w) {
+    if (w.dark_step <= 0 || w.flash_step <= w.dark_step || w.glare_step >= 0)
+        return "a drought's step is below 0, then rain's dark, then lightning";
+    const bool none = w.most_drops < 1 || std::ranges::any_of(w.haze_blends, [](auto& b) { return b.second < 1; });
+    return none ? "weather that is never all the way in" : nullptr;
+}
 
 Data Data::parse(std::string_view text) {
-    Json root = Json::parse(text.begin(), text.end());
-    Data d;
-    d.game_code = root.at("game_code").get<std::string>();
-    for (auto& [name, v] : root.at("symbols").items()) {
-        d.sym[name] = v.at("addr").get<uint32_t>();
-        d.sym_sizes[name] = v.value("size", 0u);
+    File file = decode::parse_or_throw<File>(text, "game data");
+    Data d = file;
+    for (const auto& [name, symbol] : file.symbols_by_name) {
+        d.sym[name] = symbol.addr;
+        if (symbol.addr >= 0x08000000 && symbol.addr < 0x0A000000) d.code_names_.try_emplace(symbol.addr, name);
     }
-    for (auto& [name, v] : root.at("tilesets").items()) d.tileset_names.try_emplace(v.get<uint32_t>(), name);
-    for (auto& [name, v] : root.at("constants").items()) d.constants[name] = v.get<int>();
-    for (auto& [name, v] : root.at("metatile_behaviors").items()) {
-        int value = v.get<int>();
-        d.mb[name] = value;
-        d.mb_names.try_emplace(value, name);
+    for (const auto& [name, address] : file.tilesets) d.tileset_names.try_emplace(address, name);
+    for (const auto& [name, value] : file.behaviors) d.mb[name] = value, d.mb_names.try_emplace(value, name);
+    for (const auto& [name, id] : file.graphics) d.gfx_names.try_emplace(id, name);
+    const char* const ways[] = {"DOWN", "UP", "LEFT", "RIGHT"};   // as Dirs
+    for (size_t i = 0; i < 4; i++) {
+        d.ledge_jumps[d.movement_actions.at(std::string("JUMP_2_") + ways[i])] = Dirs[i];
+        d.mount_jumps[d.movement_actions.at(std::string("JUMP_SPECIAL_") + ways[i])] = Dirs[i];
     }
-    for (auto& v : root.at("surfable_behaviors")) d.surfable.insert(v.get<int>());
-    for (auto& v : root.at("encounter_behaviors")) d.encounter.insert(v.get<int>());
-    for (auto& v : root.at("reflective_behaviors")) d.reflective.insert(v.get<int>());
-    for (auto& [name, v] : root.at("object_gfx").items()) d.gfx_names.try_emplace(v.get<int>(), name);
-    for (auto& [name, v] : root.at("movement_actions").items()) d.movement_actions[name] = v.get<int>();
-    const std::pair<const char*, Dir> ways[] = {
-        {"DOWN", Dir::South}, {"UP", Dir::North}, {"LEFT", Dir::West}, {"RIGHT", Dir::East}};
-    for (auto& [name, dir] : ways) {
-        d.ledge_jumps[d.movement_actions.at(std::string("JUMP_2_") + name)] = dir;
-        d.mount_jumps[d.movement_actions.at(std::string("JUMP_SPECIAL_") + name)] = dir;
+    for (const auto& [number, name] : file.maps_by_number) {
+        int group = 0, num = 0;
+        if (std::sscanf(number.c_str(), "%d.%d", &group, &num) != 2)
+            throw std::runtime_error("game data: bad map key " + number);
+        d.maps[{group, num}] = name;
     }
-    for (auto& [id, frames] : root.at("step_frames").items()) d.step_frames[std::stoi(id)] = frames.get<int>();
-    for (auto& [key, v] : root.at("maps").items()) {
-        auto dot = key.find('.');
-        if (dot == std::string::npos) throw std::runtime_error("bad map key " + key);
-        d.maps[{std::stoi(key.substr(0, dot)), std::stoi(key.substr(dot + 1))}] = v.get<std::string>();
-    }
-    for (auto& [key, v] : root.at("charmap").items())
-        d.charset.chars[std::stoi(key, nullptr, 16)] = v.get<std::string>();
-    for (auto& [key, v] : root.at("keypad_icons").items())
-        d.charset.keypad_icons[std::stoi(key, nullptr, 16)] = v.get<std::string>();
-    for (auto& v : root.at("start_menu_actions")) d.start_menu_actions.push_back(v.get<std::string>());
-    for (auto& v : root.at("start_menu_callbacks")) d.start_menu_callbacks.insert(d.symbol(v.get<std::string>()));
-    for (auto& v : root.at("yes_no")) d.yes_no.push_back(v.get<std::string>());
-    for (auto& [name, v] : root.at("save_info_labels").items()) d.save_info_labels[name] = v.get<std::string>();
-    for (auto& v : root.at("map_sections")) d.map_sections.push_back(v.get<std::string>());
-    for (auto& v : root.at("map_popup_themes")) d.map_popup_themes.push_back(v.get<std::string>());
-    for (auto& v : root.at("fly_out_steps")) d.fly_out_steps.push_back(v.get<std::string>());
-    for (auto& v : root.at("fly_in_steps")) d.fly_in_steps.push_back(v.get<std::string>());
-    for (auto& v : root.at("hoenn_dex")) d.regional_dex.push_back(v.get<int>());
-    {
-        const Json& m = root.at("ground_marks");
-        auto dir = [](const Json& v) {
-            static const std::map<std::string, Dir> names{
-                {"south", Dir::South}, {"north", Dir::North}, {"west", Dir::West}, {"east", Dir::East}};
-            return names.at(v.get<std::string>());
-        };
-        static const std::map<std::string, MarkKind> kinds{{"footprints", MarkKind::Footprints},
-                                                           {"deep_footprints", MarkKind::DeepFootprints},
-                                                           {"tire_tracks", MarkKind::TireTracks},
-                                                           {"ripple", MarkKind::Ripple}};
-        for (auto& [name, kind] : m.at("templates").items())
-            d.marks.templates[d.symbol(name)] = kinds.at(kind.get<std::string>());
-        for (auto& v : m.at("footprint_dirs")) d.marks.footprint_dirs.push_back(dir(v));
-        for (auto& v : m.at("tire_track_edges")) d.marks.tire_track_edges.emplace_back(dir(v.at(0)), dir(v.at(1)));
-        for (auto& v : m.at("ripple_frames")) d.marks.ripple_frames.push_back(v.get<int>());
-        for (auto& v : m.at("ripple_images")) d.marks.ripple_images.push_back(v.get<int>());
-        if (d.marks.ripple_images.size() != d.marks.ripple_frames.size())
-            throw std::runtime_error("ground_marks: a ripple picture for each frame");
-        d.marks.track_timer = m.at("track_timer").get<int>();
-        d.marks.track_flicker_from = m.at("track_flicker_from").get<int>();
-        d.marks.track_frames = m.at("track_frames").get<int>();
-    }
-    {
-        const Json& c = root.at("clouds");
-        d.clouds.sprite_template = d.symbol(c.at("template").get<std::string>());
-        d.clouds.step_timer = c.at("step_timer").get<int>();
-        d.clouds.step_frames = std::max(1, c.at("step_frames").get<int>());
-        d.clouds.step_pixels = c.at("step_pixels").get<int>();
-    }
-    {
-        const Json& w = root.at("weather");
-        std::map<std::string, WeatherKind> names;
-        for (int i = 0; i < WeatherKindCount; i++)
-            names.emplace(weather_kind_name(static_cast<WeatherKind>(i)), static_cast<WeatherKind>(i));
-        for (auto& [number, name] : w.at("kinds").items())
-            d.weather.kinds[std::stoi(number)] = names.at(name.get<std::string>());
-        d.weather.most_drops = std::max(1, w.at("most_drops").get<int>());
-        d.weather.dark_step = w.at("dark_step").get<int>();
-        d.weather.flash_step = w.at("flash_step").get<int>();
-        d.weather.glare_step = w.at("glare_step").get<int>();
-        if (d.weather.dark_step <= 0 || d.weather.flash_step <= d.weather.dark_step || d.weather.glare_step >= 0)
-            throw std::runtime_error("weather: a drought's step below 0, then rain's dark, then lightning");
-        for (auto& [name, blend] : w.at("haze_blends").items())
-            d.weather.haze_blends[names.at(name)] = std::max(1, blend.get<int>());
-        d.weather.fading_in = w.at("fading_in").get<int>();
-    }
-    {
-        const Json& m = root.at("surf_mount");
-        d.surf_mount.sprite_template = d.symbol(m.at("template").get<std::string>());
-        d.surf_mount.state = m.at("state").get<int>();
-        d.surf_mount.ridden_state = m.at("ridden_state").get<int>();
-        d.surf_mount.alone_state = m.at("alone_state").get<int>();
-        d.surf_mount.velocity = m.at("velocity").get<int>();
-        d.surf_mount.timer = m.at("timer").get<int>();
-        d.surf_mount.interval = m.at("interval").get<int>();
-        for (auto& v : m.at("interval_masks")) d.surf_mount.interval_masks.push_back(v.get<int>());
-    }
-    {
-        const Json& p = root.at("plants");
-        d.plants.movement_type = p.at("movement_type").get<int>();
-        for (auto& v : p.at("stages")) d.plants.stages.push_back(v.get<std::string>());
-        for (auto& [kind, address] : p.at("images").items()) d.plants.kinds[address.get<uint32_t>()] = kind;
-    }
-    d.buried_movement_type = root.at("buried").at("movement_type").get<int>();
-    d.buried_trainer_type = root.at("buried").at("trainer_type").get<int>();
-    for (auto& [name, v] : root.at("symbols").items()) {
-        uint32_t addr = v.at("addr").get<uint32_t>();
-        if (addr >= 0x08000000 && addr < 0x0A000000) d.code_names_.try_emplace(addr, name);
-    }
+    for (const auto& [code, character] : file.characters) d.charset.chars[code.value] = character;
+    for (const auto& [code, icon] : file.keypad_icons) d.charset.keypad_icons[code.value] = icon;
+    for (const auto& name : file.callbacks) d.start_menu_callbacks.insert(d.symbol(name));
+    d.marks = file.marks_file;
+    for (const auto& [name, kind] : file.marks_file.kinds) d.marks.templates[d.symbol(name)] = kind;
+    d.clouds = file.clouds_file;
+    d.clouds.sprite_template = d.symbol(file.clouds_file.template_name);
+    d.surf_mount = file.mount_file;
+    d.surf_mount.sprite_template = d.symbol(file.mount_file.template_name);
+    d.plants = file.plants_file;
+    for (const auto& [kind, address] : file.plants_file.images) d.plants.kinds[address] = kind;
+    d.buried_movement_type = file.buried.movement_type;
+    d.buried_trainer_type = file.buried.trainer_type;
+
     // everything the bridge reads, so a gap shows now and not in the middle of a game
-    std::string missing;
-    auto need = [&](auto& map, const char* name, auto& field, const char* kind) {
-        if (auto it = map.find(name); it != map.end()) field = it->second;
-        else missing += std::string(missing.empty() ? "" : ", ") + kind + " " + name;
-    };
-#define EMERALD_RESOLVE(name)                     \
-    need(d.sym, #name, d.symbols.name, "symbol"); \
-    d.sizes.name = d.sym_sizes[#name];
+    std::unordered_map<std::string, uint32_t> sizes;
+    for (const auto& [name, symbol] : file.symbols_by_name) sizes[name] = symbol.size;
+    Resolver resolve;
+#define EMERALD_RESOLVE(name) d.symbols.name = resolve.find(d.sym, "symbol", #name), d.sizes.name = sizes[#name];
     EMERALD_SYMBOLS(EMERALD_RESOLVE)
 #undef EMERALD_RESOLVE
-#define EMERALD_RESOLVE(name) need(d.constants, #name, d.consts.name, "constant");
+#define EMERALD_RESOLVE(name) d.consts.name = resolve.find(file.constants, "constant", #name);
     EMERALD_CONSTANTS(EMERALD_RESOLVE)
 #undef EMERALD_RESOLVE
     for (const char* label : {"player", "badges", "pokedex", "time"})
-        if (!d.save_info_labels.contains(label))
-            missing += std::string(missing.empty() ? "" : ", ") + "save info label " + label;
-    if (!missing.empty()) throw std::runtime_error("game data for " + d.game_code + " lacks " + missing);
+        resolve.find(d.save_info_labels, "save info label", label);
+    if (!resolve.missing.empty())
+        throw std::runtime_error("game data for " + d.game_code + " lacks " + resolve.missing);
     return d;
 }
 
@@ -159,27 +202,9 @@ uint32_t Data::symbol(const std::string& name) const {
     return it->second;
 }
 
-uint32_t Data::sym_size(const std::string& name) const {
-    auto it = sym_sizes.find(name);
-    if (it == sym_sizes.end()) throw std::out_of_range("no symbol " + name);
-    return it->second;
-}
-
-int Data::constant(const std::string& name) const {
-    auto it = constants.find(name);
-    if (it == constants.end()) throw std::out_of_range("no constant " + name);
-    return it->second;
-}
-
 int Data::behavior(const std::string& name) const {
     auto it = mb.find(name);
     if (it == mb.end()) throw std::out_of_range("no metatile behavior " + name);
-    return it->second;
-}
-
-std::optional<std::string> Data::char_of(int code) const {
-    auto it = charset.chars.find(code);
-    if (it == charset.chars.end()) return std::nullopt;
     return it->second;
 }
 

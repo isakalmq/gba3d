@@ -37,8 +37,6 @@ public:
     /// The looks of the game with this code (BPEE), or none (with a warning) if it has no file
     /// or the file doesn't parse.
     static CharacterLooks load(const std::string& game_code);
-    /// Parses a looks file's text; nothing if it isn't valid (`error` says why).
-    static std::optional<CharacterLooks> parse(const std::string& json, std::string& error);
 
     /// The look for an object graphics name, or null to draw a capsule.
     const CharacterLook* for_gfx(const std::string& gfx) const;

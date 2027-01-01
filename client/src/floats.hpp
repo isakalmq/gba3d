@@ -1,4 +1,4 @@
-// How what floats on the water and gives under people (ObjectType::buoyancy: Pacifidlog's
+// How what floats on the water and gives under people (LogsModel: Pacifidlog's
 // logs) moves: each log is a body on a damped spring that the player's weight pushes down
 // where they stand, so it sinks and tilts under a step, and rises and bobs once it is left.
 // At rest it rocks a little on the swell. The game itself only swaps metatiles (afloat, awash,
