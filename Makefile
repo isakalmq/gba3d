@@ -49,12 +49,14 @@ data-tool:
 	cmake --build build/native --target gba3d-data
 
 # The tools' Python tests (height solver, ground classes, terrain styles, map viewer, the
-# generated characters). The height solver's need scipy.
+# generated characters, the model viewer's catalogue and decoder). The height solver's need scipy,
+# the model viewer's Node and the ROM with its decomp (`make rom`).
 tools-test: data-tool
 	cd tools/heights && python3 -m unittest discover -s . -q
 	cd tools/mapviewer && python3 -m unittest discover -s . -q
 	python3 -m unittest -q tools.blender.characters.test_generated tools.blender.interior.test_finishes \
-		tools.blender.test_berry_trees tools.test_web_project tools.test_ci tools.test_ground_textures
+		tools.blender.test_berry_trees tools.test_web_project tools.test_ci tools.test_ground_textures \
+		tools.modelviewer.test_modelviewer
 
 # Regenerate the generated game data from the decomp that `make rom` built and fail if any of
 # it differs from what is committed (bpee.json, heights_bpee.json, windows_bpee.json). The
@@ -154,7 +156,18 @@ desktop: desktop-client
 maps: data-tool
 	python3 tools/mapviewer/mapviewer.py $(if $(ROM),--rom $(ROM)) $(if $(MAPS),--map $(MAPS)) $(if $(OUTDOOR),--outdoor) $(if $(3D),--3d) $(if $(RERENDER),--rerender) $(if $(JOBS),--jobs $(JOBS)) --out build/maps
 
-clean:
-	rm -rf build/native build/native-sanitize build/check-data build/client build/web-client build/web build/web-project build/web-characters build/desktop-client build/linux godot/bin
+# The model viewer (docs/model-viewer.md): every model with the game's own sprite or tiles beside it,
+# most used first, and comments to hand to an agent. A static site in build/viewer; SERVE=1 (or a
+# port) opens it on http://localhost:8100, where it finds the ROM by itself. Needs Node and a ROM
+# (ROM=, else the one from `make rom`).
+viewer: data-tool
+	python3 tools/modelviewer/build.py --rom $(or $(ROM),build/emerald.gba) $(if $(SERVE),--serve $(patsubst 1,,$(SERVE)))
 
-.PHONY: all rom test test-sanitize data-tool tools-test check-data client-test lint check-fast check hooks client web-client web desktop-client desktop godot maps clean
+# Draws every model of the built viewer in a headless Chrome, and tries its ROM picker and comments.
+viewer-check:
+	node tools/modelviewer/check.mjs $(or $(ROM),build/emerald.gba) build/viewer
+
+clean:
+	rm -rf build/viewer tools/modelviewer/node_modules build/native build/native-sanitize build/check-data build/client build/web-client build/web build/web-project build/web-characters build/desktop-client build/linux godot/bin
+
+.PHONY: all rom test test-sanitize data-tool tools-test check-data client-test lint check-fast check hooks client web-client web desktop-client desktop godot maps viewer viewer-check clean

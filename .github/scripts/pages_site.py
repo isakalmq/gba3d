@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Assembles the GitHub Pages site: main's web build at the root, each open PR's at pr-N/.
 
-    pages_site.py OUT [--main-build DIR] [--pr N [--pr-build DIR] [--pr-renders DIR]]
+    pages_site.py OUT [--main-build DIR] [--pr N [--pr-build DIR] [--pr-renders DIR]] [--viewer DIR]
 
 Pages (with "GitHub Actions" as its source) replaces the whole site on every deploy, so each
 deploy puts it together again from the builds the CI runs keep as artifacts:
@@ -13,7 +13,10 @@ deploy puts it together again from the builds the CI runs keep as artifacts:
   have no previews), or DIR for the PR whose run this is (its artifact is in this run);
 - pr-N/renders/: the PR's before and after pictures of the 3D view, `gba3d-renders` from the
   newest run on its branch that made them (tools/render_diff.py), or --pr-renders for this run.
-  A PR's run first deploys without its own, which take longer, so until then the last ones stay.
+  A PR's run first deploys without its own, which take longer, so until then the last ones stay;
+- viewer/ and pr-N/viewer/: the model viewer (tools/modelviewer), `gba3d-viewer` from main's run
+  and from the newest run on each PR's branch that made one (only PRs that change what it shows
+  do), or --viewer for this run's.
 
 A Pages site may hold 1 GB, and a build is about 100 MB, so the most recently updated PRs
 come first and the rest are left out. Writes `previews` and `left_out` (space-separated PR
@@ -64,6 +67,13 @@ def unpack(artifact, dest):
         z.extractall(dest)
 
 
+def put(found, wanted, dest):
+    """Unpacks the newest of these artifacts whose workflow run is `wanted`, when there is one."""
+    a = next((a for a in found if wanted(a["workflow_run"])), None)
+    if a:
+        unpack(a, dest)
+
+
 def size(path):
     return sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
 
@@ -75,14 +85,19 @@ def main():
     ap.add_argument("--pr", type=int)
     ap.add_argument("--pr-build", type=Path)
     ap.add_argument("--pr-renders", type=Path)
+    ap.add_argument("--viewer", type=Path)
     args = ap.parse_args()
     out = args.out
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
 
+    viewers = artifacts("gba3d-viewer")
+
     # main: the newest build whose run passed (the one main deployed)
     if args.main_build:
         shutil.copytree(args.main_build, out, dirs_exist_ok=True)
+        if args.viewer:
+            shutil.copytree(args.viewer, out / "viewer")
         print("main: this run")
     for a in [] if args.main_build else artifacts("gba3d-web"):
         run = a["workflow_run"]
@@ -91,6 +106,7 @@ def main():
         if api(f"repos/{REPO}/actions/runs/{run['id']}")["conclusion"] == "success" or passed(run["head_sha"]):
             print(f"main: run {run['id']} ({run['head_sha'][:7]})")
             unpack(a, out)
+            put(viewers, lambda v, run=run: v["id"] == run["id"], out / "viewer")
             break
     else:
         if not args.main_build:
@@ -124,9 +140,11 @@ def main():
         if n == args.pr and args.pr_renders:
             shutil.copytree(args.pr_renders, dest / "renders")
         else:
-            r = next((r for r in renders if r["workflow_run"].get("head_branch") == branch), None)
-            if r:
-                unpack(r, dest / "renders")
+            put(renders, lambda r: r.get("head_branch") == branch, dest / "renders")
+        if n == args.pr and args.viewer:
+            shutil.copytree(args.viewer, dest / "viewer")
+        else:
+            put(viewers, lambda r: r.get("head_branch") == branch, dest / "viewer")
         return True
 
     # a build takes several seconds to download and unpack: a few at once

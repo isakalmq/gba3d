@@ -328,6 +328,62 @@ jobs:
           path: build/web
           retention-days: ${{ github.event_name == 'pull_request' && 30 || 90 }}
 
+  # The model viewer (docs/model-viewer.md), which the site has at viewer/. A PR gets one only when
+  # it changes what the viewer shows, because each takes 60 MB of the site's 1 GB.
+  viewer:
+    name: Model viewer
+    if: github.event.action != 'closed' && !startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Does this change what the viewer shows?
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -n "$BASE_SHA" ] && git diff --quiet "$(git merge-base "$BASE_SHA" HEAD)" HEAD -- \
+            godot/assets native/data native/tools tools/modelviewer tools/mapviewer .github; then
+            echo "build=false" >>"$GITHUB_OUTPUT"; echo "No model changed: no viewer."
+          else
+            echo "build=true" >>"$GITHUB_OUTPUT"
+          fi
+
+      - uses: ./.github/actions/setup
+        if: steps.scope.outputs.build == 'true'
+        with:
+          ccache: viewer
+          ccache-fallback: data
+
+      - uses: ./.github/actions/rom
+        if: steps.scope.outputs.build == 'true'
+
+      # The commit it shows: a PR's own, where the checkout is its merge with main.
+      - name: Build the viewer
+        if: steps.scope.outputs.build == 'true'
+        env:
+          GBA3D_REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: make viewer
+
+      - name: Try it in a browser
+        if: steps.scope.outputs.build == 'true'
+        run: make viewer-check
+
+      - name: Check the viewer holds no ROM
+        if: steps.scope.outputs.build == 'true'
+        run: python3 -I tools/check_no_rom.py build/viewer
+
+      - name: Upload the viewer
+        if: steps.scope.outputs.build == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gba3d-viewer
+          path: build/viewer
+          retention-days: ${{ github.event_name == 'pull_request' && 30 || 90 }}
+
   # Before and after pictures of the 3D view (tools/render_diff.py): a fixed set of maps
   # rendered by the PR's base and by the PR, compared pixel by pixel. The pictures go on the
   # PR's preview site (pr-N/renders/) and a comment on the PR lists the maps that changed.
@@ -460,8 +516,8 @@ jobs:
       !cancelled() && github.event_name == 'pull_request' && github.event.action != 'closed' &&
       needs.lint.result == 'success' && needs.models.result == 'success' && needs.test.result == 'success' &&
       needs.data.result == 'success' && needs.sanitize.result == 'success' &&
-      needs.desktop.result == 'success' && needs.web.result == 'success'
-    needs: [lint, models, test, data, sanitize, desktop, web]
+      needs.desktop.result == 'success' && needs.web.result == 'success' && needs.viewer.result == 'success'
+    needs: [lint, models, test, data, sanitize, desktop, web, viewer]
     runs-on: ubuntu-24.04
     steps:
       - name: Name the files that passed
@@ -481,12 +537,13 @@ jobs:
           overwrite: true
 
   # The whole site is deployed every time (.github/actions/deploy-site), by three jobs. This one
-  # waits only for the web build: a PR's preview (even if its tests fail: the preview helps
-  # find out why), a closed PR, to drop its preview, and main when its files already passed on the
-  # PR. PRs from forks get no preview: their runs have no token to deploy with.
+  # waits only for the web build and the model viewer (and goes ahead when that failed): a PR's
+  # preview (even if its tests fail: the preview helps find out why), a closed PR, to drop its
+  # preview, and main when its files already passed on the PR. PRs from forks get no preview: their
+  # runs have no token to deploy with.
   pages:
     name: Deploy to GitHub Pages
-    needs: [already, web]
+    needs: [already, web, viewer]
     if: >-
       !cancelled() && (
         (needs.already.outputs.passed == 'true' && needs.web.result == 'success') ||
@@ -520,7 +577,7 @@ jobs:
   # A PR's site again, once its before and after renders are there too, when it made some.
   pages-renders:
     name: Deploy the renders to GitHub Pages
-    needs: [web, renders]
+    needs: [web, viewer, renders]
     if: >-
       !cancelled() && github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
@@ -553,14 +610,14 @@ jobs:
   # Main when its files didn't pass on a PR: once every check has passed here.
   pages-checked:
     name: Deploy to GitHub Pages after the checks
-    needs: [already, lint, models, test, data, sanitize, desktop, web]
+    needs: [already, lint, models, test, data, sanitize, desktop, web, viewer]
     if: >-
       !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
       needs.already.outputs.passed != 'true' &&
       needs.lint.result == 'success' && needs.models.result == 'success' &&
       needs.test.result == 'success' && needs.data.result == 'success' &&
       needs.sanitize.result == 'success' && needs.desktop.result == 'success' &&
-      needs.web.result == 'success'
+      needs.web.result == 'success' && needs.viewer.result == 'success'
     runs-on: ubuntu-24.04
     permissions:
       actions: read

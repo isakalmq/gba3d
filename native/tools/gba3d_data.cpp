@@ -4,6 +4,8 @@
 //   gba3d-data maps ROM      every map the ROM has, read as GridReader::load reads it: its
 //                            header, size, blocks, behaviours, border and tilesets, and the
 //                            metatile attributes of each pair of tilesets, as JSON on stdout
+//   gba3d-data objects ROM   what stands on every map, as ObjectMap::find reads it: each whole
+//                            object whose top-left tile is on the map, and the map's layout
 //   gba3d-data fill-ground   fill_ground() (heights.hpp) on the JSON on stdin:
 //                            {"width", "height", "classes": [{"name", "fill_last"}], "cells"}
 //                            with -1 for unknown cells; prints {"cells": [...]}
@@ -13,6 +15,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -39,13 +42,66 @@ std::string hex(uint32_t v) {
     return buf;
 }
 
-int maps(const char* path) {
+/// The ROM at a path, and the game it is of; none, having said why, if it can't be used.
+struct OpenRom {
+    RomImage image;
+    const Game* game = nullptr;
+};
+std::optional<OpenRom> open_rom(const char* path) {
     std::ifstream f(path, std::ios::binary);
-    if (!f) return fail(std::string("can't read ") + path);
-    RomImage rom(std::vector<uint8_t>(std::istreambuf_iterator<char>(f), {}));
-    std::string code = Game::code_in(rom);
-    const Game* game = Game::find(code);
-    if (!game) return fail("no game files for game code \"" + code + "\"");
+    if (!f) {
+        fail(std::string("can't read ") + path);
+        return std::nullopt;
+    }
+    OpenRom rom{RomImage(std::vector<uint8_t>(std::istreambuf_iterator<char>(f), {}))};
+    const std::string code = Game::code_in(rom.image);
+    rom.game = Game::find(code);
+    if (rom.game) return rom;
+    fail("no game files for game code \"" + code + "\"");
+    return std::nullopt;
+}
+
+int objects(const char* path) {
+    auto opened = open_rom(path);
+    if (!opened) return 1;
+    auto& [rom, game] = *opened;
+    GridReader reader(game->data);
+    Json out = {{"game_code", game->code}, {"maps", Json::array()}};
+    for (const auto& [id, name] : game->data.maps) {
+        auto [group, num] = id;
+        auto header = reader.header(rom, group, num);
+        auto grid = header ? reader.load(rom, group, num) : std::nullopt;
+        rom.clear_error();
+        if (!grid) continue;
+        auto [w, h] = grid->map_bounds();
+        Json found = Json::array();
+        for (const auto& o : game->objects.find(*grid, name)) {
+            if (o.fragment || o.x < 0 || o.y < 0 || o.x >= w || o.y >= h) continue;
+            found.push_back({{"type", o.type},
+                             {"x", o.x},
+                             {"y", o.y},
+                             {"width", o.width},
+                             {"height", o.height},
+                             {"mirrored", o.mirrored},
+                             {"piece", o.piece}});
+        }
+        out["maps"].push_back({{"group", group},
+                               {"num", num},
+                               {"name", name},
+                               {"map_type", header->map_type},
+                               {"layout", header->layout},
+                               {"width", w},
+                               {"height", h},
+                               {"objects", found}});
+    }
+    std::cout << out.dump() << "\n";
+    return 0;
+}
+
+int maps(const char* path) {
+    auto opened = open_rom(path);
+    if (!opened) return 1;
+    auto& [rom, game] = *opened;
     const Data& d = game->data;
     GridReader reader(d);
     Json out = {{"game_code", game->code}, {"maps", Json::array()}, {"attributes", Json::object()}};
@@ -118,6 +174,7 @@ int fill_ground_cmd() {
 int main(int argc, char** argv) {
     std::string cmd = argc > 1 ? argv[1] : "";
     if (cmd == "maps" && argc == 3) return maps(argv[2]);
+    if (cmd == "objects" && argc == 3) return objects(argv[2]);
     if (cmd == "fill-ground" && argc == 2) return fill_ground_cmd();
-    return fail("usage: gba3d-data maps ROM | gba3d-data fill-ground < cells.json");
+    return fail("usage: gba3d-data maps ROM | gba3d-data objects ROM | gba3d-data fill-ground < cells.json");
 }

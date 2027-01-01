@@ -98,6 +98,18 @@
    "addr": 134217900,
    "size": 0
   },
+  "gObjectEventGraphicsInfoPointers": {
+   "addr": 139482656,
+   "size": 956
+  },
+  "sObjectEventSpritePalettes": {
+   "addr": 139508680,
+   "size": 288
+  },
+  "gBerryTreePaletteSlotTablePointers": {
+   "addr": 139511900,
+   "size": 172
+  },
   "CB1_Overworld": {
    "addr": 134766084,
    "size": 32

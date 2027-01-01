@@ -38,6 +38,12 @@ def maps(rom: bytes | str | Path) -> dict:
         return run("maps", f.name)
 
 
+def objects(rom: str | Path) -> dict:
+    """What stands on every map of a ROM, as ObjectMap::find reads it: {"game_code", "maps": [{group,
+    num, name, map_type, layout, width, height, "objects": [{type, x, y, width, height, mirrored, piece}]}]}."""
+    return run("objects", str(rom))
+
+
 def fill_ground(cells: list[int], w: int, h: int, classes: list[tuple[str, bool]], levels=None) -> list[int]:
     """emerald::fill_ground: unknown cells (-1) of a w x h grid take the commonest class around
     them, ring by ring; `classes` are (name, fill_last). Cells nothing reaches stay -1."""

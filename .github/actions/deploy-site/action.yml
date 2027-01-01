@@ -32,6 +32,15 @@ runs:
         name: gba3d-renders
         path: ${{ runner.temp }}/renders
 
+    # None when this PR changes nothing it shows, or when it failed to build.
+    - name: This run's model viewer
+      if: github.event.action != 'closed'
+      continue-on-error: true
+      uses: actions/download-artifact@v4
+      with:
+        name: gba3d-viewer
+        path: ${{ runner.temp }}/viewer
+
     - name: Put the site together
       id: site
       env:
@@ -47,6 +56,8 @@ runs:
         else
           args=(--main-build "$RUNNER_TEMP/build")
         fi
+        # a download that finds nothing can leave an empty folder
+        [ ! -f "$RUNNER_TEMP/viewer/index.html" ] || args+=(--viewer "$RUNNER_TEMP/viewer")
         python3 -I .github/scripts/pages_site.py "$RUNNER_TEMP/site" "${args[@]}"
         python3 -I tools/check_no_rom.py "$RUNNER_TEMP/site"
 
@@ -104,12 +115,16 @@ runs:
       shell: bash
       run: |
         marker="<!-- gba3d-preview -->"
+        models=""
+        [ ! -f "$RUNNER_TEMP/site/pr-$PR/viewer/index.html" ] || models="
+
+        **Model viewer**, the models beside the original sprites: ${URL}pr-$PR/viewer/"
         if [ "$CLOSED" = true ]; then
           body="$marker
         The web preview of this PR was removed when it closed."
         elif [[ " $PREVIEWS " == *" $PR "* ]]; then
           body="$marker
-        **Web preview** of ${SHA:0:7}: ${URL}pr-$PR/
+        **Web preview** of ${SHA:0:7}: ${URL}pr-$PR/$models
 
         Bring your own ROM. The preview keeps its ROM and save apart from the main build's."
         else
