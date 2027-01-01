@@ -7,6 +7,7 @@
 # outcome; nothing catches these.
 no-exceptions native/src/data.cpp     # bundled game data (bpee.json)
 no-exceptions native/src/game.cpp     # bundled game files (Game::of on a game with none compiled in)
+no-exceptions native/src/grass_profiles.cpp  # malformed bundled ground_looks.json must stop loading
 no-exceptions native/src/heights.cpp  # bundled heights_<game>.json
 no-exceptions native/src/objects.cpp  # bundled objects data
 no-exceptions native/src/tiles.cpp    # bundled tiles_<game>.json

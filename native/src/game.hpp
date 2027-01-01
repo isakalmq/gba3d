@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "data.hpp"
+#include "grass_profiles.hpp"
 #include "heights.hpp"
 #include "memory.hpp"
 #include "objects.hpp"
@@ -25,6 +26,7 @@ public:
     Heights heights;
     /// How each of heights.ground_classes is drawn, by index.
     std::vector<GroundLook> ground_looks;
+    GrassProfiles grass_profiles;
 
     /// The compiled-in game with this game code, parsed on first use; nullptr for a game the
     /// library has no files for. Parsing throws on a malformed file (make test parses them all).

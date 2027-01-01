@@ -399,9 +399,34 @@ Littleroot’s grass is the default lawn across the world. The `lawn` weight in
 The class supplies its colour, so long grass stays darker and Fortree keeps its leaf
 litter. Sand at doorsteps, worn paths, ash and thick turf use their own looks.
 
-Open **F1** or tap **DBG** and switch **Enhanced scenery** off to skip the wider
-moving shade around trees and buildings and the optional decorative meshes.
-The grass texture stays on. The choice takes effect immediately and is saved.
+The client estimates lawn growth when it plans the terrain (`grass_growth.hpp`).
+Trees give full height. Sheltered rock faces, fences, hedges, rear gardens and
+encounter grass favour taller blades. Cliff tops, beaches, volcanic ground and
+ash favour shorter, drier grass. Paths, paving, stairs and building fronts
+wear grass down. A flood from streets finds walkable approaches up to ten
+steps from doorways. This estimate never changes collision or encounters.
+
+The `grass_growth` section of `native/data/ground_looks.json` supplies effects
+for ground classes, object types and terrain features. Ground and object names
+match exactly first, then by family (before the first dot). Each effect has a
+`radius` in tiles (0 < radius ≤ 10). Optional `growth` and `moisture` values
+range from −1 to 1. `wear` removes a fraction of growth (0–1) after other
+effects. `path` marks destinations for doorway traffic. The strongest increase
+and decrease of each kind count, so a row of fences has the same reach as
+one fence. Effects stay on the same level except where a wall exposes the
+higher terrace.
+
+Two bytes per tile hold height and moisture. Height drives tuft size, density,
+colour and surface relief. Moisture makes fresh banks greener and saltwater
+banks warmer, independently of height. Water connected to open sea borders
+or offshore rocks counts as saltwater. Ponds and waterfalls stop the search,
+so enclosed lakes can stay fresh even when the game uses ocean tiles.
+The shader adds noise in connected
+world coordinates, fading it out at maximum growth.
+
+Open **F1** or tap **DBG** and switch **Enhanced scenery** off to skip the extra
+painted blades, moving shade and optional decorative meshes. The grass texture
+and colour variation stay on. The choice takes effect immediately and is saved.
 
 - Run `python3 tools/lawn_texture.py` with NumPy and Pillow to regenerate the lawn
   in the upper left RGB cell of `meadow.png`. Reimport the atlas with mipmaps.

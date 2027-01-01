@@ -1,5 +1,41 @@
 {
  "_doc": "How the 3D view draws each ground class (tools/heights/grounds_<game>.json names them), for any game: 'lawn' and 'sand' are how much of the terrain shader's meadow and sand look a quarter tile of the class gets (0-1), 'litter' how thickly fallen leaves lie on it (0-1) and 'stones' how thickly small stones do, 'pattern' selects herringbone, cobbles, quay masonry, fine_gravel, diamond_setts, turf (thick short grass) or a painted ground (ash, loose_cobbles, trodden_grass, the ripples of deep sand, dug_soil or dirt_path), 'stone' carries a continuous rock texture over the ground and cliffs, 'colour' an RGB (0-1) that replaces the class's plain colour from the game's file. 'edges' says which grounds it ends against in a crisp line, by class, by family (the part before the dot) or '*' for any: 'rim' and 'band' are factors (RGB, 0-1.5) on its colour in a narrow rim along the line and a softer band behind it. Where neither ground has an edge against the other, they blend. A class not listed is drawn in its plain colour alone. docs/game-data.md.",
+ "grass_growth": {
+  "ground": {
+   "grass.tall": {"radius": 2.7, "growth": 0.41, "moisture": 0.38},
+   "grass.long": {"radius": 3.2, "growth": 0.48, "moisture": 0.44},
+   "grass.short": {"radius": 1.8, "wear": 0.27},
+   "grass.path": {"radius": 2.0, "wear": 0.40, "path": true},
+   "grass.ash": {"radius": 2.8, "growth": -0.24, "moisture": -0.66},
+   "path": {"radius": 2.4, "wear": 0.54, "moisture": -0.18, "path": true},
+   "paving": {"radius": 2.4, "wear": 0.67, "path": true},
+   "sand": {"radius": 3.2, "growth": -0.26, "moisture": -0.88},
+   "sand.path": {"radius": 2.2, "wear": 0.55, "moisture": -0.42, "path": true},
+   "sand.hot": {"radius": 3.2, "growth": -0.32, "moisture": -1},
+   "rock.volcanic": {"radius": 3.4, "growth": -0.32, "moisture": -0.78},
+   "ash": {"radius": 3.2, "growth": -0.30, "moisture": -0.72},
+   "mud": {"radius": 2.4, "growth": 0.14, "moisture": 0.46},
+   "earth.dug": {"radius": 1.8, "wear": 0.35}
+  },
+  "objects": {
+   "fence": {"radius": 2.3, "growth": 0.31, "moisture": 0.18},
+   "hedge": {"radius": 2.5, "growth": 0.36, "moisture": 0.35},
+   "wall": {"radius": 2.4, "growth": 0.34},
+   "rock": {"radius": 2.2, "growth": 0.30, "moisture": 0.16}
+  },
+  "terrain": {
+   "canopy": {"radius": 4.7, "growth": 0.58, "moisture": 0.38},
+   "wall": {"radius": 3.3, "growth": 0.48, "moisture": 0.27},
+   "boulder": {"radius": 2.6, "growth": 0.42, "moisture": 0.19},
+   "lip": {"radius": 2.3, "growth": -0.09, "moisture": -0.25},
+   "freshwater": {"radius": 3.6, "growth": 0.42, "moisture": 0.92},
+   "coast": {"radius": 3.2, "growth": -0.19, "moisture": -0.62},
+   "entrance": {"radius": 2.2, "wear": 0.86},
+   "approach": {"radius": 1.9, "wear": 0.39},
+   "front": {"radius": 2.9, "wear": 0.41},
+   "back": {"radius": 2.8, "growth": 0.30, "moisture": 0.24}
+  }
+ },
  "looks": {
   "paving.herringbone": {
    "pattern": "herringbone", "colour": [0.849, 0.853, 0.793],

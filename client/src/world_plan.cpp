@@ -8,6 +8,7 @@
 #include <optional>
 #include <set>
 
+#include "grass_growth.hpp"
 #include "ground_materials.hpp"
 #include "ledges.hpp"
 #include "map_features.hpp"
@@ -421,10 +422,6 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
         tin.origin[1] = origin.height;
         tin.origin[2] = static_cast<float>(origin.y);
     }
-    auto grass_tuft = [&](int x, int y, float cx, float h, float cz) {
-        float px = cx + (wh(x, y, 8) - 0.5f) * 0.6f, pz = cz + (wh(x, y, 9) - 0.5f) * 0.6f;
-        prop(GrassTuft, Xform::place(px, h, pz, wh(x, y, 11) * Tau, 1.4f));
-    };
     // the open sea past the map (the border block) lies at the level most of the map's water has
     float border_sea = 0;
     {
@@ -442,6 +439,9 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
     const std::string secondary = d.tileset_name(grid.secondary_tileset);
     // what the grid, the objects and the heights say of every tile, for the bridge to decide
     // what its surface is (terrain_plan.hpp)
+    const bool grow = terrain && !heights.ground_classes.empty();
+    std::vector<GrassSite> sites;
+    if (grow) sites.reserve(static_cast<size_t>(tin.width) * tin.height);
     auto facts_of = [&](int x, int y) {
         using Source = TerrainFacts::Source;
         const int bx = x + grid.offset, by = y + grid.offset;
@@ -452,12 +452,28 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
         f.height = ground_of(x, y);
         for (int q = 0; q < 4; ++q)
             f.ground[q] = heights.ground_class_at(heights_map, 2 * x + q % 2, 2 * y + q / 2).value_or(-1);
+        if (grow) {
+            auto& site = sites.emplace_back();
+            site.canopy = object && object->canopy;
+            site.building = object && object->model && !object->model->scene.empty() && !object->model->flat;
+            if (object) {
+                site.stairs = !object->risers.empty();
+                site.object = GrassProfiles::match(game.grass_profiles.objects, object->name);
+            }
+            for (int q = 0; q < 4; ++q) {
+                if (f.ground[q] < 0) continue;
+                const auto& name = heights.ground_classes[static_cast<size_t>(f.ground[q])].name;
+                site.ground[q] = GrassProfiles::match(game.grass_profiles.ground, name);
+                site.path |= site.ground[q] && site.ground[q]->path;
+            }
+        }
         if (!defined_at(x, y)) {
             // outside the buffer the game draws the border block: the open sea past a
             // route's edge is water; border trees get ground to stand on
             f.water = !object && d.surfable.contains(grid.drawn_behavior(bx, by));
             f.top = BorderGround;
             if (f.water) f.height = border_sea;
+            if (grow && f.water) sites.back().open_sea = true;
             if (f.water || object) f.source = Source::Border;
             return f;
         }
@@ -481,6 +497,13 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
         f.raised = object && object->stand_height != 0;
         if (const auto ledge = ledges.find({x, y}); ledge != ledges.end())
             f.ledge = true, std::tie(f.drops_x, f.drops_y) = ledge->second;
+        if (grow) {
+            auto& site = sites.back();
+            site.door = cls == TileClass::Door;
+            site.freshwater = cls == TileClass::Pond || f.waterfall;
+            site.water = cls == TileClass::Ocean;
+            site.walkable = !f.blocked && !f.water && !f.ledge && !site.canopy && !site.building;
+        }
         if (auto deck = decks.find({x, y}); deck != decks.end()) f.under_bridge = deck->second.water;
         if (auto coast = heights.coastal_at(heights_map, x, y)) {
             f.coast = coast->base * HalfStep;
@@ -508,6 +531,11 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
     if (terrain) facts.ground_classes = heights.ground_classes, facts.ground_looks = game.ground_looks;
     TerrainPlan ground = classify_terrain(facts);
     auto window = [&](int x, int y) { return static_cast<size_t>(y - y0) * facts.width + (x - x0); };
+
+    if (grow) {
+        for (size_t i = 0; i < sites.size(); ++i) sites[i].terrain(ground.tiles[i]);
+        plan.grass_growth = grass_growth(sites, tin.width, tin.height, game.grass_profiles);
+    }
 
     using Surface = ShoreSurface;
     std::vector<ShoreCell> surfaces;
@@ -552,8 +580,13 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
                 at("door").push_back(translate(cx, h + 0.5f, cz + 0.4f));
             else if (shaped) continue;
             else if (!terrain && f.blocked) at("wall").push_back(translate(cx, h + 0.6f, cz));
-            else if (features::is_plain_grass(grid, x, y) && wh(x, y, 7) < 0.12f)
-                grass_tuft(x, y, cx, h, cz); // a little greenery
+            else if (features::is_plain_grass(grid, x, y)) {
+                float growth = grow ? plan.grass_growth[2 * window(x, y)] / 255.f : 0.42f;
+                if (wh(x, y, 7) < 0.28f * growth) {
+                    float px = cx + (wh(x, y, 8) - 0.5f) * 0.6f, pz = cz + (wh(x, y, 9) - 0.5f) * 0.6f;
+                    prop(GrassTuft, Xform::place(px, h, pz, wh(x, y, 11) * Tau, 1.4f).scaled(1, 0.5f + growth, 1));
+                }
+            }
         }
     if (terrain) tin.tiles = ground.tiles;
 
