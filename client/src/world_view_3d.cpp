@@ -255,7 +255,10 @@ void WorldView3D::update_weather(const MapGrid* grid, double delta) {
     Weather now = weather_ease_.update(to, static_cast<float>(delta));
     lighting_.set_weather(sun_, env_.ptr(), indoors_, weather_.looks().light(now));
     reflection_.set_ambient(env_->get_ambient_light_color(), env_->get_ambient_light_energy());
-    if (indoors_ || !camera_ready_) now.rain = now.haze = 0;
+    // fog fills caves too, and the maps under water count as indoors where they have no heights
+    const bool inside = now.kind == WeatherKind::Fog || now.kind == WeatherKind::Underwater;
+    if (indoors_ || !camera_ready_) now.rain = 0;
+    if ((indoors_ && !inside) || !camera_ready_) now.haze = 0;
     weather_.update(now, camera_, camera_focus_, grid, ground_, terrain_.water(), static_cast<float>(delta));
 }
 

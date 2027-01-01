@@ -166,8 +166,8 @@ Weather read_weather(Memory& mem, const Data& d) {
     out.glare = share(step, wd.glare_step);
     if (out.kind == WeatherKind::Rain || out.kind == WeatherKind::Thunderstorm || out.kind == WeatherKind::Downpour)
         out.rain = share(mem.u8(at + static_cast<uint32_t>(c.WEATHER_RAIN_SPRITES)), wd.most_drops);
-    if (out.kind == WeatherKind::Ash || out.kind == WeatherKind::Sandstorm)
-        out.haze = share(mem.u16(at + static_cast<uint32_t>(c.WEATHER_BLEND)), wd.haze_blend);
+    if (auto full = wd.haze_blends.find(out.kind); full != wd.haze_blends.end())
+        out.haze = share(mem.u16(at + static_cast<uint32_t>(c.WEATHER_BLEND)), full->second);
     return out;
 }
 

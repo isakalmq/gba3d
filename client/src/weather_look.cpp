@@ -47,6 +47,18 @@ AirLook read_air(const json_read::Json& j, AirLook out) {
     return out;
 }
 
+VeilLook read_veil(const json_read::Json& j) {
+    VeilLook v;
+    read_colour(j, "colour", v.colour);
+    for (auto [name, number] :
+         {std::pair{"opacity", &v.opacity}, std::pair{"wind", &v.wind}, std::pair{"drift", &v.drift},
+          std::pair{"length", &v.length}, std::pair{"breadth", &v.breadth}, std::pair{"between", &v.between},
+          std::pair{"near", &v.near}, std::pair{"from", &v.from}, std::pair{"to", &v.to}, std::pair{"lift", &v.lift}})
+        *number = json_read::number(j, name, *number);
+    v.length = std::max(0.1f, v.length), v.breadth = std::max(0.1f, v.breadth);
+    return v;
+}
+
 }  // namespace
 
 LightTint mix(const LightTint& a, const LightTint& b, float t) {
@@ -63,7 +75,8 @@ std::optional<WeatherLooks> WeatherLooks::parse(std::string_view json, std::stri
     const auto root = json_read::parse(json);
     WeatherLooks out;
     for (auto [name, tint] : {std::pair{"dark", &out.dark}, std::pair{"flash", &out.flash},
-                              std::pair{"glare", &out.glare}, std::pair{"ash", &out.ash}, std::pair{"sand", &out.sand}})
+                              std::pair{"glare", &out.glare}, std::pair{"ash", &out.ash}, std::pair{"sand", &out.sand},
+                              std::pair{"fog", &out.fog}, std::pair{"underwater", &out.underwater}})
         if (!read_tint(root, name, *tint)) return error = std::string("light: ") + name + " isn't one", std::nullopt;
     const auto& rain = json_read::object(root, "rain");
     out.rain = read_air(rain, out.rain);
@@ -78,9 +91,11 @@ std::optional<WeatherLooks> WeatherLooks::parse(std::string_view json, std::stri
           std::pair{"length", &s.length}, std::pair{"width", &s.width}, std::pair{"opacity", &s.opacity}})
         *number = json_read::number(swirls, name, *number);
     if (s.amount < 0 || s.seconds <= 0) return error = "sand_swirls: never there", std::nullopt;
-    const auto& veil = json_read::object(root, "sand_veil");
-    read_colour(veil, "colour", out.sand_veil.colour);
-    out.sand_veil.opacity = json_read::number(veil, "opacity", 0);
+    out.sand_veil = read_veil(json_read::object(root, "sand_veil"));
+    out.fog_veil = read_veil(json_read::object(root, "fog_veil"));
+    out.water_veil = read_veil(json_read::object(root, "water_veil"));
+    out.bubbles = read_air(json_read::object(root, "bubbles"), out.bubbles);
+    if (out.bubbles.height <= 0) return error = "bubbles: nowhere to rise", std::nullopt;
     out.landings = json_read::number(rain, "landings", out.landings);
     for (const AirLook* air : {&out.rain, &out.downpour, &out.ash_flakes, &out.sand_grains})
         if (air->speed <= 0 || air->height <= 0) return error = "the air: falls the wrong way", std::nullopt;
@@ -92,9 +107,13 @@ LightTint WeatherLooks::light(const Weather& weather) const {
     LightTint out = mix(LightTint{}, dark, weather.dark);
     out = mix(out, flash, weather.flash);
     out = mix(out, glare, weather.glare);
-    if (weather.kind == WeatherKind::Ash) return mix(out, ash, weather.haze);
-    if (weather.kind == WeatherKind::Sandstorm) return mix(out, sand, weather.haze);
-    return out;
+    switch (weather.kind) {
+        case WeatherKind::Ash: return mix(out, ash, weather.haze);
+        case WeatherKind::Sandstorm: return mix(out, sand, weather.haze);
+        case WeatherKind::Fog: return mix(out, fog, weather.haze);
+        case WeatherKind::Underwater: return mix(out, underwater, weather.haze);
+        default: return out;
+    }
 }
 
 Weather full_weather(WeatherKind kind, double seconds) {
@@ -106,7 +125,9 @@ Weather full_weather(WeatherKind kind, double seconds) {
         case WeatherKind::Downpour: w.rain = 1; break;
         case WeatherKind::Drought: w.glare = 1; return w;
         case WeatherKind::Ash:
-        case WeatherKind::Sandstorm: w.haze = 1; return w;
+        case WeatherKind::Sandstorm:
+        case WeatherKind::Fog:
+        case WeatherKind::Underwater: w.haze = 1; return w;
         case WeatherKind::Shade: break;
         default: return w;
     }

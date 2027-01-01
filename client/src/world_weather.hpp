@@ -1,5 +1,5 @@
 // The weather over the 3D view (Snapshot::weather): rain in the air and what it does where it
-// lands, falling ash, and a sandstorm's grains and dust. WorldLighting turns the light for it; how it all looks is in weather_look.hpp.
+// lands, falling ash, a sandstorm's grains and dust, fog, and what floats under water. WorldLighting turns the light for it; how it all looks is in weather_look.hpp.
 #pragma once
 
 #include <random>
@@ -38,6 +38,8 @@ private:
     /// Fills the air round `focus` with `share` of what the look has, over `size` tiles of ground.
     void fly(godot::MultiMeshInstance3D* batch, const AirLook& look, float share, godot::Vector3 focus,
              godot::Vector2 size, float distance) const;
+    /// Draws the veil over the picture, `haze` of it.
+    void cover(const VeilLook& look, float haze, godot::Vector3 focus) const;
     void put(Landings& in, godot::Vector3 at, const godot::Color& custom) const;
     float random() { return std::uniform_real_distribution<float>(0, 1)(random_); }
 

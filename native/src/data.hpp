@@ -217,7 +217,7 @@ struct WeatherData {
     std::map<int, WeatherKind> kinds;   // by the game's number
     int most_drops = 1;                 // how many drops the heaviest rain has
     int dark_step = 1, flash_step = 2, glare_step = -1;   // rain's dark, lightning, a drought
-    int haze_blend = 1;                 // the blend at which ash and sand are all the way in
+    std::map<WeatherKind, int> haze_blends;   // the blend at which ash, sand, fog... are all the way in
     int fading_in = 0;                  // the state in which the screen fades in with the weather on
 };
 

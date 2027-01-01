@@ -84,7 +84,8 @@ test flies to Lilycove and walks to Route 120.
 bolt, and -1 to -6 a drought, so that one number carries every fade and flash. While the screen fades in
 (`palProcessingState`) the picture already has the weather's colours but the step is only set at the end,
 so the weather's own step counts then. `curRainSpriteIndex` is how many drops fall: 10 in rain, 16 in a
-thunderstorm, 24 in a downpour. Ash and sand fade in through the sprites' blend, `currBlendEVA`, up to 16 (`haze`).
+thunderstorm, 24 in a downpour. Ash, sand, fog and the haze under water fade in
+through the sprites' blend, `currBlendEVA`, each up to its own strength (`haze_blends`): 16, 16, 12 and 4.
 The numbers are generated from the decomp (`bpee.json`'s `weather`). A
 map's weather comes from its header, its scripts (`setweather`) and its weather coord events, and
 Route 119's and 123's change by the day (`sWeatherCycleRoute119`). Real-ROM tests walk into Route 120's rain and
