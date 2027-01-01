@@ -183,7 +183,7 @@ def face_parts(recipe, build, centre):
         radius_g = 0.325 if lenses else 0.315
         # Dark glasses have squarer rims than round ones.
         corners, high = (1.0, 1.0) if not lenses or recipe.get("round_lenses") else (0.75, 0.87)
-        wire = 0.044 if lenses else 0.031
+        wire = 0.044 if lenses or recipe.get("rims") == "thick" else 0.031
         for s in (-1, 1):
             rim = []
             for a in angles(24):

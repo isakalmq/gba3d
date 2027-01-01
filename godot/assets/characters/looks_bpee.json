@@ -118,7 +118,7 @@
   "ARTIST": {"note": "an artist: magenta beret and a white smock", "model": "characters/generated/artist", "height": 1.7},
   "SCIENTIST_2": {"note": "a scientist: lab coat over a pink shirt, glasses", "model": "characters/generated/scientist_2", "height": 1.61},
   "CONTEST_JUDGE": {"note": "a Contest judge: lavender hair and moustache, green suit, red bow tie", "model": "characters/generated/contest_judge", "height": 1.61},
-  "BARD": {"note": "the old man in the Mauville Pokémon Center: green hair that stands out, bald on top, round glasses", "model": "characters/generated/bard", "height": 1.55},
+  "BARD": {"note": "the old man in the Mauville Pokémon Center: green hair that stands out, bald on top, round glasses", "model": "characters/generated/bard", "height": 1.6},
   "ROOFTOP_SALE_WOMAN": {"note": "the woman of the rooftop sale: blue dress and white apron", "model": "characters/generated/rooftop_sale_woman", "height": 1.68},
   "HOT_SPRINGS_OLD_WOMAN": {"note": "the old woman in the hot spring, in a towel; the water hides all but her head", "model": "characters/generated/hot_springs_old_woman", "height": 1.41},
   "UNION_ROOM_NURSE": {"note": "the attendant of the Union Room: long green hair, white uniform and cap", "model": "characters/generated/union_room_nurse", "height": 1.65},

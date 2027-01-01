@@ -90,11 +90,13 @@ def half_disc(width, drop, n=14):
     ]
 
 
-# A knit cap's points: the long tip that it ends in, and a small one on either side of it.
+# A knit cap's points: one that stands up, one that hangs back, and a shorter one to either side.
+# They are far enough apart to stay separate from above and from behind.
 KNIT_POINTS = (
-    (3.02, 0.92, (0.06, 0.66, 0.30), 0.66),
-    (2.42, 0.20, (0.20, 0.26, -0.08), 0.40),
-    (-2.42, 0.20, (-0.20, 0.26, -0.08), 0.40),
+    (2.55, 1.02, (0.22, 0.48, 0.58), 0.52),
+    (-3.00, 0.66, (-0.10, 0.84, 0.16), 0.50),
+    (2.20, 0.30, (0.50, 0.40, 0.02), 0.42),
+    (-2.15, 0.34, (-0.54, 0.36, 0.06), 0.42),
 )
 
 

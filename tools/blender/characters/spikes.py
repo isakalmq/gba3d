@@ -194,7 +194,7 @@ def frizz(new, height):
             tuft = math.sin(math.pi * u ** (1.0 if sweep > 0 else 0.8)) ** 0.62
             # No two points are equally long, and they get shorter at the temples.
             lobe = int(min(q * count, count - 1))
-            long = tuft * (0.84 + 0.16 * math.cos(2.6 * lobe)) * (0.45 + 0.55 * step(0, 0.2, min(q, 1 - q)))
+            long = tuft * (0.78 + 0.26 * math.cos(2.6 * lobe)) * (0.45 + 0.55 * step(0, 0.2, min(q, 1 - q)))
             thin = step(-0.02, 0.05, min(q, 1 - q))
             row = []
             for out, up, tip_out, tip_up in points:
@@ -245,6 +245,18 @@ def frizz(new, height):
         7,
         10,
     )
+    # Locks over the back of the crown, that keep it from looking shaved from behind. Some lean in.
+    for degrees, r, tip, width in (
+        (118, 0.80, (0.66, 0.34, height + 0.34), 0.34),
+        (146, 0.74, (0.62, 0.86, height + 0.46), 0.40),
+        (168, 0.66, (-0.06, 0.36, height + 0.42), 0.40),
+        (190, 0.74, (-0.24, 1.02, height + 0.56), 0.42),
+        (216, 0.70, (-0.34, 0.30, height + 0.36), 0.38),
+        (158, 0.44, (0.22, 0.10, height + 0.36), 0.36),
+        (204, 0.42, (-0.16, 0.66, height + 0.50), 0.38),
+        (240, 0.80, (-0.92, 0.62, height + 0.40), 0.36),
+    ):
+        spike(new, on_head(degrees, r, height), tip, width, swell=0.10, flat=0.8)
 
 
 SPIKES = {

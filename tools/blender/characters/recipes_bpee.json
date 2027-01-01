@@ -86,7 +86,7 @@
     "MANIAC": {
       "build": "slim", "skin": "#F2C2A0",
       "hair": {"style": "lank", "colour": "#303043"},
-      "eyes": {"style": "round", "colour": "#272639"}, "glasses": "#3A3A48", "lenses": "#F8F8FC", "round_lenses": true,
+      "eyes": {"style": "round", "colour": "#272639"}, "glasses": "#3A3A48", "rims": "thick",
       "top": {"style": "tshirt", "colour": "#F6F6FA"},
       "jacket": {"colour": "#BDBDC9"},
       "bottom": {"style": "pants", "colour": "#353548"},
@@ -118,7 +118,7 @@
     "OLD_WOMAN": {
       "build": "elder", "stoop": 22, "skin": "#F6C395",
       "hair": {"style": "cloud", "colour": "#D4D4E0"},
-      "eyes": {"style": "closed", "colour": "#412617"}, "glasses": "#4E8A3A", "lenses": "#F8F8FC", "round_lenses": true,
+      "eyes": {"style": "closed", "colour": "#412617"}, "glasses": "#4E8A3A", "rims": "thick",
       "top": {"style": "longsleeve", "colour": "#5A9A50", "collar": "points", "collar_colour": "#3F7A38"}, "bottom": {"style": "longskirt", "colour": "#8A4A34"},
       "shoes": "#5A3A2A"
     },
@@ -345,7 +345,7 @@
     "SCHOOL_KID_M": {
       "build": "teen", "skin": "#F6C8A4",
       "hair": {"style": "thrown", "colour": "#34507E"},
-      "eyes": {"style": "round", "colour": "#2E3A54"}, "glasses": "#5E9EE0", "lenses": "#F8F8FC", "round_lenses": true,
+      "eyes": {"style": "round", "colour": "#2E3A54"}, "glasses": "#5E9EE0", "rims": "thick",
       "top": {"style": "tshirt", "colour": "#74AEEA", "collar": "points", "collar_colour": "#FAFAFC"},
       "bottom": {"style": "shorts", "colour": "#A89C58", "socks": "#FAFAFC"},
       "shoes": "#34507E"
@@ -917,7 +917,7 @@
     "LITTLE_BOY_3": {
       "build": "child", "skin": "#F6C8A4",
       "hair": {"style": "combed", "colour": "#5A90CE"},
-      "glasses": "#2E3A54", "lenses": "#F8F8FC", "round_lenses": true,
+      "glasses": "#2E3A54", "rims": "thick",
       "eyes": {"style": "round", "colour": "#2E3A54"},
       "top": {"style": "tshirt", "colour": "#9ACBF8", "collar": "points", "collar_colour": "#F6F6FA", "hem_colour": "#5A90CE"},
       "bottom": {"style": "shorts", "colour": "#7A7040"},
