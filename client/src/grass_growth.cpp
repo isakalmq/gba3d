@@ -16,6 +16,7 @@ namespace {
 /// same reach as a single segment.
 struct Influence {
     float lush = 0, poor = 0, wet = 0, dry = 0, wear = 0;
+    float canopy = 0, rock = 0, fresh = 0, salt = 0, traffic = 0;
     void apply(const GrassEffect& e, float strength) {
         lush = std::max(lush, e.growth * strength);
         poor = std::max(poor, -e.growth * strength);
@@ -28,7 +29,7 @@ struct Influence {
 /// Which way from its source an effect reaches.
 enum class Side { All, Front, Back, Top };
 
-class Growth {
+class Environment {
     const std::vector<GrassSite>& sites_;
     const Cells cells_;
     const emerald::GrassProfiles& profiles_;
@@ -103,7 +104,7 @@ class Growth {
         for (size_t j = 0; j < tide.size(); ++j) neighbours(tide[j], visit);
     }
 
-    void spread(size_t from, const GrassEffect& e, Side side = Side::All) {
+    void spread(size_t from, const GrassEffect& e, Side side = Side::All, float Influence::*source = nullptr) {
         const int x0 = static_cast<int>(from) % cells_.width, y0 = static_cast<int>(from) / cells_.width;
         const int radius = static_cast<int>(std::ceil(e.radius));
         const int top = side == Side::Front ? y0 : y0 - radius, bottom = side == Side::Back ? y0 - 1 : y0 + radius;
@@ -116,12 +117,15 @@ class Growth {
             const int dx = x - x0, dy = y - y0;
             const float d = std::sqrt(static_cast<float>(dx * dx + dy * dy));
             if (d >= e.radius) return;
+            // Keep the distance linear for interpolation across the first strip of dry land.
+            // Grass saturates near the source, which would flatten the wet sand band.
+            if (source) field_[to].*source = std::max(field_[to].*source, 1.f - d / e.radius);
             const float t = std::min(1.f, (e.radius - d) / std::max(e.radius - 0.65f, 0.01f));
             field_[to].apply(e, t * t * (3 - 2 * t));
         });
     }
-    void spread(size_t from, const char* terrain, Side side = Side::All) {
-        spread(from, profiles_.terrain.at(terrain), side);
+    void spread(size_t from, const char* terrain, Side side = Side::All, float Influence::*source = nullptr) {
+        spread(from, profiles_.terrain.at(terrain), side, source);
     }
 
     void spread_rock(size_t i) {
@@ -129,30 +133,43 @@ class Growth {
         switch (sites_[i].rock) {
             case Rock::None: break;
             case Rock::Wall:
-                if (!sites_[i].water) spread(i, "wall");
+                if (!sites_[i].water) spread(i, "wall", Side::All, &Influence::rock);
                 spread(i, "lip", Side::Top);
                 break;
             case Rock::Lip: spread(i, "lip"); break;
-            case Rock::Boulder: spread(i, "boulder"); break;
+            case Rock::Boulder: spread(i, "boulder", Side::All, &Influence::rock); break;
         }
     }
 
     void spread_site(size_t i) {
         const auto& s = sites_[i];
-        if (s.canopy) spread(i, "canopy");
+        if (s.canopy) spread(i, "canopy", Side::All, &Influence::canopy);
         if (s.building) spread(i, "front", Side::Front), spread(i, "back", Side::Back);
-        if (landing_[i] || s.stairs) spread(i, "entrance");
-        else if (approach_[i]) spread(i, "approach");
-        if (sea_[i]) spread(i, "coast");
-        else if (s.water || s.freshwater) spread(i, "freshwater");
+        if (landing_[i] || s.stairs) spread(i, "entrance", Side::All, &Influence::traffic);
+        else if (approach_[i]) spread(i, "approach", Side::All, &Influence::traffic);
+        if (sea_[i]) spread(i, "coast", Side::All, &Influence::salt);
+        else if (s.water || s.freshwater) spread(i, "freshwater", Side::All, &Influence::fresh);
         spread_rock(i);
         if (s.object) spread(i, *s.object);
         for (int q = 0; q < 4; ++q)
             if (s.ground[q] && std::find(s.ground, s.ground + q, s.ground[q]) == s.ground + q) spread(i, *s.ground[q]);
     }
 
+    // A one-tile lane is worn throughout. Wider roads have quieter shoulders.
+    // Count opposite pairs so a bend doesn't turn into an unusually bright spot.
+    float traffic(int i) const {
+        const auto& s = sites_[i];
+        const float footfall = field_[i].traffic;
+        if (!s.path || !s.walkable) return footfall;
+        const int w = cells_.width, x = i % w;
+        auto road = [&](int n) { return sites_[n].path && sites_[n].walkable && sites_[n].level == s.level; };
+        const int across = int(x > 0 && road(i - 1)) + int(x + 1 < w && road(i + 1));
+        const int along = int(i >= w && road(i - w)) + int(i + w < int(sites_.size()) && road(i + w));
+        return std::max(footfall, std::min(across, along) == 1 ? 0.62f : 1.f);
+    }
+
 public:
-    Growth(const std::vector<GrassSite>& sites, Cells cells, const emerald::GrassProfiles& profiles)
+    Environment(const std::vector<GrassSite>& sites, Cells cells, const emerald::GrassProfiles& profiles)
         : sites_(sites),
           cells_(cells),
           profiles_(profiles),
@@ -168,12 +185,21 @@ public:
     /// Red drives both the mesh tufts and painted blades. Green stores
     /// moisture independently, so a mown riverside can stay green.
     std::vector<uint8_t> pixels() const {
-        std::vector<uint8_t> out(2 * sites_.size());
+        const size_t panel = 4 * sites_.size();
+        std::vector<uint8_t> out(2 * panel);
+        auto byte = [](float v) { return static_cast<uint8_t>(std::lround(255 * v)); };
         for (size_t i = 0; i < sites_.size(); ++i) {
             const auto& f = field_[i];
             const float lawn = std::clamp(0.42f + f.lush - f.poor, 0.f, 1.f) * (1 - f.wear);
-            out[2 * i] = sites_[i].canopy ? 255 : static_cast<uint8_t>(std::lround(255 * lawn));
-            out[2 * i + 1] = static_cast<uint8_t>(std::lround(128 + 127 * (f.wet - f.dry)));
+            const size_t at = 4 * i;
+            out[at] = sites_[i].canopy ? 255 : byte(lawn);
+            out[at + 1] = static_cast<uint8_t>(std::lround(128 + 127 * (f.wet - f.dry)));
+            out[at + 2] = byte(traffic(static_cast<int>(i)));
+            out[at + 3] = byte(std::max(f.fresh, f.salt));
+            out[panel + at] = byte(f.canopy);
+            out[panel + at + 1] = byte(f.rock);
+            out[panel + at + 2] = byte(f.fresh);
+            out[panel + at + 3] = byte(f.salt);
         }
         return out;
     }
@@ -181,9 +207,9 @@ public:
 
 }  // namespace
 
-std::vector<uint8_t> grass_growth(const std::vector<GrassSite>& sites, int width, int height,
-                                  const emerald::GrassProfiles& profiles) {
-    return Growth(sites, {width, height}, profiles).pixels();
+std::vector<uint8_t> ground_environment(const std::vector<GrassSite>& sites, int width, int height,
+                                        const emerald::GrassProfiles& profiles) {
+    return Environment(sites, {width, height}, profiles).pixels();
 }
 
 }  // namespace gba3d

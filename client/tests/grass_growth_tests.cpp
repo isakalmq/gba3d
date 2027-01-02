@@ -17,9 +17,12 @@ struct Lawn {
     std::vector<GrassSite> sites;
     std::vector<uint8_t> field;
     Lawn(int w, int h) : width(w), sites(w * h) {}
-    void grow() { field = gba3d::grass_growth(sites, width, static_cast<int>(sites.size()) / width, profiles()); }
-    int length(int i) const { return field[2 * i]; }
-    int moisture(int i) const { return field[2 * i + 1]; }
+    void grow() { field = gba3d::ground_environment(sites, width, static_cast<int>(sites.size()) / width, profiles()); }
+    int length(int i) const { return field[4 * i]; }
+    int traffic(int i) const { return field[4 * i + 2]; }
+    int bank(int i) const { return field[4 * i + 3]; }
+    int source(int i, int channel) const { return field[4 * (sites.size() + i) + channel]; }
+    int moisture(int i) const { return field[4 * i + 1]; }
 };
 }  // namespace
 
@@ -132,4 +135,52 @@ TEST_CASE("enclosed surfable water stays fresh and open sea stops at a waterfall
     l.grow();
     CHECK(l.moisture(5) < 128);
     CHECK(l.moisture(12) > 128);
+}
+
+TEST_CASE("both shores wet the beach but only open water produces surf") {
+    Lawn l(9, 1);
+    l.sites[0].freshwater = true;
+    l.sites[8].water = l.sites[8].open_sea = true;
+    l.grow();
+    REQUIRE(l.field.size() == 8 * l.sites.size());
+    CHECK(l.source(1, 2) == l.bank(1));
+    CHECK(l.source(1, 3) == 0);
+    CHECK(l.source(7, 3) == l.bank(7));
+    CHECK(l.source(7, 2) == 0);
+    CHECK(l.bank(0) > l.bank(1));
+    CHECK(l.bank(1) > l.bank(2));
+    CHECK(l.bank(4) == 0);
+    CHECK(l.bank(7) > l.bank(6));
+    l.sites[7].level = 1;
+    l.grow();
+    CHECK(l.bank(7) == 0);
+}
+
+TEST_CASE("leaf litter and talus have independent sources and stay on their terrace") {
+    Lawn l(7, 2);
+    l.sites[0].canopy = true;
+    l.sites[6].rock = GrassSite::Rock::Wall;
+    l.sites[7].level = l.sites[13].level = 1;
+    l.grow();
+    CHECK(l.source(1, 0) > l.source(2, 0));
+    CHECK(l.source(1, 1) == 0);
+    CHECK(l.source(5, 1) > l.source(4, 1));
+    CHECK(l.source(5, 0) == 0);
+    CHECK(l.source(7, 0) == 0);
+    CHECK(l.source(13, 1) == 0);
+}
+
+TEST_CASE("wide roads have less traffic at the edges, narrow lanes and landings stay worn") {
+    Lawn l(5, 5);
+    for (auto& site : l.sites) site.walkable = true;
+    for (int i = 5; i < 20; ++i) l.sites[i].path = true;
+    l.grow();
+    CHECK(l.traffic(12) == 255);
+    CHECK(l.traffic(7) < l.traffic(12));
+    CHECK(l.traffic(7) > l.traffic(2));
+    l.sites[2].door = true;
+    l.sites[6].path = l.sites[16].path = false;
+    l.grow();
+    CHECK(l.traffic(7) == 255);
+    CHECK(l.traffic(11) == 255);
 }

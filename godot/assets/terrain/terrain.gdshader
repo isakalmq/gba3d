@@ -60,6 +60,17 @@ float rock_layers(float height, float bands, vec3 normal) {
 	return mix(0.79, 1.03, light_band) + 0.0425 + 0.10 * highlight;
 }
 
+// Seepage streaks down the face while exposed shelves catch more light.
+vec3 weathered_rock(vec3 stone, vec3 p, float up) {
+	vec4 around = surroundings(environment_uv(world_pos));
+	float streak = vnoise(p * vec3(3.2, 0.65, 3.2));
+	float shelter = max(around.r, around.b) * (1.0 - around.a);
+	float damp = smoothstep(0.52, 1.06, max(around.b, around.a) + 0.32 * (streak - 0.5));
+	float shelf = smoothstep(0.15, 0.76, up);
+	stone *= 1.0 - damp * (0.19 - 0.08 * shelf);
+	return stone + (1.0 - shelter) * shelf * (1.0 - damp) * vec3(0.039, 0.029, 0.012);
+}
+
 void fragment() {
 	vec3 p = world_pos + world_offset;
 	float shape = attrs.x;
@@ -116,6 +127,9 @@ void fragment() {
 				stone *= mix(1.0, planes, 0.76 * rock);
 			}
 		}
+		if (enhanced_shade) {
+			stone = weathered_rock(stone, p, world_normal.y);
+		}
 		// Solid stone normally skips ground detail. Only sample it along
 		// a numbered edge where blades can reach onto the level rock.
 		bool flat_edge = false;
@@ -127,8 +141,8 @@ void fragment() {
 			// The mesh already blends the floor and cliff palettes. Apply
 			// texture detail and normal perturbation with the same coverage.
 			vec3 floor_normal = NORMAL;
-			float lawn_cover;
-			vec3 floor_rgb = ground_detail(base, world_pos, floor_normal, mat3(VIEW_MATRIX), lawn_cover);
+			float lawn_cover, sand_cover;
+			vec3 floor_rgb = ground_detail(base, world_pos, floor_normal, mat3(VIEW_MATRIX), lawn_cover, sand_cover);
 			if (flat_edge) rock_coverage = 1.0 - lawn_cover;
 			stone = mix(floor_rgb, stone, rock_coverage);
 			NORMAL = normalize(mix(floor_normal, NORMAL, rock_coverage));
