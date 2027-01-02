@@ -131,6 +131,13 @@ TEST_SUITE("data") {
         CHECK(*std::max_element(top.begin(), top.end()) == doctest::Approx(2));
     }
 
+    TEST_CASE("level ground beside a cliff has vertices enough for the shade at its foot") {
+        auto in = input({"#....."}, {"200000"});
+        const auto mesh = build_terrain(in);
+        CHECK_FALSE(heights_at(mesh, 1.5f, 0.5f).empty());
+        CHECK(heights_at(mesh, 4.5f, 0.5f).empty());   // one quad, away from the rock
+    }
+
     TEST_CASE("exposed rims borrow the connected face palette and keep their floor") {
         auto in = input({"....", "#...", "...."}, {"0000", "0111", "1111"});
         auto palette = styles();

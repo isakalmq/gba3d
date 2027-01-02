@@ -14,6 +14,8 @@
 
 namespace gba3d {
 
+class TerrainHorizon;
+
 /// The side, in tiles, of the square chunks props (a MultiMesh each) and the terrain are drawn
 /// in, so that Godot can leave out those the camera and the sun's shadows don't see.
 constexpr float ChunkTiles = 8.f;
@@ -22,8 +24,8 @@ constexpr float ChunkTiles = 8.f;
 godot::Ref<godot::StandardMaterial3D> plain_material(godot::Color c);
 
 /// The terrain mesh as Godot's, cut into its chunks (ChunkTiles): its shader (assets/terrain)
-/// reads the rock's detail attributes from UV and UV2.
-std::vector<godot::Ref<godot::ArrayMesh>> terrain_meshes(const emerald::TerrainMesh& t);
+/// reads the rock's detail attributes from UV and UV2. `horizon` is the same mesh's.
+std::vector<godot::Ref<godot::ArrayMesh>> terrain_meshes(const emerald::TerrainMesh& t, const TerrainHorizon& horizon);
 
 /// A blocked tile with nothing modelled on it: a white box, a cross on each side.
 godot::Ref<godot::ArrayMesh> marker_box(float size);

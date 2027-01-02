@@ -76,20 +76,7 @@ public:
             for (int x = 0; x + 1 < in.width; ++x) find_small_rock(x, y);
         detailed_.assign(in.tiles.size(), false);
         varied_.assign(in.tiles.size(), false);
-        if (!in.ground.empty()) {
-            // a tile whose ground colour changes within it or toward a neighbour is drawn in
-            // smaller quads, so the blend shows
-            for (int y = 0; y < in.height; y++)
-                for (int x = 0; x < in.width; x++) {
-                    const Colour& c = ground_quarter(2 * x, 2 * y);
-                    for (int qy = 2 * y - 1; qy <= 2 * y + 2 && !varied_[index(x, y)]; qy++)
-                        for (int qx = 2 * x - 1; qx <= 2 * x + 2; qx++) {
-                            const Colour& o = ground_quarter(qx, qy);
-                            if (std::fabs(o.r - c.r) + std::fabs(o.g - c.g) + std::fabs(o.b - c.b) > 1e-3f)
-                                varied_[index(x, y)] = true;
-                        }
-                }
-        }
+        find_varied();
         std::vector<bool> needs(in.tiles.size(), false);
         for (int y = 0; y < in.height; y++)
             for (int x = 0; x < in.width; x++) needs[index(x, y)] = needs_detail(x, y);
@@ -223,6 +210,41 @@ private:
     bool rising(int x, int y) const {
         auto [lo, hi] = std::minmax({corner(x, y), corner(x + 1, y), corner(x, y + 1), corner(x + 1, y + 1)});
         return hi - lo > 1e-4f;
+    }
+
+    /// Whether rock beside level ground stands higher. The view shades the ground's vertices by it, and
+    /// over one big quad that shade would spread across the whole tile.
+    bool below_rock(int x, int y) const {
+        const auto& t = in_.at(x, y);
+        if (t.surface != Surface::Floor) return false;
+        for (int oy = y - 1; oy <= y + 1; ++oy)
+            for (int ox = x - 1; ox <= x + 1; ++ox)
+                if (inside(ox, oy) && in_.at(ox, oy).shaped() &&
+                    std::max({corner(ox, oy), corner(ox + 1, oy), corner(ox, oy + 1), corner(ox + 1, oy + 1)}) >
+                        t.height + GroundTolerance)
+                    return true;
+        return false;
+    }
+
+    /// The tiles drawn in smaller quads, though nothing shapes them.
+    void find_varied() {
+        if (!in_.ground.empty()) {
+            // a tile whose ground colour changes within it or toward a neighbour is drawn in
+            // smaller quads, so the blend shows
+            for (int y = 0; y < in_.height; y++)
+                for (int x = 0; x < in_.width; x++) {
+                    const Colour& c = ground_quarter(2 * x, 2 * y);
+                    for (int qy = 2 * y - 1; qy <= 2 * y + 2 && !varied_[index(x, y)]; qy++)
+                        for (int qx = 2 * x - 1; qx <= 2 * x + 2; qx++) {
+                            const Colour& o = ground_quarter(qx, qy);
+                            if (std::fabs(o.r - c.r) + std::fabs(o.g - c.g) + std::fabs(o.b - c.b) > 1e-3f)
+                                varied_[index(x, y)] = true;
+                        }
+                }
+        }
+        for (int y = 0; y < in_.height; y++)
+            for (int x = 0; x < in_.width; x++)
+                if (below_rock(x, y)) varied_[index(x, y)] = true;
     }
 
     bool needs_detail(int x, int y) const {

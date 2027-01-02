@@ -557,6 +557,11 @@ make godot GODOT=godot
 See `tools/blender/overworld/README.md`. Route 101, north of Littleroot, has two ledges:
 walk around the lower one and jump down it from above.
 
+The grass on a ledge is part of its model, but is drawn as the ground around it (`ground.gdshader`).
+The terrain's vertices carry how much sky the rock around hides (`TerrainHorizon`); the models read
+the same from a texture (`model_shade`), or a line would show where a ledge's grass meets the lawn
+beside a cliff.
+
 ## Lighting and shading
 
 `WorldLighting` selects daylight or room light when `WorldView3D` rebuilds a map.

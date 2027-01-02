@@ -32,6 +32,9 @@ public:
     const godot::Ref<godot::ShaderMaterial>& ground() const { return ground_; }
 
 private:
+    /// Adds the terrain's node, and gives models the shade its rock throws on their ground.
+    void add_mesh(const WorldPlan& plan, godot::Node3D* parent);
+
     godot::Node* node_ = nullptr;
     godot::Ref<godot::ShaderMaterial> water_, terrain_, ground_;
     /// The ground colours the materials read, one texel per quarter tile of the terrain's region.
