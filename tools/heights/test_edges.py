@@ -2,6 +2,7 @@
 needed)."""
 
 import unittest
+from types import SimpleNamespace
 
 import edges as ED
 import grounds as GR
@@ -92,6 +93,56 @@ class OutlineTests(unittest.TestCase):
         self.assertEqual(GR.beside_edges(known, 2, [ends, None], [0, 0, 1, 1] * 2), known)
         flipped = [None, None, "sand", "sand"] * 2
         self.assertEqual(GR.beside_edges(flipped, 2, [None, ends]), flipped)
+
+
+class BehindTests(unittest.TestCase):
+    """What a fence stands on, from the lower layer of its own metatile."""
+
+    LAWN, PATH, FENCE, WALL, TREE, ODD = 1, 2, 3, 4, 5, 6
+
+    def outlines(self):
+        lawn, path, half = [G] * 256, [S] * 256, ([G] * 8 + [S] * 8) * 16
+        bars = ["bar" if i % 2 else None for i in range(256)]
+        shown = {  # each metatile's lower layer, and the upper one (None: see-through)
+            self.LAWN: (lawn, [None] * 256),
+            self.PATH: (path, [None] * 256),
+            self.FENCE: (half, bars),
+            self.WALL: (half, ["bar"] * 256),
+            self.TREE: (half, bars),
+            self.ODD: ([RIM] * 256, bars),
+        }
+
+        class Graphics:
+            def metatile(self, primary, secondary, mid, layers=2):
+                lower, upper = shown[mid]
+                return [u or c for c, u in zip(lower, upper)] if layers == 2 else lower
+
+        class Maps:
+            class data:
+                tileset_name = staticmethod(lambda t: t)
+
+            def _attributes(self, tileset):
+                return []
+
+        out = ED.Outlines.__new__(ED.Outlines)
+        out.maps, out.gfx, out._drawings, out._behind = Maps(), Graphics(), {}, {}
+        out.table = SimpleNamespace(
+            see_through={"fence"},
+            maps={},
+            tilesets={"A": {self.LAWN: None, self.PATH: None}},
+            of_metatile=lambda ts, mid, name: [{self.LAWN: "grass", self.PATH: "sand"}[mid]] * 4,
+        )
+        kinds = {self.FENCE: "fence.iron", self.WALL: "fence", self.ODD: "fence", self.TREE: "tree"}
+        out.objects = SimpleNamespace(of_metatile=lambda ts, mid: kinds.get(mid))
+        return out
+
+    def test_a_fence_stands_on_the_ground_drawn_between_its_bars(self):
+        m = SimpleNamespace(name="TOWN", primary="A", secondary="B")
+        out = self.outlines()
+        self.assertEqual(out.behind(m, self.FENCE), ["grass", "sand", "grass", "sand"])
+        for why, mid in (("hidden", self.WALL), ("no fence", self.TREE), ("no known ground", self.ODD)):
+            with self.subTest(why):
+                self.assertEqual(out.behind(m, mid), [None] * 4)
 
 
 if __name__ == "__main__":
