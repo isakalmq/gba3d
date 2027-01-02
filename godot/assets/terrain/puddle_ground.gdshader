@@ -6,6 +6,7 @@ shader_type spatial;
 
 #include "res://assets/terrain/ground.gdshaderinc"
 #include "res://assets/terrain/puddle.gdshaderinc"
+#include "res://assets/terrain/reflection.gdshaderinc"
 varying float dry;
 #define WATER_DRY dry
 #include "res://assets/lighting/sun.gdshaderinc"
@@ -45,7 +46,9 @@ void fragment() {
 	float behind = inside_outline(p - vec2(0.0, 0.15), near) + off;
 
 	float soil = smoothstep(-aa, aa, shore);
-	vec3 puddle = mix(wet_soil(at, shore), still_water(at, world_pos.xz, shore, behind), soil);
+	vec3 water = still_water(at, world_pos.xz, shore, behind);
+	water = over_bed(mirrored_people(water, water, SCREEN_UV, at, world_pos.y, 1.0, 0.0), at, shore);
+	vec3 puddle = mix(wet_soil(at, shore), water, soil);
 	dry = 1.0 - soil;
 
 	// the lawn, as the terrain has it, and the blades it hangs over the soil

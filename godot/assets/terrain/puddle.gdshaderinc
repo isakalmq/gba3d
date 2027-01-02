@@ -82,23 +82,25 @@ vec3 wet_soil(vec2 at, float shore) {
 	return soil * (1.0 + 0.35 * grain + 0.3 * clod);
 }
 
-// The water, `shore` tiles in from its edge: clear at the rim, so the soil under it shows, and deeper and
-// bluer further in. It mirrors a mild sky, and the grass of the bank behind it, `behind` tiles up from here.
+// The water, `shore` tiles in from its edge: deeper and bluer further in, and mirroring the grass of the bank
+// behind it, `behind` tiles up from here. `place` is where it is on the map.
 vec3 still_water(vec2 at, vec2 place, float shore, float behind) {
 	float drift = TIME * 0.05;
-	// turned a little, so that no patch lies square to the tiles
+	// turned a little, so that no ripple lies square to the tiles
 	vec2 flow = vec2(at.x + 0.45 * at.y, at.y - 0.45 * at.x);
 	float ripple = vnoise(vec3(flow * vec2(4.1, 10.0) + vec2(-2.0 * drift, 3.1 * drift), 2.0 * drift)) - 0.5;
-	float swell = fbm(vec3(flow * vec2(1.0, 1.7) + vec2(drift, -0.6 * drift) + 0.16 * ripple, 0.4 * drift));
-	float bed = vnoise(vec3(at * 3.1, 21.0));
-	float depth = max(shore, 0.0) + 0.07 * (bed - 0.5) * smoothstep(0.0, 0.1, shore);
-	vec3 water = mix(vec3(0.25, 0.47, 0.57), vec3(0.20, 0.445, 0.635), smoothstep(0.08, 0.5, depth));
-	water = mix(water, vec3(0.40, 0.61, 0.735), 0.5 * smoothstep(0.46, 0.66, swell + 0.06 * ripple));
+	vec3 water = mix(vec3(0.25, 0.47, 0.57), vec3(0.20, 0.445, 0.635), smoothstep(0.08, 0.5, shore));
 	water += vec3(0.045, 0.05, 0.05) * ripple;
 	float lawn = 1.0 - smoothstep(-0.07, 0.05, behind + 0.07 * ripple);
 	water = mix(water, vec3(0.14, 0.33, 0.22) * (1.0 + 0.5 * ripple), 0.55 * lawn);
 	vec4 sky = mirrored_clouds(place + vec2(0.012 * sin(place.y * 5.0 + TIME * 1.1), 0.0));
-	water = mix(water, sky.rgb, sky.a * (1.0 - lawn));
+	return mix(water, sky.rgb, sky.a * (1.0 - lawn));
+}
+
+// What is seen through the water: it is clear at the rim, so the soil under it shows.
+vec3 over_bed(vec3 water, vec2 at, float shore) {
+	float bed = vnoise(vec3(at * 3.1, 21.0));
+	float depth = max(shore, 0.0) + 0.07 * (bed - 0.5) * smoothstep(0.0, 0.1, shore);
 	vec3 under = wet_soil(at, 0.1) * (0.9 + 0.5 * bed);
 	water = mix(under, water, 1.0 - exp(-10.0 * depth - 0.12));
 	// here and there the rim catches the sky

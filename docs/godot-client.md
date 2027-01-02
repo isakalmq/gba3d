@@ -714,8 +714,9 @@ shaders draw the pool's brown bank on over the edge, where it curves out into th
 
 A puddle's pieces (`overworld/puddle`) are flat squares, one per tile. Everything on them is drawn by
 `puddle_ground.gdshader`: the lawn of the terrain around it, which hangs over the bank in blades and is
-damp there, a strip of bare wet soil, and water that is clear at its rim and bluer further in. It mirrors a
-mild sky and, along the north, the grass of the bank. The look itself is in `puddle.gdshaderinc`.
+damp there, a strip of bare wet soil, and water that is clear at its rim and bluer further in. It mirrors
+people as the ponds do ([Reflections](#reflections)) and, along the north, the grass of the bank. The look
+itself is in `puddle.gdshaderinc`.
 
 The outline comes from which tiles are puddles (`WorldPlan::puddles`, handed over as a texture), not from the
 meshes, so puddles that overlap at a corner join. It strays with a noise that stands still in the connected
@@ -731,7 +732,7 @@ takes the outline from the piece, which the mesh's UVs name.
 
 Still water mirrors the people around it where the game draws reflections: on tiles whose
 behaviour `MetatileBehavior_IsReflective` accepts (bpee.json's `reflective_behaviors`, generated
-from the decomp): ponds and Sootopolis's crater lake, not the sea. As on the GBA, only people
+from the decomp): ponds, puddles and Sootopolis's crater lake, not the sea. As on the GBA, only people
 (the player, NPCs, the bike they ride) are mirrored, not trees or buildings.
 `WorldPlan::reflections` lists the reflecting tiles with their surface height, and the water
 styles' alpha marks them for the shader.
@@ -750,8 +751,8 @@ people on land stand `ReflectionLift` (1.5) higher in the reflection's pass: the
 (`assets/lighting/paint.gdshaderinc`, and `paint_figure.gdshader` for generated characters) lifts
 them by `reflection_lift`, set on their own materials,
 when the camera sees layer 20 (`ReflectionPass`, on no node) but not the view's sun (layer 18;
-the shadow passes see every layer). Someone on the water (the player surfing) isn't lifted,
-so their reflection stays under them; the lift eases as they jump on or off.
+the shadow passes see every layer). Someone on the water (the player surfing) or in a puddle isn't lifted,
+so their reflection stays under them; the lift eases as they get in or out.
 
 In the weather where the game mirrors clouds in such water (Route 120's south, Faraway Island), they
 drift over it here too: `WorldReflection::set_clouds` hands `Snapshot::clouds` to the water's shaders

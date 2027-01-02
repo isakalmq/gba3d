@@ -48,9 +48,14 @@ void WorldReflection::set_ambient(Color colour, float energy) {
     env_->set_ambient_light_energy(energy);
 }
 
-void WorldReflection::set_water(const Ref<ShaderMaterial>& water, std::vector<WorldPlan::Reflection> spots) {
-    water_ = water;
+void WorldReflection::set_water(std::vector<Ref<ShaderMaterial>> waters, std::vector<WorldPlan::Reflection> spots) {
+    waters_ = std::move(waters);
+    std::erase_if(waters_, [](const auto& water) { return water.is_null(); });
     spots_ = std::move(spots);
+}
+
+void WorldReflection::set_waters(const char* name, float value) const {
+    for (const auto& water : waters_) water->set_shader_parameter(name, value);
 }
 
 void WorldReflection::update(const Camera3D* camera, const DirectionalLight3D* sun, float zoom) {
@@ -60,7 +65,7 @@ void WorldReflection::update(const Camera3D* camera, const DirectionalLight3D* s
     const bool ortho = camera->get_projection() == Camera3D::PROJECTION_ORTHOGONAL;
     float reach = ortho ? camera->get_size() : ReflectionReach * std::max(1.f, zoom);
     const WorldPlan::Reflection* mirror = nullptr;
-    if (water_.is_valid() && forward.y < -0.05f) {
+    if (!waters_.empty() && forward.y < -0.05f) {
         float best = reach * reach;
         for (const auto& r : spots_) {
             Vector3 at = eye.origin + forward * ((r.height - eye.origin.y) / forward.y);
@@ -70,7 +75,7 @@ void WorldReflection::update(const Camera3D* camera, const DirectionalLight3D* s
     }
     if (!mirror) {
         view_->set_update_mode(SubViewport::UPDATE_DISABLED);
-        if (water_.is_valid()) water_->set_shader_parameter("reflecting", 0.f);
+        set_waters("reflecting", 0);
         return;
     }
     // The camera mirrored in the plane y = h is a reflection (det -1), which a camera
@@ -95,8 +100,8 @@ void WorldReflection::update(const Camera3D* camera, const DirectionalLight3D* s
     sun_->set_global_transform(sun->get_global_transform());
     sun_->set_color(sun->get_color());
     sun_->set_param(Light3D::PARAM_ENERGY, sun->get_param(Light3D::PARAM_ENERGY));
-    water_->set_shader_parameter("reflecting", 1.f);
-    water_->set_shader_parameter("reflection_height", h);
+    set_waters("reflecting", 1);
+    set_waters("reflection_height", h);
 }
 
 void WorldReflection::set_clouds(const CloudReflections& clouds, float since) {

@@ -365,6 +365,7 @@ public:
         survey();
         lay_ground();
         if (plan_.water) style_water();
+        mirror_puddles();
         if (plan_.terrain) build_ground();
         if (plan_.water) trace_shore();
         place_objects();
@@ -752,6 +753,12 @@ private:
         if (surfaces_[i].banked && !pond) plan_.water_banks[i] = 255;
         if (const int x = bx - grid().offset, y = by - grid().offset; mirror)
             plan_.reflections.push_back({x + 0.5f, y + 0.5f, ground_at(x, y)});
+    }
+
+    void mirror_puddles() {
+        for (auto [x, y] : plan_.puddles)
+            if (data().reflective.contains(grid().behavior_at(x + grid().offset, y + grid().offset)))
+                plan_.reflections.push_back({x + 0.5f, y + 0.5f, ground_at(x, y)});
     }
 
     void trace_shore() {

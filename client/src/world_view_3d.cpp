@@ -180,7 +180,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     ground_.set_plan(&*plan_);
     const Vector3 world_offset(static_cast<float>(origin_.first), origin_height_, static_cast<float>(origin_.second));
     terrain_.build(*plan_, grid, world_offset, reflection_.texture(), tiles_);
-    if (plan_->water) reflection_.set_water(terrain_.water(), plan_->reflections);
+    reflection_.set_water({terrain_.water(), terrain_.puddle()}, plan_->reflections);
     props_.build(*plan_, terrain_, tiles_);
     terrain_.landscape(grid, map_name, tiles_, scenery_enabled_ && !indoors_);
 }

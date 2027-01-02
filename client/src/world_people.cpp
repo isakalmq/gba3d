@@ -60,7 +60,7 @@ Vector3 fly_bird_at(Vector3 player, float x, float y) {
 /// reflection whole, on the tile below them. A true mirror, at the camera's pitch, shows only
 /// the top of the head of someone standing a tile north of the water; lifted this much, their
 /// reflection starts at the water's edge (as if the mirror lay half as far below the water).
-/// Someone on the water (the player surfing) isn't lifted: their reflection stays under them.
+/// Someone on the water (the player surfing) or in a puddle isn't lifted: their reflection stays under them.
 constexpr float ReflectionLift = 1.5f;
 
 /// With --generated-characters: the generated model for a sprite, if there is one
@@ -144,13 +144,15 @@ float WorldPeople::standing_height(const Presentation::Track& t, TileVec at, con
     return ground + std::max(0.f, 1 - away) * (SurfBack + rise);
 }
 
-/// On the water (surfing), the reflection stays under them; eased as they jump on or off.
+/// On the water (surfing) or in a puddle, the reflection stays under them; eased as they get in or out.
 void WorldPeople::lift_reflection(Person& p, const Presentation::Track& t, const Moment& now) {
     const MapGrid* grid = now.grid;
     const int offset = grid ? grid->offset : 0;
     const int bx = static_cast<int>(std::floor(t.to.x)) + offset, by = static_cast<int>(std::floor(t.to.y)) + offset;
-    const bool afloat = grid && grid->defined(bx, by) && grid->data->surfable.contains(grid->behavior_at(bx, by));
-    const float lift = afloat ? 0.f : ReflectionLift;
+    const bool in_water =
+        grid && grid->defined(bx, by) &&
+        (grid->data->surfable.contains(grid->behavior_at(bx, by)) || now.ground.water(*grid, bx - offset, by - offset));
+    const float lift = in_water ? 0.f : ReflectionLift;
     if (p.lift < 0) p.lift = lift;
     else p.lift += (lift - p.lift) * static_cast<float>(1.0 - std::exp(-10.0 * now.delta));
     for (auto& m : p.paints) m->set_shader_parameter("reflection_lift", p.lift);

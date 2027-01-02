@@ -116,6 +116,21 @@ TEST_CASE("a map without solved heights is drawn in boxes, water where the game 
     CHECK(p.shore_width == g.width * gba3d::Shoreline::Samples + 1);
 }
 
+TEST_CASE("a puddle mirrors people as a pond does") {
+    auto g = grid_of(4, 3);
+    for (const auto& [address, name] : bpee().data.tileset_names)
+        if (name == "gTileset_General") g.primary_tileset = address;
+    const size_t at = static_cast<size_t>(gen3::MapOffset + 1) * g.width + gen3::MapOffset + 2;
+    g.blocks[at] = 0x0d1;   // the middle of a puddle
+    g.behaviors[at] = static_cast<uint8_t>(bpee().data.behavior("MB_PUDDLE"));
+    WorldPlan p = gba3d::plan_world(g, bpee(), "NO_SUCH_MAP");
+    CHECK(p.puddles == std::set<std::pair<int, int>>{{2, 1}});
+    CHECK_FALSE(p.water);   // it is no water to surf on
+    REQUIRE(p.reflections.size() == 1);
+    CHECK(p.reflections[0].x == 2.5f);
+    CHECK(p.reflections[0].z == 1.5f);
+}
+
 TEST_CASE("water with a ledge is marked by its metatile") {
     auto g = grid_of(4, 3, bpee().data.behavior("MB_OCEAN_WATER"));
     for (const auto& [address, name] : bpee().data.tileset_names)

@@ -3,6 +3,7 @@ shader_type spatial;
 #include "res://assets/terrain/ground.gdshaderinc"
 #include "res://assets/terrain/bank.gdshaderinc"
 #include "res://assets/terrain/clouds.gdshaderinc"
+#include "res://assets/terrain/reflection.gdshaderinc"
 varying float dry;   // how much of the pixel is land, for the light
 #define WATER_DRY dry
 #include "res://assets/lighting/sun.gdshaderinc"
@@ -15,12 +16,6 @@ uniform float reach;
 uniform float inland;      // how far below zero the coast distance goes, in tiles
 uniform float samples_per_tile;
 uniform float grid_offset;
-// The people mirrored in the water at reflection_height (WorldReflection::update), seen
-// left to right reversed; transparent where no one is. reflecting is 0 while no reflecting
-// water is in view.
-uniform sampler2D reflection : source_color, filter_linear, repeat_disable;
-uniform float reflecting = 0.0;
-uniform float reflection_height = -1e6;
 varying vec3 local_pos;
 varying vec2 shore_uv;
 varying vec2 pos;
@@ -130,15 +125,7 @@ void fragment() {
 	vec4 sky = mirrored_clouds(local_pos.xz + vec2(0.02 * sin(pos.y * 5.0 + TIME * 1.1), 0.012 * wave));
 	surface = mix(surface, sky.rgb, sky.a * mirror);
 	// The people on the level of the water mirrored, in front of the clouds.
-	float mirrored = reflecting * mirror
-	               * (1.0 - smoothstep(0.02, 0.08, abs(local_pos.y - reflection_height)));
-	if (mirrored > 0.0) {
-		vec2 at = vec2(1.0 - SCREEN_UV.x, SCREEN_UV.y);
-		at.x += 0.003 * sin(pos.y * 9.0 + TIME * 1.3) + 0.0015 * wave;
-		vec4 image = texture(reflection, at);
-		vec3 tinted = mix(image.rgb, image.rgb * vec3(0.55, 0.8, 1.05) + water * 0.25, 0.35);
-		surface = mix(surface, tinted, image.a * mirrored * 0.75);
-	}
+	surface = mirrored_people(surface, water, SCREEN_UV, pos, local_pos.y, mirror, wave);
 	// One bank runs all round: along level land where the water lies in a cut bank, and on along a
 	// wall's foot where the game draws a ledge of its rock.
 	float ledge = smoothstep(0.3, 0.7, texture(water_ledges, uv_style).r / max(style.b, 0.001));

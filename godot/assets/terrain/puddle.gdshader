@@ -20,7 +20,7 @@ void fragment() {
 	float shore = inside_outline(p, near) + off;
 	float behind = inside_outline(p - vec2(0.0, 0.15), near) + off;
 	if (shore < -soil_width(world.xz)) discard;
-	vec3 water = still_water(world.xz, world.xz, shore, behind);
+	vec3 water = over_bed(still_water(world.xz, world.xz, shore, behind), world.xz, shore);
 	ALBEDO = mix(wet_soil(world.xz, shore), water, smoothstep(-0.01, 0.01, shore));
 	ROUGHNESS = 1.0;
 }

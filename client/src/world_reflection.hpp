@@ -34,8 +34,8 @@ public:
     void set_environment(const godot::Ref<godot::Environment>& env);
     /// The light of the sky changed (the weather).
     void set_ambient(godot::Color colour, float energy);
-    /// The water that mirrors (its material, null for none) and where it lies.
-    void set_water(const godot::Ref<godot::ShaderMaterial>& water, std::vector<WorldPlan::Reflection> spots);
+    /// The water that mirrors (its materials, null for one the map has none of) and where it lies.
+    void set_water(std::vector<godot::Ref<godot::ShaderMaterial>> waters, std::vector<WorldPlan::Reflection> spots);
     /// The picture, for the water's shader.
     godot::Ref<godot::Texture2D> texture() const { return view_->get_texture(); }
     /// Follows the view's camera, at its zoom, and its sun.
@@ -47,11 +47,14 @@ public:
     void pause() { view_->set_update_mode(godot::SubViewport::UPDATE_DISABLED); }
 
 private:
+    /// Sets a parameter of every water's shader.
+    void set_waters(const char* name, float value) const;
+
     godot::SubViewport* view_ = nullptr;
     godot::Camera3D* camera_ = nullptr;
     godot::DirectionalLight3D* sun_ = nullptr;  // the sun without its shadows
     std::vector<WorldPlan::Reflection> spots_;
-    godot::Ref<godot::ShaderMaterial> water_;
+    std::vector<godot::Ref<godot::ShaderMaterial>> waters_;
     godot::Ref<godot::Environment> env_;
     /// What the shaders have now: none, as the project's settings start them.
     godot::Projection clouds_{godot::Vector4(), godot::Vector4(), godot::Vector4(), godot::Vector4()};

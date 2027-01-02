@@ -80,7 +80,8 @@ void WorldTerrain::landscape(const MapGrid& grid, const std::string& map, Node3D
     }
 }
 
-void WorldTerrain::set_ground(const WorldPlan& plan, const MapGrid& grid, Vector3 world_offset) {
+void WorldTerrain::set_ground(const WorldPlan& plan, const MapGrid& grid, Vector3 world_offset,
+                              const Ref<Texture2D>& reflection) {
     const TerrainInput& tin = plan.terrain_input;
     Ref<ImageTexture> coverage = ImageTexture::create_from_image(
         image(plan.ground_coverage, 2 * tin.width, 2 * tin.height, Image::FORMAT_RGBA8));
@@ -94,6 +95,7 @@ void WorldTerrain::set_ground(const WorldPlan& plan, const MapGrid& grid, Vector
         ImageTexture::create_from_image(image(plan.ground_rgba, 2 * tin.width, 2 * tin.height, Image::FORMAT_RGBA8));
     ground_->set_shader_parameter("world_offset", world_offset);
     puddle_->set_shader_parameter("world_offset", world_offset);
+    puddle_->set_shader_parameter("reflection", reflection);
     puddle_->set_shader_parameter("puddles", puddle_texture(plan, grid));
     puddle_->set_shader_parameter("grid_offset", float(grid.offset));
     Ref<Texture2D> meadow = ResourceLoader::get_singleton()->load("res://assets/terrain/meadow.png");
@@ -163,7 +165,7 @@ void WorldTerrain::build(const WorldPlan& plan, const MapGrid& grid, Vector3 wor
             terrain_->set_shader(ResourceLoader::get_singleton()->load(TerrainShader));
         }
         terrain_->set_shader_parameter("world_offset", world_offset);
-        if (plan.ground_textures) set_ground(plan, grid, world_offset);
+        if (plan.ground_textures) set_ground(plan, grid, world_offset, reflection);
         if (!node_) {
             node_ = memnew(Node3D);
             node_->set_name("terrain");

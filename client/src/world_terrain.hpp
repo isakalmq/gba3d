@@ -19,7 +19,7 @@ class WorldTerrain {
 public:
     /// Sets the materials up for a plan of `grid` and adds the terrain's node under `parent`,
     /// unless it kept the last one. `world_offset` is where map coordinates (0, 0) and height 0
-    /// lie in the world; the water shows `reflection`.
+    /// lie in the world; the water and the puddles show `reflection`.
     void build(const WorldPlan& plan, const emerald::MapGrid& grid, godot::Vector3 world_offset,
                const godot::Ref<godot::Texture2D>& reflection, godot::Node3D* parent);
     /// Optional lawn shade and decorative scenes in map coordinates.
@@ -31,6 +31,8 @@ public:
     /// The water's material (water.gdshader), null without water: reflections, and the coast
     /// ripples keep inside.
     const godot::Ref<godot::ShaderMaterial>& water() const { return water_; }
+    /// The puddles' material (puddle_ground.gdshader), null before the first map whose ground is drawn.
+    const godot::Ref<godot::ShaderMaterial>& puddle() const { return puddle_; }
     /// The looks of the surfaces that run into the ground around them, by the name of their material in the
     /// glb. Empty before the first map whose ground is drawn.
     using Grounded = std::map<std::string, godot::Ref<godot::ShaderMaterial>>;
@@ -38,7 +40,8 @@ public:
 
 private:
     /// The ground's textures, for the terrain and everything that runs into it.
-    void set_ground(const WorldPlan& plan, const emerald::MapGrid& grid, godot::Vector3 world_offset);
+    void set_ground(const WorldPlan& plan, const emerald::MapGrid& grid, godot::Vector3 world_offset,
+                    const godot::Ref<godot::Texture2D>& reflection);
 
     godot::Node* node_ = nullptr;
     /// ground_ is for a model that stands in the ground (ground.gdshader), puddle_ for a puddle in it.
