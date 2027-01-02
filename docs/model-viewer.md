@@ -44,7 +44,8 @@ ROM with the viewer's `rom.js`. Without a ROM it shows only the 3D renders.
 
 `make viewer-maps` renders every map from five sides first, about two minutes with three Godots at
 once, and afterwards only when the client, the assets or the ROM changed. `MAPS=OLDALE_TOWN,0.1` makes
-just those. All of them are about 150 MB, nearly all renders (WebP).
+just those. All of them are about 60 MB, mostly renders: AVIF
+(Pillow 11.3+ writes it), with rooms that look the same sharing one picture.
 
 ## How it works
 

@@ -158,6 +158,28 @@ class CatalogueTests(unittest.TestCase):
             self.assertEqual(page["layout"], next(m[1] for m in self.site["maps"] if m[0] == "OLDALE_TOWN"))
             self.assertEqual(len(page["height"]["role"]), 20 * 20)
 
+    def test_map_renders_that_look_the_same_are_packed_once(self):
+        import published
+        from PIL import features
+
+        if not features.check("avif"):
+            self.skipTest("Pillow without AVIF")
+        with tempfile.TemporaryDirectory() as tmp:
+            renders, out = Path(tmp) / "renders", Path(tmp) / "out"
+            for folder in (renders, out):
+                folder.mkdir()
+            (out / "old.avif").touch()
+            for stem, colour in (("1_0", "red"), ("1_1", "red"), ("1_2", "blue")):
+                Image.new("RGB", (32, 32), colour).save(renders / f"{stem}_game.png")
+                info = {"views": [{"view": "game", "image": f"{stem}_game.png"}]}
+                (renders / f"{stem}.json").write_text(json.dumps(info), encoding="utf-8")
+            packed = published.pack_renders(renders, out, ["1_0", "1_1", "1_2", "1_3"], 1, whole=True)
+            images = [packed[stem]["views"][0]["image"] for stem in ("1_0", "1_1", "1_2")]
+            self.assertEqual(images[0], images[1])
+            self.assertNotEqual(images[0], images[2])
+            self.assertEqual({f"../3d/{p.name}" for p in out.iterdir()}, set(images))
+            self.assertNotIn("1_3", packed)
+
     def test_names_read_well(self):
         self.assertEqual(titled("SWIMMER_F"), "Swimmer (female)")
         self.assertEqual(titled("BRENDAN_NORMAL"), "Brendan")

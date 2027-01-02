@@ -51,7 +51,7 @@ With "GitHub Actions" as its source, Pages replaces the whole site on every depl
 deploying jobs put it together each time (`.github/scripts/pages_site.py`): at the root the
 `gba3d-web` build of the newest run on main that passed (or whose files had, on their PR), and in `pr-N/` the newest
 `gba3d-web-preview` build of each open PR's branch. The model viewer goes next to each at `viewer/`, with the map tool in `viewer/maps/`. A closed PR's deploy leaves its preview
-out. A site may hold 1 GB and a build is about 100 MB, a viewer 60 MB more and a map tool 150 MB (the first thing left out of a PR's preview when space runs short), so only the
+out. A site may hold 1 GB and a build is about 100 MB, a viewer 60 MB more and a map tool 60 MB (the first thing left out of a PR's preview when space runs short), so only the
 most recently updated PRs (five to eight) get one; the comment says when a PR was left out.
 
 Previews are exported with the custom feature `preview`, which gives them their own
@@ -112,6 +112,7 @@ checks its SHA-1). It must never be published:
 | `build/rom-states` | `native/tests/rom.*`, `tools/build_rom.sh` | the real-ROM tests' starting states; the first run without them plays a new game |
 | ccache, one for each job that compiles | the job's name, then the commit | compiled objects of godot-cpp, mGBA and our own sources, found by content |
 | the asset import (`renders` only) | the git tree of `godot/` | `tools/import_state.sh`: saved by `web`, loaded by `renders` for both sides, so Godot imports only what differs |
+| packed map renders (`maps` only) | the commit, else the newest | AVIF files named after the render they hold, so only changed pictures are packed again |
 | sources, one for each job that compiles | the job's name, `native/CMakeLists.txt`, `client/CMakeLists.txt` | godot-cpp and mGBA's clones |
 
 The CMake build folders are not cached: a checkout gives every source file a new time, so ninja

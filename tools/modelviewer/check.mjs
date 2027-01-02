@@ -12,7 +12,7 @@ const onlyMaps = process.argv.includes("--only-maps");
 const [rom, folder] = process.argv.slice(2).filter((a) => a !== "--only-maps");
 const site = folder ?? fileURLToPath(new URL("../../build/viewer", import.meta.url));
 const PAGES = 3; // side by side
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".json": "application/json" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".avif": "image/avif", ".json": "application/json" };
 const problems = [];
 
 const server = createServer((request, answer) => {

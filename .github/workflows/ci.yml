@@ -386,7 +386,7 @@ jobs:
 
   # The viewer's map tool (tools/mapviewer/published.py), which the site has at viewer/maps/: every map
   # drawn by the client's 3D view, and pages that read the original from the visitor's ROM. About
-  # 150 MB, so a PR gets one only when it changes the tool itself; main always does. Nothing waits
+  # 60 MB, so a PR gets one only when it changes the tool itself; main always does. Nothing waits
   # for it: pages-renders adds it to the site.
   maps:
     name: Map tool
@@ -435,9 +435,20 @@ jobs:
           [ ! -f build/import.tar ] || tools/import_state.sh load build/import.tar .
           make godot GODOT=godot
 
+      # The packed renders of an earlier run: a picture that didn't change isn't packed again.
+      - uses: actions/cache@v4
+        if: steps.scope.outputs.build == 'true'
+        with:
+          path: build/viewer/maps/3d
+          key: maps-3d-${{ github.sha }}
+          restore-keys: maps-3d-
+
+      # Ubuntu's Pillow is too old to write AVIF.
       - name: Render the maps and build the tool
         if: steps.scope.outputs.build == 'true'
-        run: make viewer viewer-maps GODOT=godot
+        run: |
+          python3 -m pip install -q --user --break-system-packages pillow==13.0.0
+          make viewer viewer-maps GODOT=godot
 
       - name: Try it in a browser
         if: steps.scope.outputs.build == 'true'
