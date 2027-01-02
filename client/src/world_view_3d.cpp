@@ -180,7 +180,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     ground_.set_plan(&*plan_);
     const Vector3 world_offset(static_cast<float>(origin_.first), origin_height_, static_cast<float>(origin_.second));
     terrain_.build(*plan_, grid, world_offset, reflection_.texture(), tiles_);
-    if (plan_->water) reflection_.set_water(terrain_.water(), plan_->reflections);
+    reflection_.set_water({terrain_.water(), terrain_.puddle()}, plan_->reflections);
     props_.build(*plan_, terrain_, tiles_);
     terrain_.landscape(grid, map_name, tiles_, scenery_enabled_ && !indoors_);
 }
@@ -217,8 +217,7 @@ void WorldView3D::_process(double delta) {
     const auto& pres = session->presentation();
     double frame = session->render_frame();
     people_.update(*session, grid, ground_, frame, delta, this);
-    marks_.update(session->snapshot().marks, static_cast<float>(frame - pres.frame()), grid, ground_, terrain_.water(),
-                  this);
+    marks_.update(session->snapshot().marks, static_cast<float>(frame - pres.frame()), grid, ground_, terrain_, this);
     reflection_.set_clouds(session->snapshot().clouds, static_cast<float>(frame - pres.frame()));
     doors_.update(pres, frame);
     if (plan_) props_.update_floats(*plan_, pres, frame), props_.update_heaps(*plan_, pres, frame);
@@ -259,7 +258,7 @@ void WorldView3D::update_weather(const MapGrid* grid, double delta) {
     const bool inside = now.kind == WeatherKind::Fog || now.kind == WeatherKind::Underwater;
     if (indoors_ || !camera_ready_) now.rain = 0;
     if ((indoors_ && !inside) || !camera_ready_) now.haze = 0;
-    weather_.update(now, camera_, camera_focus_, grid, ground_, terrain_.water(), static_cast<float>(delta));
+    weather_.update(now, camera_, camera_focus_, grid, ground_, terrain_, static_cast<float>(delta));
 }
 
 float WorldView3D::shadow_reach(Vector3 offset) const {

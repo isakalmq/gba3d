@@ -12,6 +12,7 @@
 #include "map_grid.hpp"
 #include "weather_look.hpp"
 #include "world_ground.hpp"
+#include "world_terrain.hpp"
 
 namespace gba3d {
 
@@ -20,11 +21,10 @@ public:
     /// Reads the looks and makes its nodes under the view.
     void setup(godot::Node* parent);
     const WeatherLooks& looks() const { return looks_; }
-    /// Draws it round `focus`, what the camera looks at. `water` is the water's material (null for
-    /// none): its coast keeps the rings on the water.
+    /// Draws it round `focus`, what the camera looks at. The rings keep inside the water of
+    /// `terrain`.
     void update(const emerald::Weather& weather, const godot::Camera3D* camera, godot::Vector3 focus,
-                const emerald::MapGrid* grid, const WorldGround& ground, const godot::Ref<godot::ShaderMaterial>& water,
-                float delta);
+                const emerald::MapGrid* grid, const WorldGround& ground, const WorldTerrain& terrain, float delta);
     /// The world was built anew: what landed in the last one is gone.
     void clear();
 
@@ -47,7 +47,7 @@ private:
     godot::MultiMeshInstance3D *streaks_ = nullptr, *flakes_ = nullptr, *swirls_ = nullptr;
     godot::MeshInstance3D* veil_ = nullptr;
     Landings rings_, splashes_;
-    const godot::ShaderMaterial* rings_water_ = nullptr; // the water the rings last took the coast from
+    int rings_build_ = -1; // the build of the terrain that the rings last took the water from
     std::minstd_rand random_;
     float now_ = 0; // seconds, from 0 again now and then so the shaders' numbers stay exact
     float due_ = 0; // the landings owed, as a fraction of one

@@ -2,21 +2,15 @@
 // tile wide, drawn by WorldView3D. It shows the game's own pictures, blended from one to the
 // next (the GBA's ripple doesn't spread out: it bubbles in place, a small ring growing to a
 // tile's width and back twice, the second time ending on a faint wide ring). INSTANCE_CUSTOM:
-// the picture, opacity, whether to keep to the water (1 on surfable water, whose coast the
-// shore texture holds), and the next picture + 1 with how far toward it as the fraction.
+// the picture, opacity, which water to keep to (1 for surfable water, 0 for a puddle), and the
+// next picture + 1 with how far toward it as the fraction.
 // Where ripples overlap, the first drawn keeps the pixel (the stencil), so they don't brighten
 // each other: WorldView3D draws the newest first.
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
 stencil_mode read, write, compare_not_equal, 2;
 
-// The water's coast (WorldView3D gives these the water material's values, water.gdshader).
-uniform sampler2D shore : filter_linear, repeat_disable;
-uniform float reach;
-uniform float inland;
-uniform float samples_per_tile;
-uniform float grid_offset;
-uniform bool has_shore = false;
+#include "res://assets/terrain/rings_on_water.gdshaderinc"
 
 varying vec4 mark;
 varying vec2 local;   // on the quad, -0.5 to 0.5: x east, y south
@@ -64,11 +58,7 @@ void fragment() {
 		if (b.x >= a.x) m = rings(d, mix(a, b, t), mix(a.w, b.w, t));
 		else m = max((1.0 - t) * rings(d, a, a.w), t * rings(d, b, b.w));
 	}
-	if (has_shore && mark.z > 0.5) {
-		vec2 uv = ((tile + grid_offset) * samples_per_tile + 0.5) / vec2(textureSize(shore, 0));
-		float coast = texture(shore, uv).r * (reach + inland) - inland;
-		m *= smoothstep(0.1, 0.22, coast);   // stop short of the coast's foam
-	}
+	m *= on_water(tile, mark.z > 0.5);
 	m *= mark.y;
 	if (m < 0.03) discard;   // leave the stencil to the ripples under it
 	ALBEDO = vec3(0.78, 0.9, 1.0);

@@ -114,7 +114,6 @@ void WorldWeather::setup(Node* parent) {
 
 void WorldWeather::clear() {
     now_ += RingLife + SplashLife;   // the shaders draw nothing that old
-    rings_water_ = nullptr;
 }
 
 void WorldWeather::put(Landings& in, Vector3 at, const Color& custom) const {
@@ -175,7 +174,7 @@ void WorldWeather::cover(const VeilLook& look, float haze, Vector3 focus) const 
 }
 
 void WorldWeather::update(const Weather& weather, const Camera3D* camera, Vector3 focus, const MapGrid* grid,
-                          const WorldGround& ground, const Ref<ShaderMaterial>& water, float delta) {
+                          const WorldGround& ground, const WorldTerrain& terrain, float delta) {
     const bool raining = weather.rain > 0;
     const bool ash = weather.haze > 0 && weather.kind == WeatherKind::Ash;
     const bool sand = weather.haze > 0 && weather.kind == WeatherKind::Sandstorm;
@@ -231,9 +230,9 @@ void WorldWeather::update(const Weather& weather, const Camera3D* camera, Vector
     fly(streaks_, weather.kind == WeatherKind::Downpour ? looks_.downpour : looks_.rain, weather.rain, focus,
         {across, down}, distance);
 
-    if (water.ptr() != rings_water_) {
-        rings_water_ = water.ptr();
-        keep_to_coast(rings_.node->get_material_override(), water);
+    if (terrain.builds() != rings_build_) {
+        rings_build_ = terrain.builds();
+        keep_to_water(rings_.node->get_material_override(), terrain);
     }
     if (grid) {
         due_ +=

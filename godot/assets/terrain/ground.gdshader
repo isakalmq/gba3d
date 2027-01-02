@@ -1,5 +1,5 @@
 // The ground's look on a model that stands in it (a ledge's grass: World3D gives the
-// surfaces named in GroundSurfaces this material), so it runs into the terrain around it
+// surfaces named in WorldTerrain::grounds this material), so it runs into the terrain around it
 // without a line: the ground colour of each quarter tile (TerrainInput::ground, the
 // ground classes'), blended between quarters' centres as terrain.cpp blends them, with the
 // terrain's mottle and lighting (terrain.gdshader).
