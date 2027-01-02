@@ -447,7 +447,8 @@ jobs:
       - name: Render the maps and build the tool
         if: steps.scope.outputs.build == 'true'
         run: |
-          python3 -m pip install -q --user --break-system-packages pillow==13.0.0
+          python3 -m pip install -q --target "$RUNNER_TEMP/pillow" pillow==13.0.0
+          export PYTHONPATH="$RUNNER_TEMP/pillow"
           make viewer viewer-maps GODOT=godot
 
       - name: Try it in a browser
