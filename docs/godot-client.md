@@ -955,6 +955,11 @@ The camera looks down at 52° outdoors. Inside buildings it tilts to 55° and mo
 relative to the framing for that angle. Camera follow eases over a few frames during movement
 and resets immediately on map changes or large jumps.
 
+The logo on the boot splash and the icon of the window, the taskbar and the browser tab are
+`godot/assets/ui/logo/*.png`, set in `project.godot`. `tools/blender/logo/logo.py` makes both:
+change the script and run it again rather than editing the pictures. The splash is imported at full
+size, unlike other textures, because the web export takes its loading screen from the import.
+
 ### Input
 
 `ButtonInput` (in `GameSession::input`) turns every device into the GBA's ten buttons and
