@@ -41,7 +41,7 @@ def bow_tie(cloth):
         loop.taper(
             [
                 (at + Vector((s * x, -0.01, 0.01 * x)), r)
-                for x, r in ((0, 0.04), (0.06, 0.075), (0.16, 0.125), (0.25, 0.135), (0.28, 0.06))
+                for x, r in ((0, 0.05), (0.07, 0.10), (0.19, 0.165), (0.30, 0.18), (0.335, 0.08))
             ],
             12,
             flat=0.5,
@@ -49,7 +49,7 @@ def bow_tie(cloth):
         )
         parts.append(loop)
     knot = Part(["Torso", "Neck"], "Tie")
-    knot.oval(at + FRONT * 0.03, (0.06, 0.055, 0.065), 10, 6)
+    knot.oval(at + FRONT * 0.03, (0.075, 0.07, 0.08), 10, 6)
     return [*parts, knot]
 
 
@@ -98,15 +98,67 @@ def staff_parts():
     return [staff, stone]
 
 
-def ring_part(height, inner=0.40, thick=0.205, bones=("Hips", "Abdomen")):
-    """An inflated swimming ring round the waist."""
+def pole(foot, head, material, thick):
+    stick = Part(["Torso"], material)
+    foot, head = Vector(foot), Vector(head)
+    stick.taper([(foot.lerp(head, t), r * thick) for t, r in ((0, 0.8), (0.02, 1), (0.6, 0.95), (1, 0.7))], 10)
+    return stick
+
+
+def net_parts():
+    """A butterfly net on a long stick, carried upright in the right hand."""
+    foot, head = Vector((-0.60, -0.52, 0.98)), Vector((-1.04, -0.10, 2.20))
+    along = (head - foot).normalized()
+    centre = head + along * 0.30
+    facing = Vector((0.25, -1, 0.35))
+    facing = (facing - along * facing.dot(along)).normalized()
+    side = along.cross(facing)
+    hoop = Part(["Torso"], "Pole")
+    rows = []
+    for a in angles(28):
+        out = side * math.cos(a) + along * math.sin(a)
+        rows.append([centre + out * (0.30 + 0.035 * math.cos(b)) + facing * 0.035 * math.sin(b) for b in angles(8)])
+    hoop.surface(rows, cyclic=True)
+    bag = Part(["Torso"], "Net")
+    rows = []
+    for t, r in ((0, 0.285), (0.25, 0.27), (0.55, 0.21), (0.85, 0.12), (1.0, 0.04)):
+        # It hangs down behind the hoop.
+        at = centre - facing * 0.44 * t - Vector((0, 0, 0.12 * t * t))
+        rows.append([at + (side * math.cos(a) + along * math.sin(a)) * r for a in angles(20)])
+    bag.surface(rows)
+    return [pole(foot, head, "Pole", 0.045), hoop, bag]
+
+
+def rod_parts():
+    """A fishing rod in the right hand, with a reel and a line to a float."""
+    foot, head = Vector((-0.62, -0.44, 0.94)), Vector((-1.22, -0.62, 2.62))
+    grip = Part(["Torso"], "Grip")
+    grip.taper([(foot.lerp(head, t), r) for t, r in ((-0.02, 0.04), (0, 0.055), (0.26, 0.055), (0.28, 0.04))], 10)
+    reel = Part(["Torso"], "Grip")
+    reel.oval(foot.lerp(head, 0.34) + Vector((0.05, -0.08, 0)), (0.085, 0.07, 0.085), 12, 8)
+    line = Part(["Torso"], "Line")
+    end = head + Vector((-0.04, -0.10, -0.86))
+    line.taper([(head.lerp(end, t), 0.012) for t in (0, 0.33, 0.66, 1)], 6)
+    top, low = Part(["Torso"], "Float"), Part(["Torso"], "Line")
+    top.oval(end, (0.075, 0.075, 0.085), 12, 8)
+    low.oval(end - Vector((0, 0, 0.045)), (0.066, 0.066, 0.075), 12, 8)
+    return [pole(foot, head, "Pole", 0.036), grip, reel, line, top, low]
+
+
+def ring_part(height, stripes=None, inner=0.40, thick=0.205, bones=("Hips", "Abdomen")):
+    """An inflated swimming ring round the waist, with broad stripes across it."""
     ring = Part(list(bones), "Ring")
     rows = []
-    for a in angles(36):
+    count = 48 if stripes else 36
+    for a in angles(count):
         row = []
         for b in angles(12):
             r = inner + thick * (1 + math.cos(b))
             row.append((r * math.sin(a), 0.02 - 0.92 * r * math.cos(a), height + 0.88 * thick * math.sin(b)))
         rows.append(row)
-    ring.surface(rows, cyclic=True)
-    return ring
+    faces = ring.surface(rows, cyclic=True)
+    for i, face in enumerate(faces if stripes else ()):
+        # Six of them, a little narrower than the gaps between them.
+        if i // 12 % 8 < 3:
+            ring.face_mat[face] = "RingStripe"
+    return [ring]

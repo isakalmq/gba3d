@@ -1,11 +1,11 @@
 """Renders generated characters side by side for review.
 
     blender -b --factory-startup -P tools/blender/characters/lineup.py -- OUT.png a.glb b.glb ... \
-        [--pose Idle|Walk|Run] [--frame 8] [--expression 0-3] [--view front|game] [--yaw degrees] [--studio] [--no-denoise] [--res 1600x700]
+        [--pose Idle|Walk|Run] [--frame 8] [--expression 0-4] [--view front|game] [--yaw degrees] [--studio] [--no-denoise] [--res 1600x700]
 
 Each character is posed at a frame of a clip and scaled to the height the game gives it
 (--heights NAME=tiles,...; default 1.5). --expression shifts the Face material's UV by a
-quarter per step, the way a client would pick an expression from the atlas.
+fifth per step, the way a client would pick an expression from the atlas.
 """
 
 import math
@@ -70,16 +70,17 @@ for path in files:
     exposure = body.get("game_exposure", 1.0)
     if exposure != 1.0:
         for m in body.data.materials:
+            lift = body.get("skin_light", 1.0) if m.name.split(".")[0] in ("Skin", "Face", "Eyes") else 1.0
             nt = m.node_tree
             base = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"]
             if base.is_linked:
                 scale = nt.nodes.new("ShaderNodeVectorMath")
                 scale.operation = "SCALE"
-                scale.inputs["Scale"].default_value = 1 / exposure
+                scale.inputs["Scale"].default_value = 1 / (exposure * lift)
                 nt.links.new(base.links[0].from_socket, scale.inputs[0])
                 nt.links.new(scale.outputs[0], base)
             else:
-                base.default_value = (*(c / exposure for c in base.default_value[:3]), 1)
+                base.default_value = (*(c / (exposure * lift) for c in base.default_value[:3]), 1)
     # face expression
     e = EXPRS.get(name, EXPR)
     for m in body.data.materials:
@@ -87,7 +88,7 @@ for path in files:
             nt = m.node_tree
             tex = next(n for n in nt.nodes if n.type == "TEX_IMAGE")
             mp = nt.nodes.new("ShaderNodeMapping")
-            mp.inputs["Location"].default_value[0] = 0.25 * e
+            mp.inputs["Location"].default_value[0] = 0.2 * e
             uvn = nt.nodes.new("ShaderNodeUVMap")
             nt.links.new(uvn.outputs["UV"], mp.inputs["Vector"])
             nt.links.new(mp.outputs["Vector"], tex.inputs["Vector"])

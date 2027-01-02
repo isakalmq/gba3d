@@ -4,23 +4,25 @@ import math
 
 
 from carved import CUTS, cut_hair, side_locks, tonsure
+from fuse import fuse
 from headgear import HEADGEAR
 from headwear import HATS, TIPPED, tip_back
 from shapes import Part, angles, signed_pow, step
-from updos import frizz, lone_curl, mohawk
+from spikes import frizz, side_points
+from updos import lone_curl, mohawk
 
 
 # The back of long hair, by height: how far it stands from the middle of the head.
-# It starts under the roots of the fringe.
+# It starts under the locks that run back over the crown.
 LONG_BACK = (
-    (1.21, 0.02),
-    (1.20, 0.16),
-    (1.17, 0.33),
-    (1.11, 0.61),
-    (1.00, 0.88),
-    (0.78, 1.07),
-    (0.45, 1.19),
-    (0.05, 1.24),
+    (1.12, 0.02),
+    (1.11, 0.15),
+    (1.08, 0.31),
+    (1.02, 0.56),
+    (0.92, 0.80),
+    (0.72, 0.98),
+    (0.42, 1.12),
+    (0.05, 1.21),
     (-0.40, 1.23),
     (-0.85, 1.23),
     (-1.25, 1.27),
@@ -29,6 +31,32 @@ LONG_BACK = (
 )
 # Its locks, by longitude from the middle of the back. No two are equally wide.
 LONG_LOCKS = (-106, -64, -26, 16, 54, 106)
+
+
+# Where the two locks of the fringe start. Over long hair they run down the back to a point, and hair
+# that is tied into tails is smooth behind the crown.
+LONG_ROOTS = (
+    (
+        (0.02, 1.16, 0.10, 0.02, 0.02),
+        (0.06, 1.02, 0.52, 0.12, 0.10),
+        (0.11, 0.68, 0.86, 0.22, 0.17),
+        (0.16, 0.20, 0.98, 0.29, 0.26),
+    ),
+    (
+        (0.44, 1.08, 0.16, 0.02, 0.02),
+        (0.46, 0.92, 0.50, 0.12, 0.10),
+        (0.48, 0.56, 0.80, 0.22, 0.18),
+        (0.52, -0.02, 0.92, 0.31, 0.29),
+    ),
+)
+TIED_ROOTS = (
+    ((0.11, 0.54, 0.82, 0.16, 0.18), (0.16, 0.14, 0.99, 0.30, 0.285)),
+    ((0.35, 0.43, 0.82, 0.19, 0.22), (0.52, -0.16, 0.92, 0.32, 0.302)),
+)
+
+
+# Hats that lie close round the crown.
+OVER_HAIR = {*HATS, *HEADGEAR} - {"headband", "headdress", "nurse", "flowers", "crest"}
 
 
 def long_back(part):
@@ -41,10 +69,8 @@ def long_back(part):
     columns.append((math.radians(LONG_LOCKS[-1]), 0.0))
 
     def at(a, hill, z, r, inward):
-        loose = step(0.55, -0.90, z)
+        loose = step(1.00, -0.40, z)
         r = r * (0.96 + 0.06 * hill * loose + 0.04 * (1 - loose)) - inward
-        # Full enough at the back of the crown to cover the roots of the fringe.
-        z += 0.15 * step(0.50, 1.00, z) * step(-0.20, 0.40, r * math.cos(a))
         # The ends of the locks hang lower than the grooves between them.
         z -= 0.17 * (hill - 0.6) * step(-0.60, -1.60, z)
         return r * signed_pow(math.sin(a), 0.92), 0.03 + 0.95 * r * signed_pow(math.cos(a), 0.92), z
@@ -59,7 +85,7 @@ def long_back(part):
 
 def hair_parts(recipe, build, centre):
     hair = recipe.get("hair", {})
-    style = hair.get("style", "short")
+    style = hair.get("style", "cropped")
     hat = (recipe.get("hat") or {}).get("style")
     R, height = build["head"], build["aspect"]
     side = {"left": -1, "right": 1}.get(hair.get("part"), 0)
@@ -75,7 +101,7 @@ def hair_parts(recipe, build, centre):
             [(s * x, y, z, w, d) for x, y, z, w, d in profile], 16 if grooves else 10, flutes=grooves, crown=crown
         )
 
-    def shell(material, cut, width, depth, crown, ridges=0):
+    def shell(cut, width, depth, crown, ridges):
         """Longitude columns ending in a rolled edge at the hairline.
         Sample from the pole by angle so even the crown has a smooth silhouette.
         """
@@ -89,40 +115,21 @@ def hair_parts(recipe, build, centre):
                 b = end * t
                 z = crown * math.cos(b)
                 r = (1 - abs(z / crown) ** 2.4) ** (1 / 2.4) * scale
-                if ridges:
-                    r *= 1 + 0.023 * math.sin(ridges * a + 1.8 * z) * math.sin(b)
-                # Slouch the beanie to one side with a crease in the crown.
-                if material == "Hat" and hat == "beanie":
-                    r *= 1 + 0.038 * math.sin(5 * a + 3 * z) * step(0.35, 1.2, z)
-                    u_shift = 0.21 * step(0.54, 1.33, z)
-                else:
-                    u_shift = 0
-                row.append((width * u * r + u_shift, depth * v * r + 0.035, z + dz))
+                r *= 1 + 0.023 * math.sin(ridges * a + 1.8 * z) * math.sin(b)
+                row.append((width * u * r, depth * v * r + 0.035, z + dz))
             rows.append(row)
-        part(material).surface(rows)
+        part().surface(rows)
 
     def cut(u, v):
-        temple = -0.20 + hair.get("sides", 0)
-        if style in ("long", "twintails", "bob"):
-            temple = -0.60 if style != "bob" else -0.76
+        temple = -0.76 if style == "bob" else -0.60
         if v > 0:
             return temple + (-0.77 - temple) * step(0, 0.9, v)
-        front = {
-            "short": 0.43,
-            "receding": 0.71,
-            "swept": 0.66,
-            "bob": 0.10,
-            "spiky": 0.40,
-            "twintails": 0.578,
-            "long": 0.583,
-        }.get(style, 0.42)
-        if style == "short":
-            front += 0.21 * side * u
+        front = {"bob": 0.10, "twintails": 0.578, "long": 0.583}[style]
         front -= hair.get("dip", 0) * math.exp(-((u / 0.34) ** 2))
         return temple + (front - temple) * step(0.24, 0.65, -v)
 
     if style in CUTS:
-        cut_hair(style, part, height, covered=hat == "scarf")
+        cut_hair(style, part, height, covered=hat == "scarf", hatted=hat in OVER_HAIR)
     elif style in ("tonsure", "tufted", "frizz"):
         tonsure(part, height)
         if style != "tonsure":
@@ -132,20 +139,17 @@ def hair_parts(recipe, build, centre):
     elif style == "sidelocks":
         side_locks(part, height)
     elif style != "bald":
-        width = {"afro": 1.30, "short": 1.055, "bob": 1.17, "long": 1.17, "twintails": 1.14}.get(style, 1.10)
-        lift = 0.095 if style == "short" else 0.18
-        if style == "afro":
-            lift = 0.35
-        shell("Hair", cut, width, width * 0.95, height + lift, 0 if style == "short" else 10)
+        width = 1.14 if style == "twintails" else 1.17
+        shell(cut, width, width * 0.95, height + 0.18, 10)
 
     if style in ("long", "twintails"):
         # Part to temple. One long swept bang and a narrower return, fluted in
         # the direction of growth. Mirror the whole part, including the clip.
         s = side or -1
+        behind = LONG_ROOTS if style == "long" else TIED_ROOTS
         lock(
             [
-                (0.11, 0.54, 0.82, 0.16, 0.18),
-                (0.16, 0.14, 0.99, 0.30, 0.285),
+                *behind[0],
                 (0.165, -0.46, 0.93, 0.306, 0.312),
                 (0.052, -0.75, 0.75, 0.389, 0.356),
                 (-0.18, -0.84, 0.52, 0.393, 0.335),
@@ -160,8 +164,7 @@ def hair_parts(recipe, build, centre):
         )
         lock(
             [
-                (0.35, 0.43, 0.82, 0.19, 0.22),
-                (0.52, -0.16, 0.92, 0.32, 0.302),
+                *behind[1],
                 (0.62, -0.56, 0.68, 0.35, 0.37),
                 (0.72, -0.68, 0.43, 0.31, 0.30),
                 (0.81, -0.66, 0.19, 0.24, 0.23),
@@ -175,7 +178,8 @@ def hair_parts(recipe, build, centre):
         # A second fan overlaps the crown and runs all the way to the side.
         lock(
             [
-                (0.22, 0.38, 0.88, 0.11, 0.20),
+                (0.64, 0.98, 0.20, 0.02, 0.02) if style == "long" else (0.30, 0.52, 0.80, 0.05, 0.10),
+                (0.42, 0.70, 0.76, 0.12, 0.16) if style == "long" else (0.22, 0.38, 0.88, 0.11, 0.20),
                 (0.11, 0.09, 1.038, 0.23, 0.46),
                 (-0.25, -0.10, 1.01, 0.28, 0.54),
                 (-0.66, -0.25, 0.82, 0.31, 0.50),
@@ -210,7 +214,7 @@ def hair_parts(recipe, build, centre):
             )
 
     for s in (-1, 1):
-        if style == "twintails":
+        if style in ("twintails", "sweptails"):
             # Keep the inside of the bend smaller than its radius of curvature.
             lock(
                 [
@@ -277,17 +281,6 @@ def hair_parts(recipe, build, centre):
                 s,
                 8,
             )
-        elif style == "swept":
-            lock(
-                [
-                    (0.32, -0.10, 0.89, 0.21, 0.26),
-                    (0.66, -0.37, 0.78, 0.32, 0.45),
-                    (0.91, -0.42, 0.51, 0.30, 0.39),
-                    (0.98, -0.30, 0.18, 0.20, 0.26),
-                    (1.0, -0.18, -0.13, 0.045, 0.08),
-                ],
-                s,
-            )
     if style == "long":
         long_back(part())
     elif style == "bob":
@@ -304,96 +297,16 @@ def hair_parts(recipe, build, centre):
                     (x + 0.205, -0.93 + 0.54 * d, -0.035 - 0.10 * d, 0.01, 0.025),
                 ]
             )
-    elif style == "swept":
-        lock(
-            [
-                (0.88, -0.41, 0.50, 0.14, 0.20),
-                (0.69, -0.62, 0.77, 0.28, 0.35),
-                (0.36, -0.67, 0.87, 0.31, 0.41),
-                (-0.05, -0.70, 0.88, 0.34, 0.42),
-                (-0.48, -0.73, 0.81, 0.33, 0.34),
-                (-0.75, -0.66, 0.62, 0.30, 0.28),
-                (-0.91, -0.46, 0.31, 0.18, 0.20),
-                (-1, -0.30, 0.03, 0.035, 0.07),
-            ],
-            side or 1,
-        )
-    elif style == "spiky":
-        for s in (-1, 1):
-            for x, z in ((0.24, 1.0), (0.66, 0.77), (0.87, 0.46)):
-                lock(
-                    [
-                        (0.44 * x, 0.12, z - 0.26, 0.23, 0.35),
-                        (x, 0.10, z, 0.28, 0.36),
-                        (x + 0.23, 0.11, z + 0.08, 0.14, 0.20),
-                        (x + 0.31, 0.18, z + 0.23, 0.01, 0.02),
-                    ],
-                    s,
-                )
-    elif style == "bun":
-        if hair.get("ties"):
-            part("Accent").oval((0, 0.52, 1.01), (0.49, 0.44, 0.14))
-            part("Trim").oval((0, 0.53, 1.18), (0.34, 0.30, 0.18))
-        part().oval((0, 0.60, 0.88), (0.45, 0.41, 0.38), 16, 10)
-    elif style == "ponytail":
-        lock(
-            [
-                (0, 0.83, 0.58, 0.18, 0.19),
-                (0, 1.20, 0.28, 0.40, 0.40),
-                (0.10, 1.32, -0.56, 0.28, 0.30),
-                (-0.12, 1.29, -1.01, 0.06, 0.08),
-            ],
-            grooves=6,
-        )
-
+    if hair.get("points"):
+        side_points(part, height, low=hair["points"] == "low")
+    if hair.get("fused"):
+        loose = [p for p in parts if p.material == "Hair"]
+        parts[:] = [p for p in parts if p.material != "Hair"] + [fuse(loose)]
     if hat in HATS or hat in HEADGEAR:
         under = len(parts)
         (HATS.get(hat) or HEADGEAR[hat])(part, recipe["hat"], height)
         if hat in TIPPED:
-            tip_back(parts[under:])
-    if hat in ("beanie", "cap"):
-        shell("Hat", lambda u, v: 0.23, 1.19, 1.13, height + 0.33)
-        if hat == "cap":
-            part("Hat").oval((0, -0.96, 0.23), (0.85, 0.56, 0.085), 20)
-    if hat in ("beanie", "band"):
-        r = 1.40 if hat == "band" else 1.205
-        part("Hat" if hat == "band" else "Accent").loft(
-            [
-                (0.23, r - 0.12, r - 0.15),
-                (0.23, r, r - 0.02),
-                (0.27, r + 0.02, r + 0.01),
-                (0.45, r - 0.02, r - 0.025),
-                (0.48, r - 0.05, r - 0.05),
-                (0.48, r - 0.13, r - 0.14),
-            ],
-            28,
-        )
-
-    if hat in ("beanie", "band") and recipe.get("trim"):
-        # A two-leaf embroidered badge.
-        for s in (-1, 1):
-            lock(
-                [
-                    (0, -r, 0.30, 0.027, 0.045),
-                    (0.092, -r, 0.35, 0.07, 0.042),
-                    (0.165, -r + 0.01, 0.42, 0.059, 0.03),
-                    (0.212, -r + 0.02, 0.465, 0.01, 0.02),
-                ],
-                s,
-                material="Trim",
-            )
-    if hat == "band":
-        for s in (-1, 1):
-            lock(
-                [
-                    (0.55, 0.43, 0.61, 0.17, 0.22),
-                    (0.80, 0.39, 0.91, 0.25, 0.17),
-                    (1.07, 0.46, 1.17, 0.20, 0.12),
-                    (1.22, 0.47, 1.19, 0.02, 0.02),
-                ],
-                s,
-                material="Hat",
-            )
+            tip_back(parts[under:], recipe["hat"].get("tip", 13))
     if hat == "bow":
         # Fold the ribbon into a pinched waist, puffing out to softly squared ends.
         z = height + 0.34
@@ -425,10 +338,21 @@ def hair_parts(recipe, build, centre):
             y=-0.205,
             power=0.70,
         )
+    # Long hair hangs straight down from where the head is widest, though the chin is up, or an edge
+    # shows across the back. Short hair follows the neck.
+    lowest = min((v.co.z for p in parts for v in p.bm.verts), default=0.0)
+    long = step(-0.85, -1.15, lowest)
+
+    def hang(z, start, bend):
+        """How far below start, bending there little by little."""
+        d = max(0.0, start - z)
+        return d**2 / (2 * bend) if d < bend else d - bend / 2
+
     for p in parts:
         for v in p.bm.verts:
-            if style == "long":
-                # Keep the curtain of hair behind the shoulders as the chin lifts.
-                v.co.y += 0.48 * step(-0.3, -1.35, v.co.z) * step(-0.06, 0.22, v.co.y)
+            # Behind the shoulders, not into them. A tail that stands out from the head has room as it is.
+            behind = step(-0.06, 0.22, v.co.y) * (1 - step(1.15, 1.5, v.co.y))
+            short = (0.20 + 0.27 * behind) * hang(v.co.z, 0.15, 1.1)
+            v.co.y += short + (0.41 * hang(v.co.z, 0.40, 0.5) - short) * long * behind
             v.co = centre + v.co * R
     return parts

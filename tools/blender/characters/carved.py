@@ -9,6 +9,7 @@ import math
 
 from mathutils import Vector
 
+from crops import CROPS
 from locks import (
     CROPPED_SIDE,
     GATHERED_SIDE,
@@ -16,15 +17,20 @@ from locks import (
     OPEN_FRINGE,
     PARTED_FRINGE,
     STRAIGHT_FRINGE,
-    blunt,
     bow,
     tuft,
 )
 from shapes import signed_pow, step
+from spikes import SPIKES, spike
 from updos import MORE_CUTS, MORE_EXTRAS
 
 
-def carved_hair(part, lobes, height, flare, sweep, lift, bulge, tied=False, roll=None):
+def at_back(a):
+    """1 at the back of the head and 0 in front of the ears, by longitude."""
+    return step(0.1, -0.45, math.cos(a))
+
+
+def carved_hair(part, lobes, height, flare, sweep, lift, bulge, tied=False, roll=None, crown=None, wave=0.0, cap=False):
     """Each lobe is (from, to, start, tip, end, peak), in order round the head.
 
     from and to are longitudes in degrees (0 is the front), start and end are the heights of
@@ -34,12 +40,24 @@ def carved_hair(part, lobes, height, flare, sweep, lift, bulge, tied=False, roll
     lies flat against the head along the hairline, with no ends that hang over it. roll is
     (height, above, tuck, out(longitude)): the hair widens to there from that far above, and
     curves back in by tuck on its way down to the neck.
+
+    crown says how the locks leave the top of the head (CROWN). wave is how much they curl.
+    Under a cap the hair lies flat, and is itself again below its edge.
     """
-    crown = height + lift + 0.03
+    crown = {**CROWN, **(crown or {})}
+    flat = 0.15 if cap else 1.0  # how much of its volume it keeps on top
+    top = height + lift * flat + 0.03
     square = 2.7 if roll else 2.4  # hair that widens is broader over the crown too
+    line_x, line_front, line_back = crown["line"]
+    parted = line_back - line_front > 0.1
     columns = []
-    for a0, a1, start, tip, end, peak in lobes:
+    for lobe, (a0, a1, start, tip, end, peak) in enumerate(lobes):
         n = max(6, int((a1 - a0) / 5))
+        # Locks overlap away from a parting, and at the back away from its middle: both halves are
+        # alike there. A fringe without a parting overlaps one way.
+        middle = (a0 + a1) / 2 % 360
+        fringe = middle < 76 or middle > 284
+        lap = crown["lap"] * (-1 if middle > 180 and (parted or not fringe) else 1)
         for i in range(n):
             # Closer together at the grooves, where the surface turns the most.
             q = 0.5 - 0.5 * math.cos(math.pi * i / n)
@@ -48,9 +66,15 @@ def carved_hair(part, lobes, height, flare, sweep, lift, bulge, tied=False, roll
             else:
                 hem = tip + (end - tip) * step(0, 1, (q - peak) / (1 - peak)) ** 1.25
             a = math.radians(a0 + (a1 - a0) * q)
+            high = q ** (1 / (1 + lap)) if lap >= 0 else 1 - (1 - q) ** (1 / (1 - lap))
             # A wide lobe swells no more than a narrow one, or it would hide the eyes.
-            hill = math.sin(math.pi * q) ** 0.6 * min(1.0, 40 / (a1 - a0))
-            columns.append((a, hem, hill))
+            hill = math.sin(math.pi * min(1.0, high)) ** 0.6 * min(1.0, 40 / (a1 - a0))
+            # At the back the hair is one even sheet down from the crown, with shallow grooves.
+            back = at_back(a)
+            hill = 1 - (1 - hill) * (1 - (1 - crown["behind"]) * back)
+            # Not every groove reaches the top of the head, or it would look like a peeled orange.
+            reach = REACH[(lobe + (q > 0.5)) % len(lobes) % len(REACH)]
+            columns.append((a, hem, hill, 1 - (1 - hill) * reach * (1 - back), lobe))
 
     def widened(a, z):
         middle, above, tuck, thick = roll
@@ -58,32 +82,66 @@ def carved_hair(part, lobes, height, flare, sweep, lift, bulge, tied=False, roll
             return thick(a) * max(0, 1 - ((z - middle) / above) ** 2) ** 0.6
         return thick(a) - (thick(a) + tuck) * step(middle, -1.05, z) ** 1.4
 
-    def out(a, hill, z, t):
+    def crest(a):
+        """How much of the swell reaches the crown: all of it at the back, or a ledge shows there."""
+        return crown["groove"] + (1 - crown["groove"]) * at_back(a)
+
+    def swell(a, hill, high, t):
+        """The grooves run up to the crown, shallower there than near the ends."""
+        low = step(0, 0.55, t)
+        return (high + (hill - high) * low) * (crest(a) + (1 - crest(a)) * low)
+
+    def out(a, hill, high, lobe, z, t):
         kick = flare(a) * step(0.25, -0.95, z) ** 1.2 * (0.8 + 0.2 * hill)
         if tied:
             grown = 1 - t**3
-            return (lift + bulge * hill * step(0, 0.3, t)) * grown - 0.045 * (1 - grown)
+            return (lift + bulge * swell(a, hill, high, 1.8 * t)) * grown - 0.045 * (1 - grown)
         if roll:
             kick += widened(a, z)
-        return lift + bulge * hill * step(0, 0.55, t) + kick
+        if wave:
+            # Every lock has curls of its own, one below the other.
+            kick += wave * math.sin(5.2 * z + 2.4 * lobe) * step(0, 0.4, t) * (0.4 + 0.6 * hill)
+        free = flat + (1 - flat) * step(0.42, 0.08, z)
+        return (lift + bulge * swell(a, hill, high, t)) * free + kick
 
     def point(a, z, puff):
-        r = (1 - max(0, z / crown) ** square) ** (1 / square) * (1 + puff)
+        r = (1 - max(0, z / top) ** square) ** (1 / square) * (1 + puff)
         return r * math.sin(a), -r * math.cos(a) * 0.98 + 0.02, z
+
+    def over(a, hill, ring):
+        """On top of the head. Every lock starts from the line on the crown."""
+        z = ring * top
+        # At the back it swells outwards alone, as further down, so that no edge shows round the head.
+        back = at_back(a)
+        puff = (lift + back * bulge * hill) * flat + (widened(a, z) * 0.85 if roll else 0)
+        r = (1 - ring**square) ** (1 / square)
+        far = r / (1 - 0.76**square) ** (1 / square)
+        near = (1 - far) ** 1.1
+        x, y, _ = point(a, z, puff)
+        x += near * line_x
+        y += near * (0.5 * (line_front + line_back) - 0.5 * (line_back - line_front) * math.cos(a))
+        rho = min(0.999, math.hypot(x, (y - 0.02) / 0.98) / (1 + puff))
+        z = top * (1 - rho**square) ** (1 / square)
+        # Swell along the normal, which leans out as the dome curves down.
+        rise = flat * bulge * hill * crest(a) * (1 - back) * step(0.12, 0.75, far) - crown["dip"] * (
+            1 - step(0, 0.45, far)
+        )
+        n = Vector((x * rho, y * rho, max(0.15, 1 - rho**2))).normalized()
+        return Vector((x, y, z)) + n * rise
 
     # Over the crown first, then down each lobe to its own end.
     rows = [
-        [point(a, z * crown, lift + (widened(a, z * crown) * 0.85 if roll else 0)) for a, _, _ in columns]
-        for z in (0.998, 0.98, 0.93, 0.85)
+        [over(a, high, ring) for a, _, _, high, _ in columns]
+        for ring in (0.9993, 0.995, 0.98, 0.955, 0.915, 0.855, 0.79)
     ]
-    top = 0.76 * crown
-    steps = 22 if roll else 10
+    edge = 0.74 * top
+    steps = 22 if roll else 12
     for i in range(steps + 1):
         t = i / steps
         row = []
-        for a, hem, hill in columns:
-            z = top + (hem - top) * t
-            row.append(point(a + sweep(a) * step(0, 1, t), z, out(a, hill, z, t)))
+        for a, hem, hill, high, lobe in columns:
+            z = edge + (hem - edge) * t
+            row.append(point(a + sweep(a) * step(0, 1, t), z, out(a, hill, high, lobe, z, t)))
         rows.append(row)
 
     # Roll the ends under and run back up inside, against the head.
@@ -93,9 +151,24 @@ def carved_hair(part, lobes, height, flare, sweep, lift, bulge, tied=False, roll
 
     for rise, k in ((-0.025, 0.72), (0.03, 0.35), (0.16, 0.12), (0.34, 0.02)):
         rows.append(
-            [point(a + sweep(a), min(top, hem + rise), inside(out(a, hill, hem, 1), k)) for a, hem, hill in columns]
+            [
+                point(a + sweep(a), min(edge, hem + rise), inside(out(a, hill, high, lobe, hem, 1), k))
+                for a, hem, hill, high, lobe in columns
+            ]
         )
     part.surface(rows)
+
+
+# How locks leave the top of the head. They start from a line on the crown, from front to back:
+# a parting, or hardly more than a point.
+#   line    (across, front end, back end) of it
+#   dip     how deep it lies
+#   groove  how much of the lobes' swell reaches the crown
+#   lap     how much each lock lies over the next one
+#   behind  how deep the grooves at the back are, compared with the front
+# How far up each groove goes, in turn.
+REACH = (0.7, 0.1, 0.55, 0.0, 0.4)
+CROWN = {"line": (0.0, 0.16, 0.22), "dip": 0.02, "groove": 0.55, "lap": 0.5, "behind": 0.5}
 
 
 # Haircuts by style name. Lobes are listed from the middle of the forehead round to the back:
@@ -107,6 +180,9 @@ def carved_hair(part, lobes, height, flare, sweep, lift, bulge, tied=False, roll
 #   roll     a full, round shape: the height where it is widest, how far above that it starts to
 #            widen, how far its ends curve back in, and how far it stands out at the sides and
 #            at the back
+#   crown    how the locks leave the top of the head, where it isn't as in CROWN
+#   wave     how much the locks curl on their way down
+#   over     a second, shorter piece over the first: a fringe and side of its own, and what differs
 #   tied     True for hair that is pulled up from the hairline
 #   ears     False when the hair covers them
 CUTS = {
@@ -123,62 +199,32 @@ CUTS = {
         sweep=24,
         ears=False,
     ),
-    "bowl": dict(fringe=STRAIGHT_FRINGE, side=CROPPED_SIDE, lift=0.11, bulge=0.08),
-    "shaggy": dict(
-        fringe=JAGGED_FRINGE,
-        side=[
-            (72, 102, 0.12, -0.05, 0.00, 0.5),
-            (102, 124, 0.00, -0.66, -0.40, 0.55),
-            (124, 150, -0.40, -0.78, -0.48, 0.5),
-            (150, 180, -0.48, -0.72, -0.62, 0.6),
-        ],
-        flare=(0.10, 0.10),
-        sweep=8,
-    ),
-    "tousled": dict(
-        fringe=JAGGED_FRINGE,
-        side=[
-            (72, 102, 0.12, -0.08, 0.02, 0.5),
-            (102, 128, 0.02, -0.46, -0.20, 0.55),
-            (128, 154, -0.20, -0.58, -0.34, 0.5),
-            (154, 180, -0.34, -0.60, -0.46, 0.6),
-        ],
-        lift=0.12,
-        bulge=0.13,
-        flare=(0.12, 0.10),
-        sweep=16,
-    ),
-    "quiff": dict(fringe=OPEN_FRINGE, side=CROPPED_SIDE, bulge=0.05),
-    # Combed back from a widow's peak, with sideburns.
-    "slicked": dict(
-        fringe=[(-64, -20, 0.20, 0.68, 0.60, 0.6), (-20, 20, 0.60, 0.42, 0.60, 0.5), (20, 64, 0.60, 0.68, 0.20, 0.4)],
-        side=[
-            (64, 84, 0.20, -0.36, -0.02, 0.5),
-            (84, 104, -0.02, -0.03, -0.02, 0.5),
-            (104, 140, -0.02, -0.52, -0.52, 0.7),
-            (140, 180, -0.52, -0.66, -0.60, 0.5),
-        ],
-        lift=0.08,
-        bulge=0.05,
-    ),
     "straight": dict(
         fringe=STRAIGHT_FRINGE,
         side=[
             (74, 100, 0.10, -1.02, -0.90, 0.5),
-            (100, 132, -0.90, -1.42, -1.40, 0.7),
-            (132, 180, -1.40, -1.50, -1.46, 0.6),
+            (100, 124, -0.90, -1.36, -1.22, 0.6),
+            (124, 152, -1.22, -1.56, -1.34, 0.5),
+            (152, 180, -1.34, -1.54, -1.44, 0.6),
         ],
         lift=0.10,
-        bulge=0.05,
+        bulge=0.09,
         flare=(0.02, 0.04),
         ears=False,
     ),
     "full": dict(
-        fringe=STRAIGHT_FRINGE,
+        # Clear of the eyes.
+        fringe=[
+            (-74, -38, 0.10, 0.16, 0.30, 0.4),
+            (-38, -8, 0.30, 0.22, 0.31, 0.55),
+            (-8, 32, 0.31, 0.21, 0.30, 0.5),
+            (32, 74, 0.30, 0.16, 0.10, 0.6),
+        ],
         side=[
-            (74, 106, 0.10, -0.96, -0.74, 0.5),
-            (106, 138, -0.74, -1.18, -0.92, 0.5),
-            (138, 180, -0.92, -1.22, -1.06, 0.6),
+            (74, 100, 0.10, -0.96, -0.70, 0.5),
+            (100, 124, -0.70, -1.24, -0.86, 0.5),
+            (124, 150, -0.86, -1.12, -0.90, 0.5),
+            (150, 180, -0.90, -1.36, -1.04, 0.6),
         ],
         lift=0.18,
         bulge=0.15,
@@ -201,15 +247,27 @@ CUTS = {
         fringe=PARTED_FRINGE,
         side=[
             (74, 106, 0.06, -0.50, -0.26, 0.5),
-            (106, 136, -0.26, -0.66, -0.40, 0.5),
-            (136, 180, -0.40, -0.74, -0.60, 0.5),
+            (106, 130, -0.26, -0.66, -0.38, 0.5),
+            (130, 154, -0.38, -0.80, -0.46, 0.5),
+            (154, 180, -0.46, -0.72, -0.60, 0.6),
         ],
         lift=0.15,
         bulge=0.13,
         flare=(0.16, 0.62),
         ears=False,
     ),
-    "pigtails": dict(fringe=PARTED_FRINGE, side=GATHERED_SIDE, bulge=0.07),
+    "pigtails": dict(
+        fringe=[(-74, -4, 0.06, 0.02, 0.40, 0.20), (-4, 74, 0.40, 0.02, 0.06, 0.82)], side=GATHERED_SIDE, bulge=0.07
+    ),
+    # Swept over from a parting and tied in two tails (hair.hair_parts).
+    "sweptails": dict(
+        fringe=[(-74, -30, 0.04, 0.02, 0.60, 0.24), (-30, 36, 0.60, 0.18, 0.28, 0.66), (36, 74, 0.28, 0.00, 0.04, 0.6)],
+        side=GATHERED_SIDE,
+        lift=0.10,
+        bulge=0.11,
+        sweep=12,
+        crown={"line": (-0.24, -0.50, 0.10), "dip": 0.05, "behind": 0.0},
+    ),
     "loops": dict(fringe=STRAIGHT_FRINGE, side=GATHERED_SIDE, lift=0.11, bulge=0.08),
     "lowtail": dict(fringe=PARTED_FRINGE, side=GATHERED_SIDE, lift=0.11, bulge=0.07),
     "bows": dict(fringe=JAGGED_FRINGE, side=GATHERED_SIDE, bulge=0.07),
@@ -219,7 +277,7 @@ CUTS = {
     "spiked": dict(fringe=JAGGED_FRINGE, side=CROPPED_SIDE, lift=0.10, bulge=0.10, flare=(0.05, 0.0)),
     # Long and wavy: most of it is swept across the forehead to one side.
     "sidewave": dict(
-        fringe=[(-74, 22, 0.02, -0.10, 0.58, 0.16), (22, 74, 0.58, 0.02, 0.04, 0.82)],
+        fringe=[(-74, 22, 0.04, 0.10, 0.60, 0.16), (22, 74, 0.60, 0.06, 0.04, 0.82)],
         side=[
             (74, 102, 0.03, -0.96, -0.66, 0.5),
             (102, 128, -0.66, -1.18, -0.80, 0.5),
@@ -383,12 +441,8 @@ def covers_ears(style):
     return style in CUTS and not CUTS[style].get("ears", True)
 
 
-def cut_hair(style, new, height, covered=False):
-    """Everything of a carved haircut: the piece itself, then its tufts, tails and ties.
-    A fringe that is covered, by a cloth over the brow, is left out.
-    """
-    cut = CUTS[style]
-    fringe = OPEN_FRINGE if covered else cut["fringe"]
+def layer(new, height, cut, fringe, covered=False, cap=False):
+    """One carved piece, from the crown to its hem."""
     side = cut["side"]
     other = [(360 - b, 360 - a, end, tip, start, 1 - peak) for a, b, start, tip, end, peak in reversed(side)]
     everywhere, sides = cut.get("flare", (0.0, 0.0))
@@ -415,56 +469,55 @@ def cut_hair(style, new, height, covered=False):
     lift, bulge = cut.get("lift", 0.09), cut.get("bulge", 0.115)
     if covered:
         lift, bulge = 0.7 * lift, 0.7 * bulge
-    carved_hair(new(), fringe + side + other, height, flare, sweep, lift, bulge, cut.get("tied", False), roll)
+    tied, crown = cut.get("tied", False), cut.get("crown")
+    wave = cut.get("wave", 0.0)
+    carved_hair(new(), fringe + side + other, height, flare, sweep, lift, bulge, tied, roll, crown, wave, cap)
+
+
+def cut_hair(style, new, height, covered=False, hatted=False):
+    """Everything of a carved haircut: the piece itself, then its tufts, tails and ties.
+    A fringe that is covered, by a cloth over the brow, is left out. Under any hat that sits on
+    the hair (hatted) there is no room for a second layer.
+    """
+    cut = CUTS[style]
+    layer(new, height, cut, OPEN_FRINGE if covered else cut["fringe"], covered, hatted and not covered)
+    if "over" in cut and not hatted:
+        # Shorter hair on top of it, that lies over its roots.
+        layer(new, height, {**cut, **cut["over"]}, cut["over"]["fringe"])
     if style in EXTRAS:
         EXTRAS[style](new, height)
 
 
 def quiff(new, height):
-    """The front rolls up and over to the right, and ends in a point."""
-    new().sweep(
-        [
-            (0.70, -0.50, 0.52, 0.12, 0.16),
-            (0.45, -0.72, 0.72, 0.21, 0.22),
-            (0.05, -0.76, 0.88, 0.27, 0.27),
-            (-0.38, -0.66, 0.98, 0.27, 0.30),
-            (-0.72, -0.50, 1.08, 0.20, 0.27),
-            (-0.94, -0.38, 1.22, 0.02, 0.05),
-        ],
-        12,
-        flutes=4,
-    )
-
-
-def tousled(new, height):
-    for foot, tip, w in (
-        ((0.05, -0.30, height), (0.62, -0.42, height + 0.62), 0.27),
-        ((0.42, 0.05, height - 0.08), (1.06, -0.02, height + 0.34), 0.27),
-        ((-0.35, 0.05, height), (-0.42, 0.10, height + 0.40), 0.25),
-        ((-0.72, 0.05, height - 0.35), (-1.24, 0.12, height - 0.16), 0.24),
-        ((0.84, 0.18, height - 0.55), (1.40, 0.30, height - 0.55), 0.24),
-        ((-0.10, 0.62, height - 0.20), (-0.20, 1.06, height + 0.14), 0.27),
-        ((0.35, 0.78, height - 0.55), (0.52, 1.36, height - 0.48), 0.26),
-        ((-0.52, 0.72, height - 0.70), (-0.80, 1.26, height - 0.78), 0.25),
+    """The fringe itself stands up from the forehead, in locks that bend over to one side."""
+    for x, y, z, tip, width in (
+        (0.52, -0.62, 0.60, (0.14, -0.62, height + 0.34), 0.40),
+        (-0.50, -0.62, 0.60, (-0.92, -0.62, height + 0.18), 0.38),
+        (0.22, -0.74, 0.62, (-0.26, -0.74, height + 0.44), 0.44),
+        (-0.18, -0.76, 0.62, (-0.72, -0.72, height + 0.42), 0.44),
+        (0.18, -0.30, height - 0.10, (-0.40, -0.20, height + 0.36), 0.42),
     ):
-        tuft(new, foot, tip, w, bend=(0, 0, 0.07))
-
-
-def shaggy(new, height):
-    for s in (-1, 1):
-        tuft(new, (s * 0.88, 0.12, 0.26), (s * 1.44, 0.10, 0.02), 0.22, bend=(0, 0, 0.09))
+        spike(new, (x, y, z), tip, width, swell=0.16)
 
 
 def pigtails(new, height):
     for s in (-1, 1):
         new("Accent").oval((s * 1.02, 0.34, -0.30), (0.13, 0.17, 0.17), 10, 6)
-        tuft(new, (s * 1.0, 0.36, -0.30), (s * 1.62, 0.40, -0.66), 0.27, bend=(0.0, 0, 0.12), flat=0.9)
+        tail = (
+            (1.00, 0.36, -0.27, 0.13),
+            (1.22, 0.38, -0.30, 0.29),
+            (1.42, 0.40, -0.50, 0.37),
+            (1.46, 0.40, -0.78, 0.33),
+            (1.37, 0.38, -1.02, 0.19),
+            (1.32, 0.37, -1.14, 0.02),
+        )
+        new().taper([(Vector((s * x, y, z)), r) for x, y, z, r in tail], 14, flat=0.9)
 
 
 def side_bows(new, height):
     for s in (-1, 1):
-        bow(new, (s * 1.08, 0.18, 0.12), 0.42, "Accent")
-        tuft(new, (s * 0.98, 0.34, 0.02), (s * 1.44, 0.46, -0.58), 0.27, bend=(s * 0.12, 0, 0), flat=0.9)
+        bow(new, (s * 1.10, 0.10, 0.20), 0.62, "Accent")
+        tuft(new, (s * 0.98, 0.34, 0.06), (s * 1.44, 0.46, -0.66), 0.34, bend=(s * 0.14, 0, 0), flat=0.9)
 
 
 def loops(new, height):
@@ -485,34 +538,75 @@ def loops(new, height):
         new().surface(ring, cyclic=True)
 
 
-def low_tail(new, height):
-    """A broad tail tied at the nape, wide enough to show on both sides of the face."""
+def full_tail(new, path):
+    """A broad tail behind the head, of five locks with grooves between them. path has its
+    (back, height, half width, half thickness) from the tie to the ends.
+    """
     rows = []
-    for z, w, d, y in (
-        (-0.22, 0.20, 0.14, 0.98),
-        (-0.32, 0.34, 0.20, 1.06),
-        (-0.52, 0.98, 0.30, 0.98),
-        (-0.78, 1.26, 0.34, 0.94),
-        (-1.00, 1.22, 0.32, 0.94),
-        (-1.16, 0.92, 0.24, 0.96),
-        (-1.24, 0.40, 0.12, 0.98),
-    ):
+    for i, (y, z, w, d) in enumerate(path):
+        (y0, z0, *_), (y1, z1, *_) = path[max(0, i - 1)], path[min(len(path) - 1, i + 1)]
+        away = Vector((0, z0 - z1, y1 - y0)).normalized()
         row = []
-        for i in range(28):
-            a = math.tau * i / 28
-            k = 1 + 0.05 * math.cos(7 * a) * step(-0.3, -0.8, z)
-            u, v = signed_pow(math.sin(a), 0.85), signed_pow(math.cos(a), 0.85)
-            row.append((w * k * u, y - d * k * v - 0.20 * u * u * step(-0.3, -0.8, z), z))
+        for j in range(48):
+            a = math.tau * j / 48
+            k = 1 + 0.12 * (abs(math.cos(2.5 * a)) ** 0.6 - 0.7) * min(1, i / 3)
+            row.append(Vector((w * k * math.sin(a), y, z)) + away * (d * k * math.cos(a)))
         rows.append(row)
     new().surface(rows)
-    new("Accent").oval((0, 1.10, -0.22), (0.38, 0.22, 0.13), 14, 8)
+
+
+def high_tail(new, height):
+    """Tied high at the back with a ribbon. It springs up from the knot and falls to the shoulders."""
+    path = (
+        (0.66, 0.80, 0.16, 0.16),
+        (0.84, 0.98, 0.20, 0.20),
+        (1.04, 1.14, 0.34, 0.30),
+        (1.32, 1.14, 0.46, 0.38),
+        (1.56, 0.90, 0.52, 0.40),
+        (1.66, 0.52, 0.52, 0.38),
+        (1.64, 0.10, 0.44, 0.32),
+        (1.56, -0.28, 0.30, 0.22),
+        (1.52, -0.56, 0.12, 0.10),
+        (1.52, -0.66, 0.02, 0.02),
+    )
+    full_tail(new, path)
+    tie = ((0.72, 0.86, 0.20), (0.77, 0.91, 0.31), (0.85, 0.99, 0.33), (0.91, 1.05, 0.30), (0.95, 1.09, 0.20))
+    new("Accent").taper([(Vector((0, y, z)), r) for y, z, r in tie], 16, facing=(0, -1, 1))
+    bow(new, (0.0, 0.72, height + 0.16), 0.50, "Accent", facing=(0, -1, 0))
+
+
+def low_tail(new, height):
+    """One full tail, tied low behind the head. It stands out far enough to show from above."""
+    path = (
+        (0.98, 0.16, 0.18, 0.16),
+        (1.16, 0.14, 0.30, 0.26),
+        (1.36, 0.04, 0.60, 0.40),
+        (1.54, -0.18, 0.90, 0.48),
+        (1.62, -0.48, 1.02, 0.50),
+        (1.58, -0.80, 0.98, 0.46),
+        (1.48, -1.08, 0.76, 0.36),
+        (1.38, -1.30, 0.42, 0.22),
+        (1.32, -1.42, 0.10, 0.06),
+    )
+    full_tail(new, path)
+    tie = [
+        (Vector((0, y, z)), r)
+        for y, z, r in (
+            (0.98, 0.17, 0.24),
+            (1.04, 0.17, 0.36),
+            (1.14, 0.15, 0.40),
+            (1.22, 0.13, 0.36),
+            (1.26, 0.12, 0.24),
+        )
+    ]
+    new("Accent").taper(tie, 18, facing=(0, 0, 1))
 
 
 def bun_tails(new, height):
     """Two round buns on top, and a long tail in a big bow behind each ear."""
     for s in (-1, 1):
         new().oval((s * 0.70, 0.10, height - 0.10), (0.36, 0.38, 0.34), 14, 8)
-        bow(new, (s * 1.06, 0.34, -0.02), 0.52, "Accent")
+        bow(new, (s * 1.14, 0.20, -0.02), 0.66, "Accent", facing=(s * 0.55, -0.84, 0))
         new().taper(
             [
                 (Vector((s * 1.02, 0.44, -0.02)), 0.14),
@@ -528,41 +622,6 @@ def bun_tails(new, height):
         )
 
 
-def upright(new, height):
-    """Tufts that stand straight up, the outer ones leaning out a little."""
-    for x, y, rise, w in (
-        (-0.62, -0.30, 0.44, 0.38),
-        (-0.20, -0.50, 0.56, 0.38),
-        (0.24, -0.50, 0.48, 0.38),
-        (0.64, -0.30, 0.54, 0.38),
-        (-0.56, 0.26, 0.50, 0.42),
-        (0.02, 0.12, 0.60, 0.46),
-        (0.58, 0.28, 0.46, 0.42),
-        (-0.24, 0.62, 0.40, 0.42),
-        (0.30, 0.62, 0.46, 0.42),
-    ):
-        foot = height * (1 - math.hypot(x, y) ** 2.4) ** (1 / 2.4) - 0.14
-        blunt(new, (x, y, foot), (x * 1.16, y * 1.12, height + rise), w)
-
-
-def spiked(new, height):
-    """Two tall spikes at the corners, and shorter ones between, behind and beside them."""
-    for foot, tip, w in (
-        ((-0.50, -0.20, height - 0.16), (-0.98, -0.34, height + 0.42), 0.36),
-        ((0.50, -0.20, height - 0.16), (0.98, -0.30, height + 0.46), 0.36),
-        ((-0.10, -0.42, height - 0.08), (-0.26, -0.70, height + 0.34), 0.32),
-        ((0.20, -0.30, height - 0.04), (0.34, -0.50, height + 0.40), 0.32),
-        ((-0.34, 0.34, height - 0.16), (-0.62, 0.70, height + 0.34), 0.42),
-        ((0.38, 0.38, height - 0.16), (0.66, 0.78, height + 0.28), 0.42),
-        ((-0.82, 0.02, 0.44), (-1.42, 0.06, 0.62), 0.30),
-        ((0.82, 0.02, 0.44), (1.42, 0.10, 0.58), 0.30),
-        ((-0.56, 0.62, 0.56), (-1.02, 1.12, 0.50), 0.38),
-        ((0.56, 0.62, 0.56), (0.98, 1.16, 0.44), 0.38),
-        ((0.02, 0.76, 0.62), (0.04, 1.40, 0.46), 0.42),
-    ):
-        tuft(new, foot, tip, w, bend=(0, 0, 0.05), flat=0.8)
-
-
 def sidewave(new, height):
     """The ends curl out and up again."""
     for x, y, z, dx, dy, dz, w in (
@@ -576,7 +635,7 @@ def sidewave(new, height):
 
 
 def half_up(new, height):
-    bow(new, (0.0, 1.06, 0.66), 0.58, "Accent", tails=0.9)
+    bow(new, (0.0, 1.14, 0.48), 0.58, "Accent", tails=0.9)
 
 
 def top_bun(new, height):
@@ -588,9 +647,27 @@ def top_bun(new, height):
 
 
 def flicked(new, height):
+    """The side locks themselves turn out at their ends."""
     for s in (-1, 1):
-        tuft(new, (s * 0.96, 0.02, -0.16), (s * 1.52, -0.04, -0.12), 0.20, bend=(0, 0, -0.07))
-        tuft(new, (s * 0.94, 0.16, -0.42), (s * 1.50, 0.16, -0.44), 0.21, bend=(0, 0, -0.08))
+        for lock in (
+            (
+                (0.92, -0.06, 0.40, 0.16),
+                (1.00, -0.04, 0.10, 0.28),
+                (1.08, -0.04, -0.14, 0.26),
+                (1.24, -0.06, -0.28, 0.18),
+                (1.42, -0.08, -0.30, 0.09),
+                (1.54, -0.10, -0.24, 0.012),
+            ),
+            (
+                (0.90, 0.28, 0.20, 0.16),
+                (0.98, 0.26, -0.18, 0.30),
+                (1.06, 0.26, -0.44, 0.28),
+                (1.22, 0.26, -0.60, 0.19),
+                (1.38, 0.28, -0.63, 0.10),
+                (1.50, 0.30, -0.58, 0.012),
+            ),
+        ):
+            new().taper([(Vector((s * x, y, z)), r) for x, y, z, r in lock], 12, flat=0.75, facing=(s, 0, 0.6))
 
 
 def parted(new, height):
@@ -617,7 +694,7 @@ def parted(new, height):
         """How much thicker it is at the back, to cover the hair below it."""
         side = step(94, 114, min(a, 360 - a))
         return side * (
-            0.05 * step(0.8, 0.2, z) + 0.06 * (lock(a) - 0.6) * step(0.5, -0.4, z) - 0.13 * step(0.0, -0.75, z)
+            0.05 * step(0.8, 0.2, z) + 0.11 * (lock(a) - 0.6) * step(1.0, 0.1, z) - 0.13 * step(0.0, -0.75, z)
         )
 
     rows = []
@@ -639,8 +716,9 @@ def parted(new, height):
         rows.append([(x * puff, y * puff, z + rise) for x, y, z in rows[13]])
     new().surface(rows)
     for s in (-1, 1):
-        tuft(new, (s * 0.90, 0.16, -0.12), (s * 1.50, 0.12, -0.20), 0.20, bend=(0, 0, -0.05))
-        tuft(new, (s * 0.84, 0.26, -0.34), (s * 1.36, 0.24, -0.46), 0.19, bend=(0, 0, -0.05))
+        # Broad, and lying over the hair: thin ones look like thorns.
+        tuft(new, (s * 0.92, 0.18, 0.06), (s * 1.34, 0.30, -0.36), 0.30, bend=(s * 0.12, 0, 0.02))
+        tuft(new, (s * 0.84, 0.34, -0.16), (s * 1.16, 0.48, -0.62), 0.28, bend=(s * 0.10, 0, 0))
 
 
 def sleek(new, height):
@@ -667,50 +745,6 @@ def veil(new, height):
         tuft(new, (s * 0.92, 0.22, -0.46), (s * 1.40, 0.24, -0.74), 0.23, bend=(0, 0, -0.12))
 
 
-def windswept(new, height):
-    """Long points that all lean the same way."""
-    for foot, tip, w in (
-        ((-0.10, -0.34, height - 0.06), (-0.84, -0.52, height + 0.24), 0.34),
-        ((0.44, -0.16, height - 0.12), (-0.02, -0.24, height + 0.34), 0.34),
-        ((0.05, 0.38, height - 0.10), (-0.60, 0.52, height + 0.28), 0.38),
-        ((0.62, 0.44, 0.62), (0.98, 0.72, height + 0.04), 0.34),
-        ((-0.84, -0.02, 0.26), (-1.52, -0.10, 0.20), 0.30),
-        ((-0.86, 0.20, -0.06), (-1.42, 0.24, -0.26), 0.27),
-        ((0.86, 0.02, 0.10), (1.50, 0.06, -0.06), 0.30),
-        ((0.56, 0.70, 0.34), (0.94, 1.08, -0.26), 0.40),
-        ((-0.44, 0.80, 0.40), (-0.92, 1.12, -0.16), 0.40),
-        ((0.10, 0.84, 0.30), (-0.14, 1.28, -0.30), 0.42),
-    ):
-        tuft(new, foot, tip, w, bend=(0, 0, 0.08), flat=0.8)
-
-
-def crested(new, height):
-    new().taper(
-        [
-            (Vector((0.16, -0.10, height - 0.12)), 0.42),
-            (Vector((0.00, -0.18, height + 0.20)), 0.35),
-            (Vector((-0.26, -0.26, height + 0.44)), 0.24),
-            (Vector((-0.54, -0.32, height + 0.56)), 0.12),
-            (Vector((-0.76, -0.36, height + 0.54)), 0.015),
-        ],
-        12,
-        flat=0.7,
-    )
-    for foot, tip, w in (
-        ((0.36, -0.10, height - 0.10), (0.92, -0.20, height + 0.16), 0.32),
-        ((0.10, 0.46, height - 0.16), (0.26, 0.98, height + 0.16), 0.38),
-        ((-0.40, 0.36, height - 0.14), (-0.88, 0.66, height + 0.10), 0.34),
-        ((-0.86, 0.02, 0.22), (-1.50, 0.00, 0.10), 0.29),
-        ((0.86, 0.02, 0.22), (1.52, 0.02, 0.12), 0.29),
-        ((-0.84, 0.22, -0.12), (-1.36, 0.28, -0.40), 0.27),
-        ((0.84, 0.22, -0.12), (1.38, 0.28, -0.38), 0.27),
-        ((0.46, 0.76, 0.40), (0.84, 1.12, -0.20), 0.40),
-        ((-0.46, 0.76, 0.40), (-0.86, 1.12, -0.22), 0.40),
-        ((0.0, 0.86, 0.28), (0.04, 1.28, -0.34), 0.42),
-    ):
-        tuft(new, foot, tip, w, bend=(0, 0, 0.07), flat=0.8)
-
-
 def curtain(new, height):
     for s in (-1, 1):
         new().taper(
@@ -729,21 +763,27 @@ def curtain(new, height):
 
 
 def bunches(new, height):
+    """A full bunch beside each ear, tied with a ribbon."""
     for s in (-1, 1):
-        new("Accent").oval((s * 0.96, 0.24, 0.24), (0.17, 0.21, 0.20), 12, 8)
-        profile = [
-            (z, w, w * 0.92, s * x, 0.22)
-            for z, w, x in (
-                (0.40, 0.16, 1.10),
-                (0.33, 0.28, 1.16),
-                (0.12, 0.38, 1.26),
-                (-0.10, 0.38, 1.28),
-                (-0.30, 0.28, 1.20),
-                (-0.44, 0.15, 1.10),
-                (-0.52, 0.03, 1.02),
-            )
-        ]
-        new().loft(profile, 16)
+        bow(new, (s * 1.16, 0.02, 0.16), 0.40, "Accent")
+        for lock in (
+            (
+                (0.98, 0.26, 0.24, 0.16),
+                (1.22, 0.26, 0.22, 0.34),
+                (1.42, 0.26, -0.02, 0.42),
+                (1.44, 0.24, -0.32, 0.36),
+                (1.36, 0.22, -0.58, 0.20),
+                (1.42, 0.20, -0.74, 0.02),
+            ),
+            (
+                (1.00, 0.36, 0.16, 0.14),
+                (1.16, 0.48, 0.02, 0.32),
+                (1.24, 0.54, -0.28, 0.34),
+                (1.14, 0.52, -0.58, 0.20),
+                (1.10, 0.52, -0.76, 0.02),
+            ),
+        ):
+            new().taper([(Vector((s * x, y, z)), r) for x, y, z, r in lock], 14, flat=0.9)
 
 
 def side_locks(new, height):
@@ -775,28 +815,25 @@ EXTRAS = {
     "parted": parted,
     "sleek": sleek,
     "veil": veil,
-    "windswept": windswept,
-    "crested": crested,
     "curtain": curtain,
     "bunches": bunches,
-    "upright": upright,
-    "spiked": spiked,
     "sidewave": sidewave,
     "halfup": half_up,
     "topbun": top_bun,
     "flicked": flicked,
     "quiff": quiff,
-    "tousled": tousled,
-    "shaggy": shaggy,
     "pigtails": pigtails,
     "bows": side_bows,
     "loops": loops,
     "lowtail": low_tail,
+    "ponytail": high_tail,
     "buntails": bun_tails,
 }
 CUTS["buntails"] = dict(fringe=PARTED_FRINGE, side=GATHERED_SIDE, bulge=0.07)
+CUTS.update(CROPS)
 CUTS.update(MORE_CUTS)
 EXTRAS.update(MORE_EXTRAS)
+EXTRAS.update(SPIKES)
 
 
 def tonsure(new, height):
