@@ -19,6 +19,7 @@ const MOVING = {
 	water_pool: "pool", water_flow: "flow", water_dribble: "dribble", water_puddle: "puddle", water_spring: "spring",
 	water_fall: "waterfall", water_fall_pool: "waterfall_pool", water_foam: "foam", steam: "steam", flag: "flag",
 };
+const SOIL = "soft_soil"; // of WorldTerrain's Grounds (world_terrain.cpp); its picture is in the ground's atlas
 const FINISHES = { set_glass: "glass", set_wood: "wood", set_metal: "metal", set_painted_metal: "painted_metal", set_stone: "stone" };
 const WALK_SPEED = { Walk: 1.45, Run: 1.25 }; // character_model.cpp
 const GROUND = [0.3, 0.42, 0.27];
@@ -120,6 +121,7 @@ export class Stage {
 		const model = new Model(gltf, character ? (item.person ?? { height: 1.5, width: 1, colours: {} }) : null);
 		model.indoors = item.group === "furniture" || variant.model.startsWith("interior/");
 		if (variant.mesh) model.only(variant.mesh);
+		await this.pictures(model.root);
 		if (variant.pieces) model.layOut();
 		this.paint(model.root, character ? (variant.model.startsWith("characters/generated/") ? "figure" : "person") : "thing", item.person?.colours ?? {});
 		if (item.person?.mount) {
@@ -132,6 +134,15 @@ export class Stage {
 	}
 
 	// -- paint --
+
+	/** Loads the ground's atlas, for a model that needs it. */
+	async pictures(root) {
+		let soil = false;
+		root.traverse((node) => (soil ||= node.material?.name === SOIL));
+		if (!soil) return;
+		this.atlas ??= new THREE.TextureLoader().loadAsync("meadow.png").then((texture) => Object.assign(texture, { flipY: false }));
+		this.meadow = stored(await this.atlas);
+	}
 
 	paint(root, kind, colours) {
 		root.updateMatrixWorld(true);
@@ -169,6 +180,7 @@ export class Stage {
 		const finish = name.split(".")[0];
 		const lighting = (shader, values, how) => this.shaders.material(`res://assets/lighting/${shader}.gdshader`, values, how);
 		if (MOVING[name]) return this.shaders.material(`res://assets/terrain/${MOVING[name]}.gdshader`);
+		if (name === SOIL) return this.shaders.material("res://assets/terrain/soil.gdshader", { meadow: this.meadow, ground_size: new THREE.Vector2(1, 1) });
 		let colour = name in colours ? new THREE.Color(colours[name]).toArray() : source.color.toArray(); // linear
 		const map = stored(source.map);
 		const maps = map ? { paint_map: map } : {};
