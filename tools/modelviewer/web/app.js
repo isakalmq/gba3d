@@ -42,7 +42,7 @@ function toCanvas(picture, canvas = document.createElement("canvas")) {
 }
 
 /** An item's original: its sprite, or its tiles on a map with some of what is round them; null without either. */
-function original(item, { direction = "south", walking = false, place = item.places[0], variant = item.variants[0] } = {}) {
+function original(item, { direction = "south", walking = false, place = placesOf(item)[0] ?? item.places[0], variant = item.variants[0] } = {}) {
 	if (!rom) return null;
 	if (item.gfx !== undefined) {
 		const own = variant?.sprite ?? {};
@@ -59,6 +59,53 @@ function fit(canvas, width, height, most = 99) {
 	const even = scale >= 1 ? Math.floor(scale * sharp) / sharp : scale;
 	canvas.style.width = `${canvas.width * even}px`;
 	canvas.style.height = `${canvas.height * even}px`;
+}
+
+// -- where: everywhere, a location (a town with its houses, a route, a cave) or one of its maps --
+
+const somewhere = () => $("location").value;
+const where = () => `${$("location").value}/${$("map").value}`;
+
+/** An item's places there, one a map: [map, x, y, w, h, how many on that map]. */
+function placesOf(item) {
+	if (!somewhere()) return item.places;
+	const map = $("map").value;
+	return item.places.filter(([at]) => (map ? site.maps[at][0] === map : site.maps[at][2] === somewhere()));
+}
+
+const countOf = (item) => placesOf(item).reduce((n, p) => n + p[5], 0);
+
+function timesHere(item) {
+	return somewhere() ? usage({ ...item, count: countOf(item), maps: placesOf(item).length }) : usage(item);
+}
+
+/** Fills the two pickers. `map` picks one map, by name. */
+function locate(place = "", map = "") {
+	const inside = site.maps.filter((m) => m[2] === place).map((m) => m[0]);
+	$("location").value = place;
+	$("map").replaceChildren(make("option", { value: "", textContent: "All its maps" }), ...inside.map((name) => make("option", { value: name, textContent: name.replaceAll("_", " ") })));
+	$("map").value = map;
+	$("map").hidden = inside.length < 2;
+	const address = new URL(location.href);
+	if (place) address.searchParams.set("at", map || place);
+	else address.searchParams.delete("at");
+	history.replaceState(null, "", address);
+}
+
+function fillLocations() {
+	const places = [...new Set(site.maps.map((m) => m[2]))];
+	const kinds = { "Towns and cities": / (Town|City)$/, Routes: /^Route /, "Other places": /./ };
+	const options = [make("option", { value: "", textContent: "Everywhere" })];
+	for (const [label, kind] of Object.entries(kinds)) {
+		const some = places.filter((p) => kind.test(p)).sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+		for (const p of some) places.splice(places.indexOf(p), 1);
+		options.push(make("optgroup", { label }, ...some.map((p) => make("option", { value: p, textContent: p }))));
+	}
+	$("location").replaceChildren(...options);
+	// ?at=Route 104 or ?at=OLDALE_TOWN_MART, as the map pages link here
+	const at = new URLSearchParams(location.search).get("at");
+	const map = site.maps.find((m) => m[0] === at || m[2] === at);
+	locate(map?.[2], map?.[0] === at && site.maps.filter((m) => m[2] === map[2]).length > 1 ? at : "");
 }
 
 // -- the list --
@@ -106,6 +153,8 @@ async function drawCard(card) {
 
 function drawOriginal(card) {
 	const pane = card.querySelector(".original");
+	card.where = where();
+	card.querySelector("small").textContent = timesHere(card.item);
 	const drawn = original(card.item);
 	if (!drawn) return void (pane.textContent = card.item.places.length || card.item.gfx !== undefined ? "Needs the ROM" : "No original");
 	const canvas = toCanvas(drawn[0].picture);
@@ -118,7 +167,7 @@ function cardOf(item) {
 	const card = make("button", { className: "card", item });
 	card.append(
 		make("div", { className: "pair" }, make("div", { className: "original" }), make("div", { className: "ours", textContent: item.variants.length ? "" : "No model yet" })),
-		make("div", { className: "about" }, make("strong", { textContent: item.name }), make("small", { textContent: usage(item) })),
+		make("div", { className: "about" }, make("strong", { textContent: item.name }), make("small", { textContent: timesHere(item) })),
 	);
 	card.onclick = () => (location.hash = encodeURIComponent(item.id));
 	drawOriginal(card);
@@ -132,6 +181,7 @@ let shown = [];
 function list() {
 	const words = $("search").value.toLowerCase().split(/\s+/).filter(Boolean);
 	const keep = (item) => {
+		if (somewhere() && !placesOf(item).length) return false;
 		if (state.group !== "all" && item.group !== state.group) return false;
 		if ($("show").value === "commented" && !comments.of(item.id).length) return false;
 		if ($("show").value === "missing" && item.variants.length) return false;
@@ -139,13 +189,14 @@ function list() {
 		return words.every((w) => text.includes(w.replaceAll("_", " ")));
 	};
 	// the player is always on screen
-	const rank = (item, key) => (item.person?.player ? Infinity : item[key]);
+	const rank = (item, key) => (item.person?.player ? Infinity : key === "count" ? countOf(item) : placesOf(item).length);
 	const by = $("sort").value;
 	const order = by === "name" ? (a, b) => a.name.localeCompare(b.name) : (a, b) => (rank(b, by) === rank(a, by) ? a.name.localeCompare(b.name) : rank(b, by) - rank(a, by));
 	shown = site.items.filter(keep).sort(order);
 	$("list").replaceChildren(...shown.map((item) => {
 		if (!cards.has(item.id)) cards.set(item.id, cardOf(item));
 		const card = cards.get(item.id);
+		if (card.where !== where()) drawOriginal(card);
 		card.querySelector(".badge")?.remove();
 		const said = comments.of(item.id).length;
 		if (said) card.querySelector(".about").append(make("span", { className: "badge", textContent: said, title: `${said} comments` }));
@@ -181,10 +232,11 @@ function route() {
 function open(item) {
 	scrollTo(0, 0);
 	$("name").textContent = item.name;
-	$("where").textContent = usage(item);
+	const places = placesOf(item);
+	$("where").textContent = somewhere() ? `${timesHere(item)} (${usage(item).toLowerCase()} in all)` : usage(item);
 	$("comment").value = "";
-	$("place").replaceChildren(...item.places.map(([map, x, y], i) => make("option", { value: i, textContent: `${site.maps[map][0].replaceAll("_", " ")} (${x}, ${y})` })));
-	$("place").hidden = item.gfx !== undefined || item.places.length < 1;
+	$("place").replaceChildren(...places.map(([map, x, y], i) => make("option", { value: i, textContent: `${site.maps[map][0].replaceAll("_", " ")} (${x}, ${y})` })));
+	$("place").hidden = item.gfx !== undefined || places.length < 1;
 	$("variant").replaceChildren(...item.variants.map((v, i) => make("option", { value: i, textContent: v.label })));
 	$("variant").hidden = item.variants.length < 2;
 	state.move = "Idle";
@@ -223,7 +275,7 @@ let film = null; // the original's pictures, with when each is shown
 
 function showOriginal() {
 	const { item, move: going, variant } = state;
-	film = original(item, { walking: going !== "Idle", place: item.places[$("place").value || 0], variant });
+	film = original(item, { walking: going !== "Idle", place: placesOf(item)[$("place").value || 0], variant });
 	$("original").hidden = false;
 	const canvas = $("sprite");
 	canvas.hidden = !film;
@@ -291,10 +343,18 @@ function sides() {
 function facts(item) {
 	const rows = [["Id", item.id], ["Files", sources(item).join("\n") || "No model yet"]];
 	if (item.note) rows.push(["Note", item.note]);
-	const maps = [...new Set(item.places.map((p) => site.maps[p[0]][0]))];
-	if (maps.length) rows.push(["Maps", maps.join(", ") + (item.maps > maps.length ? ` and ${item.maps - maps.length} more` : "")]);
+	const maps = item.places.flatMap(([map, , , , , times], i) => {
+		const [name, , , group, num] = site.maps[map];
+		const text = name.replaceAll("_", " ") + (times > 1 ? ` (${times})` : "");
+		return [i ? ", " : "", site.hasMaps ? make("a", { href: `maps/maps/${group}_${num}.html`, textContent: text }) : text];
+	});
+	if (maps.length) rows.push(["Maps", maps]);
 	rows.push(["Build", site.revision]);
-	$("facts").replaceChildren(...rows.flatMap(([name, text]) => [make("dt", { textContent: name }), make("dd", { textContent: text })]));
+	$("facts").replaceChildren(...rows.flatMap(([name, what]) => {
+		const value = make("dd");
+		value.append(...[what].flat());
+		return [make("dt", { textContent: name }), value];
+	}));
 }
 
 // -- drawing it, as long as it is open --
@@ -456,6 +516,8 @@ function wire() {
 	$("groups").append(...Object.entries(GROUPS).map(([value, textContent]) => make("button", { value, textContent, onclick: () => { state.group = value; list(); } })));
 	$("angles").append(...Object.entries(ANGLES).map(([value, { label }]) => make("button", { value, textContent: label, onclick: () => look(value) })));
 	$("search").oninput = $("sort").onchange = $("show").onchange = list;
+	$("location").onchange = () => (locate($("location").value), list());
+	$("map").onchange = () => (locate($("location").value, $("map").value), list());
 	$("rom-file").onchange = chooseRom;
 	$("back").onclick = () => (location.hash = "");
 	$("previous").onclick = () => step(-1);
@@ -483,9 +545,12 @@ async function start() {
 	let shaders;
 	[site, shaders] = await Promise.all([read("catalogue.json"), read("shaders.json")]);
 	const found = await findRom((buffer) => !Rom.problem(buffer, site.rom));
+	site.hasMaps = (await fetch("maps/maps.js", { method: "HEAD" }).catch(() => null))?.ok;
+	$("to-maps").hidden = !site.hasMaps;
 	stage = new Stage(shaders);
 	window.viewer = { stage, site, state }; // for tests and the console
 	wire();
+	fillLocations();
 	if (found) rom = new Rom(found, site.rom);
 	list();
 	route();

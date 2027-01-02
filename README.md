@@ -146,6 +146,9 @@ make maps ROM=build/emerald.gba MAPS=ROUTE112 3D=1   # also render them in 3D (n
 make maps                                       # demo from a tiny built-in fake ROM
 ```
 
+The published one, beside the model viewer, shows the same pages next to the 3D renders without holding
+anything of the ROM ([docs/model-viewer.md](docs/model-viewer.md#the-map-tool)).
+
 Each map page draws the real graphics plus toggleable layers: walkable (incl. surfable,
 ledges), elevation, behaviours, metatile id, coordinates and grid; pan, zoom, hover for tile
 details, and a map switcher. A Metatiles mode shows every metatile of the map's tilesets

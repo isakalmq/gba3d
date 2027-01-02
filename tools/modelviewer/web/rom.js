@@ -156,6 +156,31 @@ export class Rom {
 		return this.tilesets.get(address);
 	}
 
+	/** The whole map whose MapLayout is at `layout`, and what its two tilesets say about their metatiles:
+	 *  the blocks (metatile, collision and elevation) row by row, and an attribute by metatile id. */
+	layout(layout) {
+		const width = this.u32(layout), height = this.u32(layout + 4), blocks = this.u32(layout + 12);
+		const tables = [16, 20].map((at) => this.u32(this.u32(layout + at) + 16));
+		return {
+			blocks: Array.from({ length: width * height }, (_, i) => this.u16(blocks + 2 * i)),
+			attribute: (id) => this.u16(id < PRIMARY_METATILES ? tables[0] + 2 * id : tables[1] + 2 * (id - PRIMARY_METATILES)),
+		};
+	}
+
+	/** Metatiles of a map's tilesets side by side, `columns` in a row. */
+	sheet(layout, ids, columns) {
+		const out = picture(columns * METATILE, Math.ceil(ids.length / columns) * METATILE);
+		const sets = [this.tileset(this.u32(layout + 16)), this.tileset(this.u32(layout + 20))];
+		const back = sets[0].palettes;
+		ids.forEach((id, i) => {
+			const x = (i % columns) * METATILE, y = Math.floor(i / columns) * METATILE;
+			for (let p = 0; p < METATILE * METATILE; p++)
+				out.data.set([back[0], back[1], back[2], 255], 4 * ((y + (p >> 4)) * out.width + x + (p & 15)));
+			this.metatile(out, x, y, id, sets);
+		});
+		return out;
+	}
+
 	/** The map whose MapLayout is at `layout`, from tile (x, y), w x h tiles; the border past its edges. */
 	map(layout, x, y, w, h) {
 		const out = picture(w * METATILE, h * METATILE);

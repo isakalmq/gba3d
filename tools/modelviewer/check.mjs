@@ -1,16 +1,18 @@
 // Opens the built viewer in a headless Chrome and fails when something doesn't work there: a model that
-// doesn't load or draw, a shader of the game the page can't translate, the ROM picker, or the comments.
-//   node tools/modelviewer/check.mjs ROM [SITE]      (make viewer-check; CHROME=path names the browser)
+// doesn't load or draw, a shader of the game the page can't translate, the ROM picker, the comments, or the
+// map tool when it is built (alone with --only-maps).
+//   node tools/modelviewer/check.mjs ROM [SITE] [--only-maps]      (make viewer-check; CHROME=path names the browser)
 import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 
-const rom = process.argv[2];
-const site = process.argv[3] ?? fileURLToPath(new URL("../../build/viewer", import.meta.url));
+const onlyMaps = process.argv.includes("--only-maps");
+const [rom, folder] = process.argv.slice(2).filter((a) => a !== "--only-maps");
+const site = folder ?? fileURLToPath(new URL("../../build/viewer", import.meta.url));
 const PAGES = 3; // side by side
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".json": "application/json" };
 const problems = [];
 
 const server = createServer((request, answer) => {
@@ -103,12 +105,42 @@ async function visit() {
 	expect(report.indexOf("## Nurse") < report.indexOf("## Pokémon Center"), "the export isn't sorted by use");
 }
 
-const results = await Promise.all([visit(), ...Array.from({ length: PAGES }, (_, i) => everyModel(i))]);
+/** A map's page without a ROM, then with it: the 3D render, and the original with its layers beside it. */
+async function visitMap() {
+	if (!existsSync(join(site, "maps/maps.js"))) return onlyMaps ? problems.push("no map pages (make viewer-maps)") : console.log("viewer: no map pages to try (make viewer-maps)");
+	const page = await open();
+	const expect = (right, what) => right || problems.push(`the map page: ${what}`);
+	const shows = () => page.evaluate(() => {
+		const canvas = document.querySelector("#cv");
+		if (!canvas.width || !canvas.height) return [0, document.querySelector("#r3d img")?.naturalWidth ?? 0];
+		const { data } = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+		const colours = new Set();
+		for (let p = 0; p < data.length; p += 40) colours.add((data[p] << 16) | (data[p + 1] << 8) | data[p + 2]);
+		return [colours.size, document.querySelector("#r3d img")?.naturalWidth ?? 0];
+	});
+	await page.goto(`${address}maps/maps/0_10.html`);
+	await page.waitForFunction(() => document.querySelector("#r3d img")?.complete);
+	expect((await shows())[1] > 0, "no 3D render without a ROM");
+	expect((await page.locator("button[data-mode]").count()) === 1, "more than the 3D without a ROM");
+	await page.setInputFiles("#askrom input", rom);
+	await page.waitForFunction(() => document.querySelectorAll("button[data-mode]").length === 6 && document.querySelector("#r3d img")?.complete);
+	await page.waitForTimeout(500);
+	const [plain, render] = await shows();
+	expect(plain > 20 && render > 0, `the original or the render is missing beside the other (${plain} colours)`);
+	for (const layer of await page.locator("input[data-l]").all()) await layer.check();
+	expect((await shows())[0] > plain, "the layers draw nothing");
+	for (const mode of ["map", "metatiles", "types", "classify", "3d"]) await page.click(`button[data-mode="${mode}"]`);
+	await page.click("text=Models on this map");
+	await page.waitForFunction(() => window.viewer && document.querySelector("#location").value === "Oldale Town");
+}
+
+const models = onlyMaps ? [] : [visit(), ...Array.from({ length: PAGES }, (_, i) => everyModel(i))];
+const drew = (await Promise.all([visitMap(), ...models])).slice(2);
 await browser.close();
 server.close();
-problems.push(...results.slice(1).flatMap((r) => r.bad));
+problems.push(...drew.flatMap((r) => r.bad));
 if (problems.length) {
 	console.error([...new Set(problems)].join("\n"));
 	process.exit(1);
 }
-console.log(`viewer: ${results.slice(1).reduce((n, r) => n + r.drawn, 0)} models drawn, comments and ROM picker work`);
+console.log(onlyMaps ? "viewer: the map page works" : `viewer: ${drew.reduce((n, r) => n + r.drawn, 0)} models drawn, comments and ROM picker work`);

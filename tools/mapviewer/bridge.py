@@ -40,7 +40,7 @@ def maps(rom: bytes | str | Path) -> dict:
 
 def objects(rom: str | Path) -> dict:
     """What stands on every map of a ROM, as ObjectMap::find reads it: {"game_code", "maps": [{group,
-    num, name, map_type, layout, width, height, "objects": [{type, x, y, width, height, mirrored, piece}]}]}."""
+    num, name, section, map_type, layout, width, height, "objects": [{type, x, y, width, height, mirrored, piece}]}]}."""
     return run("objects", str(rom))
 
 

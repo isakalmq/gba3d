@@ -384,6 +384,78 @@ jobs:
           path: build/viewer
           retention-days: ${{ github.event_name == 'pull_request' && 30 || 90 }}
 
+  # The viewer's map tool (tools/mapviewer/published.py), which the site has at viewer/maps/: every map
+  # drawn by the client's 3D view, and pages that read the original from the visitor's ROM. About
+  # 150 MB, so a PR gets one only when it changes the tool itself; main always does. Nothing waits
+  # for it: pages-renders adds it to the site.
+  maps:
+    name: Map tool
+    if: github.event.action != 'closed' && !startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      made: ${{ steps.uploaded.outcome == 'success' }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Does this change the map tool?
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ -n "$BASE_SHA" ] && git diff --quiet "$(git merge-base "$BASE_SHA" HEAD)" HEAD -- \
+            tools/mapviewer tools/modelviewer/web; then
+            echo "build=false" >>"$GITHUB_OUTPUT"; echo "The map tool didn't change: none made."
+          else
+            echo "build=true" >>"$GITHUB_OUTPUT"
+          fi
+
+      - uses: ./.github/actions/setup
+        if: steps.scope.outputs.build == 'true'
+        with:
+          ccache: maps
+          ccache-fallback: web
+
+      # The newest import a web job kept: Godot then imports only what differs.
+      - uses: actions/cache/restore@v4
+        if: steps.scope.outputs.build == 'true'
+        with:
+          path: build/import.tar
+          key: import-newest
+          restore-keys: import-
+
+      - uses: ./.github/actions/rom
+        if: steps.scope.outputs.build == 'true'
+
+      - name: Build the client and import assets
+        if: steps.scope.outputs.build == 'true'
+        run: |
+          [ ! -f build/import.tar ] || tools/import_state.sh load build/import.tar .
+          make godot GODOT=godot
+
+      - name: Render the maps and build the tool
+        if: steps.scope.outputs.build == 'true'
+        run: make viewer viewer-maps GODOT=godot
+
+      - name: Try it in a browser
+        if: steps.scope.outputs.build == 'true'
+        run: make viewer-check ONLY_MAPS=1
+
+      - name: Check it holds no ROM
+        if: steps.scope.outputs.build == 'true'
+        run: python3 -I tools/check_no_rom.py build/viewer/maps
+
+      - name: Upload the map tool
+        id: uploaded
+        if: steps.scope.outputs.build == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gba3d-maps
+          path: build/viewer/maps
+          retention-days: ${{ github.event_name == 'pull_request' && 30 || 90 }}
+
   # Before and after pictures of the 3D view (tools/render_diff.py): a fixed set of maps
   # rendered by the PR's base and by the PR, compared pixel by pixel. The pictures go on the
   # PR's preview site (pr-N/renders/) and a comment on the PR lists the maps that changed.
@@ -574,14 +646,18 @@ jobs:
         with:
           token: ${{ github.token }}
 
-  # A PR's site again, once its before and after renders are there too, when it made some.
+  # The site again, once what takes longer is there too: a PR's before and after renders and its map
+  # tool, when it made some, and main's map tool, once main itself went live.
   pages-renders:
     name: Deploy the renders to GitHub Pages
-    needs: [web, viewer, renders]
+    needs: [web, viewer, renders, maps, pages, pages-checked]
     if: >-
-      !cancelled() && github.event_name == 'pull_request' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      needs.renders.outputs.drew == 'true' && needs.web.result == 'success'
+      !cancelled() && needs.web.result == 'success' && (
+        (github.event_name == 'pull_request' &&
+         github.event.pull_request.head.repo.full_name == github.repository &&
+         (needs.renders.outputs.drew == 'true' || needs.maps.outputs.made == 'true')) ||
+        (github.ref == 'refs/heads/main' && needs.maps.outputs.made == 'true' &&
+         (needs.pages.result == 'success' || needs.pages-checked.result == 'success')))
     runs-on: ubuntu-24.04
     permissions:
       actions: read
@@ -605,7 +681,8 @@ jobs:
         id: site
         with:
           token: ${{ github.token }}
-          renders: "true"
+          renders: ${{ needs.renders.outputs.drew == 'true' }}
+          maps: ${{ needs.maps.outputs.made == 'true' }}
 
   # Main when its files didn't pass on a PR: once every check has passed here.
   pages-checked:

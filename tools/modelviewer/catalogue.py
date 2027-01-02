@@ -14,6 +14,7 @@ import math
 import re
 import struct
 import sys
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -26,7 +27,6 @@ from rom import GameData, Rom  # noqa: E402
 
 ASSETS = ROOT / "godot/assets"
 DATA = ROOT / "native/data"
-EXAMPLES = 8  # places shown of each thing, every one on another map while there are enough
 GENERATED = "characters/generated/"
 # the look of the player's own sprites comes from the state they are in, not from a look of their own
 PLAYER_STATES = ("BRENDAN_", "MAY_", "RIVAL_")
@@ -61,7 +61,7 @@ class Item:
         out = {"id": self.id, "group": self.group, "name": self.name, "variants": self.variants}
         out["count"] = len(self.places)
         out["maps"] = len({p.map for p in self.places})
-        out["places"] = [[p.map, p.x, p.y, p.w, p.h] for p in spread(self.places)]
+        out["places"] = one_a_map(self.places)
         for key in ("gfx", "person", "note"):
             if value := getattr(self, key):
                 out[key] = value
@@ -70,13 +70,11 @@ class Item:
         return out
 
 
-def spread(places: list[Place]) -> list[Place]:
-    """A few of the places, from as many maps as there are: the first of each map, then the second..."""
-    by_map: dict[int, list[Place]] = {}
-    for p in places:
-        by_map.setdefault(p.map, []).append(p)
-    rounds = itertools.zip_longest(*by_map.values())
-    return list(itertools.islice((p for r in rounds for p in r if p), EXAMPLES))
+def one_a_map(places: list[Place]) -> list[list[int]]:
+    """For each map that has the thing: the map, its first place there and how many there are."""
+    counts = Counter(p.map for p in places)
+    first = {p.map: p for p in reversed(places)}
+    return [[m, first[m].x, first[m].y, first[m].w, first[m].h, n] for m, n in counts.items()]
 
 
 def title(name: str) -> str:
@@ -195,7 +193,10 @@ class Catalogue:
         items = self.people() + self.objects() + self.furniture()
         items += self.others()  # last: what none of those use
         return {
-            "maps": [[m["name"], m["layout"]] for m in self.maps],
+            "maps": [
+                [m["name"], m["layout"], m["section"].title().replace("'S", "'s"), m["group"], m["num"]]
+                for m in self.maps
+            ],
             "rom": {
                 "code": self.data.game_code,
                 "sprites": self.data.sym["gObjectEventGraphicsInfoPointers"],

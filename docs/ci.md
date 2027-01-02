@@ -16,11 +16,12 @@ builds.
 | `desktop` | PRs, main, tags | `make rom`, `make desktop`, a smoke run (the exported game boots the `RunningShoes` savestate in the 3D view under Xvfb for 300 frames and must exit cleanly with a picture on screen), the ROM check, and `gba3d-linux-x86_64.tar.gz` as an artifact (7 days) |
 | `web` | PRs, main, tags | `make godot`, `make web` (with Blender, for the lighter characters: [web.md](web.md)), the ROM check, and the export as an artifact: `gba3d-web` (kept 90 days) or, on a PR, `gba3d-web-preview` (30 days, exported with the "Web preview" preset) |
 | `viewer` | main, and PRs that change models, game data or the viewer | `make rom`, `make viewer` ([model-viewer.md](model-viewer.md)), `make viewer-check` (every model drawn in a headless Chrome), the ROM check, and the site as the artifact `gba3d-viewer` (main's 90 days, a PR's 30) |
+| `maps` | main, and PRs that change the map tool | the client, `make viewer viewer-maps` (every map rendered in 3D), the map page tried in a headless Chrome, the ROM check, and the artifact `gba3d-maps` (main's 90 days, a PR's 30). No other check waits for it |
 | `renders` | PRs that change `client/`, `native/`, `host/` or `godot/` | renders a set of outdoor maps in the 3D view with the PR's base and with the PR, both at once (`tools/render_diff.py`, three Godots a side, with the shaders' clock stopped so the pictures repeat exactly), compares them, uploads `gba3d-renders` (30 days) and comments the changed maps on the PR, linking the side-by-side pictures at `pr-N/renders/`. For information only: it never fails a PR for a changed picture |
 | `already` | main | looks up whether the merged files already passed on their PR (below) |
-| `passed` | PRs | when every job but `renders` passed, notes the files that did, as the artifact `passed-<git tree>` |
+| `passed` | PRs | when every job but `renders` and `maps` passed, notes the files that did, as the artifact `passed-<git tree>` |
 | `pages` | a PR once its web build and viewer are done (also when the viewer failed), and when it closes; main once they are done, if its files passed on the PR | puts the whole site together and deploys it (`.github/actions/deploy-site`, below), then comments the preview's and the viewer's links on the PR |
-| `pages-renders` | a PR, once its renders are done | the same deploy again, with the renders |
+| `pages-renders` | a PR once its renders and map tool are done, when it made either; main once its map tool is done and it went live | the same deploy again, with them |
 | `pages-checked` | main, when its files hadn't passed on a PR, once every job passed | the same deploy |
 | `release` | `v*` tags | checks both builds for the ROM again and publishes them as a GitHub Release: `gba3d-linux-x86_64.tar.gz` and `gba3d-web.zip` |
 
@@ -49,8 +50,8 @@ To release, tag main and push the tag: `git tag v0.1.0 && git push origin v0.1.0
 With "GitHub Actions" as its source, Pages replaces the whole site on every deploy, so the
 deploying jobs put it together each time (`.github/scripts/pages_site.py`): at the root the
 `gba3d-web` build of the newest run on main that passed (or whose files had, on their PR), and in `pr-N/` the newest
-`gba3d-web-preview` build of each open PR's branch. The model viewer goes next to each at `viewer/`. A closed PR's deploy leaves its preview
-out. A site may hold 1 GB and a build is about 100 MB, and a viewer 60 MB more, so only the
+`gba3d-web-preview` build of each open PR's branch. The model viewer goes next to each at `viewer/`, with the map tool in `viewer/maps/`. A closed PR's deploy leaves its preview
+out. A site may hold 1 GB and a build is about 100 MB, a viewer 60 MB more and a map tool 150 MB (the first thing left out of a PR's preview when space runs short), so only the
 most recently updated PRs (five to eight) get one; the comment says when a PR was left out.
 
 Previews are exported with the custom feature `preview`, which gives them their own

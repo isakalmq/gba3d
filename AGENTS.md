@@ -39,6 +39,7 @@ make tools-test                # the Python tools' tests (height solver, map vie
 make data-tool                 # build/native/tools/gba3d-data: the bridge's map reading for the Python tools
 make viewer SERVE=1            # the model viewer on http://localhost:8100 (docs/model-viewer.md)
 make check-data                # regenerate bpee.json, heights_bpee.json, windows_bpee.json and fail on a diff
+make viewer-maps               # the viewer's map tool: original maps beside 3D renders, every layer
 make lint                      # seconds, no build: AGENTS.md rules, ruff, clang-format/clang-tidy on what changed
 make check-fast                # lint + the bridge tests that need no ROM (about 15 s)
 make check                     # lint + every test and the Python tools' tests (needs make rom)

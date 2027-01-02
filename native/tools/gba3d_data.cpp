@@ -61,6 +61,12 @@ std::optional<OpenRom> open_rom(const char* path) {
     return std::nullopt;
 }
 
+/// The name the game shows for a map's place, such as "ROUTE 104" for the houses on it too.
+std::string section_name(const Data& data, int section) {
+    const auto at = static_cast<size_t>(section);
+    return at < data.map_sections.size() ? data.map_sections[at] : "MAPSEC_" + std::to_string(section);
+}
+
 int objects(const char* path) {
     auto opened = open_rom(path);
     if (!opened) return 1;
@@ -88,6 +94,7 @@ int objects(const char* path) {
         out["maps"].push_back({{"group", group},
                                {"num", num},
                                {"name", name},
+                               {"section", section_name(game->data, header->section)},
                                {"map_type", header->map_type},
                                {"layout", header->layout},
                                {"width", w},
@@ -121,21 +128,19 @@ int maps(const char* path) {
         Json border = Json::array();
         for (uint16_t b : grid->border)
             if (b != gen3::GridUndefined) border.push_back(b);
-        size_t sec = static_cast<size_t>(header->section);
-        out["maps"].push_back(
-            {{"group", group},
-             {"num", num},
-             {"name", name},
-             {"section", sec < d.map_sections.size() ? d.map_sections[sec] : "MAPSEC_" + std::to_string(sec)},
-             {"map_type", header->map_type},
-             {"layout_id", header->layout_id},
-             {"width", w},
-             {"height", h},
-             {"blocks", blocks},
-             {"behaviors", behaviors},
-             {"border", border},
-             {"primary", grid->primary_tileset},
-             {"secondary", grid->secondary_tileset}});
+        out["maps"].push_back({{"group", group},
+                               {"num", num},
+                               {"name", name},
+                               {"section", section_name(d, header->section)},
+                               {"map_type", header->map_type},
+                               {"layout_id", header->layout_id},
+                               {"width", w},
+                               {"height", h},
+                               {"blocks", blocks},
+                               {"behaviors", behaviors},
+                               {"border", border},
+                               {"primary", grid->primary_tileset},
+                               {"secondary", grid->secondary_tileset}});
         std::string key = hex(grid->primary_tileset) + "," + hex(grid->secondary_tileset);
         if (!out["attributes"].contains(key)) {
             out["attributes"][key] = reader.attributes(rom, header->layout);

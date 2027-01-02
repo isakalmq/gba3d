@@ -12,8 +12,11 @@
 <body>
 <header id="bar">
 	<h1>Models</h1>
+	<a id="to-maps" href="maps/" hidden>Maps</a>
 	<nav id="groups" aria-label="Kind"></nav>
 	<input id="search" type="search" placeholder="Search by name or map" aria-label="Search by name or map">
+	<label>Location <select id="location"></select></label>
+	<select id="map" aria-label="Map" hidden></select>
 	<label>Sort <select id="sort">
 		<option value="count">Most used</option>
 		<option value="maps">On most maps</option>

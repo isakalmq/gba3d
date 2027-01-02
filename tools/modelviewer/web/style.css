@@ -30,6 +30,7 @@ label select { color: var(--ink); }
 #bar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 16px; background: var(--page); border-bottom: 1px solid var(--line); }
 #groups, #angles, #moves { display: flex; flex-wrap: wrap; gap: 4px; }
 #search { flex: 1 1 180px; min-width: 0; }
+#location, #map { max-width: 240px; }
 #rom { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 12px 16px 0; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
 #none { padding: 40px 16px; text-align: center; color: var(--soft); }
 

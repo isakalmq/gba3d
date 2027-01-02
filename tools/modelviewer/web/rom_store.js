@@ -59,13 +59,15 @@ export async function findRom(right) {
 	return null;
 }
 
-/** Keeps the ROM for the next visit; without storage it is asked for again then. */
+/** Keeps the ROM for the next visit; whether it could. Without storage it is asked for again then. */
 export async function keepRom(buffer) {
 	try {
 		const db = await open(OWN);
 		await answer(db.transaction(STORE, "readwrite").objectStore(STORE).put(buffer, ROM));
 		db.close();
+		return true;
 	} catch (error) {
 		console.warn("the ROM wasn't kept:", error);
+		return false;
 	}
 }

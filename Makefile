@@ -163,11 +163,18 @@ maps: data-tool
 viewer: data-tool
 	python3 tools/modelviewer/build.py --rom $(or $(ROM),build/emerald.gba) $(if $(SERVE),--serve $(patsubst 1,,$(SERVE)))
 
-# Draws every model of the built viewer in a headless Chrome, and tries its ROM picker and comments.
+# The viewer's map tool, in build/viewer/maps: the original map beside the client's 3D renders, with
+# the map viewer's layers. Renders the maps that changed first (needs make client and make godot);
+# MAPS=NAME,GROUP.NUM limits the maps, JOBS=N how many run at once.
+viewer-maps: data-tool
+	GODOT=$(GODOT) python3 tools/mapviewer/published.py --rom $(or $(ROM),build/emerald.gba) $(if $(MAPS),--map $(MAPS)) $(if $(JOBS),--jobs $(JOBS))
+
+# Draws every model of the built viewer in a headless Chrome, and tries its ROM picker, its comments
+# and its map tool if that is built; ONLY_MAPS=1 tries just the map tool.
 viewer-check:
-	node tools/modelviewer/check.mjs $(or $(ROM),build/emerald.gba) build/viewer
+	node tools/modelviewer/check.mjs $(or $(ROM),build/emerald.gba) build/viewer $(if $(ONLY_MAPS),--only-maps)
 
 clean:
 	rm -rf build/viewer tools/modelviewer/node_modules build/native build/native-sanitize build/check-data build/client build/web-client build/web build/web-project build/web-characters build/desktop-client build/linux godot/bin
 
-.PHONY: all rom test test-sanitize data-tool tools-test check-data client-test lint check-fast check hooks client web-client web desktop-client desktop godot maps viewer viewer-check clean
+.PHONY: all rom test test-sanitize data-tool tools-test check-data client-test lint check-fast check hooks client web-client web desktop-client desktop godot maps viewer viewer-maps viewer-check clean

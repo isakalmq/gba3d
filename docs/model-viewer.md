@@ -7,7 +7,8 @@ the most used first, to compare them, turn them round and write down what to fix
 
 ```bash
 make viewer SERVE=1     # builds build/viewer and serves it on http://localhost:8100
-make viewer-check       # draws every model in a headless Chrome, tries the ROM picker and comments
+make viewer-maps        # adds the map tool, build/viewer/maps (needs make client and make godot)
+make viewer-check       # draws every model in a headless Chrome, tries the ROM picker, comments and map tool
 ```
 
 It needs Node, and a ROM (`make rom`, or `ROM=path`). A first build takes about ten seconds once
@@ -17,6 +18,8 @@ It needs Node, and a ROM (`make rom`, or `ROM=path`). A first build takes about 
 
 - **Sort and search** — "Most used" counts how often the game's maps have each thing. "Without a
   model" shows what is still missing.
+- **Location** — only what is in one place: a location as the game names it, with its rooms, or a
+  single map. The counts are then that place's. `?at=OLDALE_TOWN` opens it there.
 - **The original** — the page draws it from your own ROM, which it finds when the game was played
   in the same browser on the same site, or when it is served on this computer; otherwise it asks
   for it once. The ROM stays in the browser.
@@ -25,6 +28,23 @@ It needs Node, and a ROM (`make rom`, or `ROM=path`). A first build takes about 
 - **Comments** — kept in the browser, for all builds on the site together. "Comments" at the top
   writes them all out as Markdown to paste into a message to an agent: each model with its id, its
   files, where it is in the game, and every comment with the angle it was written from.
+
+## The map tool
+
+`viewer/maps/` has every map: the original beside the client's own 3D render of it, zoomed and moved
+together, with the tile under the cursor marked in both. It is the map viewer of the
+[README](../README.md#map-viewer), so it has all its layers (walkable, elevation, behaviours, metatile
+ids, coordinates, grid, height roles, solved heights, ground classes) and its Metatiles, Tile types,
+Classify and 3D modes. Models and maps link to each other.
+
+The ROM's own contents are not in it: `tools/mapviewer/published.py` leaves the original's graphics
+and each map's tiles, elevations and behaviours out (walk classes, heights and ground classes, which
+are worked out from them, are there), and `web/published.js` reads them from the visitor's
+ROM with the viewer's `rom.js`. Without a ROM it shows only the 3D renders.
+
+`make viewer-maps` renders every map from five sides first, about two minutes with three Godots at
+once, and afterwards only when the client, the assets or the ROM changed. `MAPS=OLDALE_TOWN,0.1` makes
+just those. All of them are about 150 MB, nearly all renders (WebP).
 
 ## How it works
 
