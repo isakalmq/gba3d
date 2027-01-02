@@ -2,6 +2,9 @@
 // draw it and everything that runs into it (assets/terrain).
 #pragma once
 
+#include <map>
+#include <string>
+
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
@@ -28,12 +31,18 @@ public:
     /// The water's material (water.gdshader), null without water: reflections, and the coast
     /// ripples keep inside.
     const godot::Ref<godot::ShaderMaterial>& water() const { return water_; }
-    /// The ground's look for models standing in it (assets/terrain/ground.gdshader).
-    const godot::Ref<godot::ShaderMaterial>& ground() const { return ground_; }
+    /// The looks of the surfaces that run into the ground around them, by the name of their material in the
+    /// glb. Empty before the first map whose ground is drawn.
+    using Grounded = std::map<std::string, godot::Ref<godot::ShaderMaterial>>;
+    Grounded grounded() const;
 
 private:
+    /// The ground's textures, for the terrain and everything that runs into it.
+    void set_ground(const WorldPlan& plan, const emerald::MapGrid& grid, godot::Vector3 world_offset);
+
     godot::Node* node_ = nullptr;
-    godot::Ref<godot::ShaderMaterial> water_, terrain_, ground_;
+    /// ground_ is for a model that stands in the ground (ground.gdshader), puddle_ for a puddle in it.
+    godot::Ref<godot::ShaderMaterial> water_, terrain_, ground_, puddle_;
     /// The ground colours the materials read, one texel per quarter tile of the terrain's region.
     godot::Ref<godot::ImageTexture> ground_texture_;
 };

@@ -695,8 +695,8 @@ colour with a few pale lines and star glints, in the teal the game gives its fou
 rings run out from the foam where the streams land; the flow is a few plump streams with white strokes moving along the UVs, whose v is
 the time a drop takes to get there, so they speed up as they fall. The
 dribble is single drops that creep down the bowl's side and drip off. The pool draws a ring where
-each lands, on the same clock (`dribble.gdshaderinc`). `water_puddle` (`puddle.gdshader`) is the still, light
-blue water of the puddles, with a pale line along the bank. `water_spring` (`spring.gdshader`) is Lavaridge's hot
+each lands, on the same clock (`dribble.gdshaderinc`). `water_puddle` is a puddle with its bank
+(see [Puddles](#puddles)). `water_spring` (`spring.gdshader`) is Lavaridge's hot
 spring: the same, with rings where bubbles come up. `steam` (`steam.gdshader`) is the puffs over it, which rise,
 spread and break up with the four frames of the tileset's animation. `flag` (`flag.gdshader`) is no water but the
 cloth of the Battle Frontier's flags: it waves more towards its loose end, and the shader paints the emblem on it.
@@ -709,6 +709,23 @@ doesn't do. The brink reaches out over the end of the pool above with a thin she
 (`water_fall_pool`, `waterfall_pool.gdshader`), so the pool's colours turn into the fall's. At its two ends the
 shaders draw the pool's brown bank on over the edge, where it curves out into the cliff as in the game
 (`waterfall.gdshaderinc`; the bank is the water's own, `bank.gdshaderinc`).
+
+### Puddles
+
+A puddle's pieces (`overworld/puddle`) are flat squares, one per tile. Everything on them is drawn by
+`puddle_ground.gdshader`: the lawn of the terrain around it, which hangs over the bank in blades and is
+damp there, a strip of bare wet soil, and water that is clear at its rim and bluer further in. It mirrors a
+mild sky and, along the north, the grass of the bank. The look itself is in `puddle.gdshaderinc`.
+
+The outline comes from which tiles are puddles (`WorldPlan::puddles`, handed over as a texture), not from the
+meshes, so puddles that overlap at a corner join. It strays with a noise that stands still in the connected
+world: the bank runs on from tile to tile and no two puddles look the same. It keeps inside the
+puddle's tiles, and the lawn there is the ground carried out over the water (`WorldPlan::shore_rgba`), since a
+pond may start at the next tile.
+
+Like a ledge's grass, the material belongs to the terrain (`WorldTerrain::grounded`). Where no ground is drawn
+(Faraway Island, the model viewer) `puddle.gdshader` draws the same puddle up to its strip of soil, and
+takes the outline from the piece, which the mesh's UVs name.
 
 ### Reflections
 
@@ -740,7 +757,7 @@ In the weather where the game mirrors clouds in such water (Route 120's south, F
 drift over it here too: `WorldReflection::set_clouds` hands `Snapshot::clouds` to the water's shaders
 as global shader parameters (`project.godot`), and `mirrored_clouds` (`clouds.gdshaderinc`) draws
 them after the game's picture, as rounded puffs. `water.gdshader` shows them on the reflecting tiles,
-under the bank and behind the people mirrored, and `puddle.gdshader` in the puddles. They lie
+under the bank and behind the people mirrored, and `puddle.gdshaderinc` in the puddles. They lie
 on the map where the game has them, at the same moment, so a pond shows the same cloud in both
 pictures.
 

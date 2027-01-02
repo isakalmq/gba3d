@@ -20,6 +20,18 @@ namespace {
 
 const char* TerrainShader = "res://assets/terrain/terrain.gdshader";
 const char* GroundShader = "res://assets/terrain/ground.gdshader";
+const char* PuddleShader = "res://assets/terrain/puddle_ground.gdshader";
+
+/// Where the plan's puddles are, one texel per tile of the grid.
+Ref<ImageTexture> puddle_texture(const WorldPlan& plan, const MapGrid& grid) {
+    std::vector<uint8_t> texels(static_cast<size_t>(grid.width) * static_cast<size_t>(grid.height));
+    for (auto [x, y] : plan.puddles) {
+        const int bx = x + grid.offset, by = y + grid.offset;
+        if (bx >= 0 && by >= 0 && bx < grid.width && by < grid.height)
+            texels[static_cast<size_t>(by) * static_cast<size_t>(grid.width) + static_cast<size_t>(bx)] = 255;
+    }
+    return ImageTexture::create_from_image(image(texels, grid.width, grid.height, Image::FORMAT_R8));
+}
 
 }  // namespace
 
@@ -28,8 +40,13 @@ void WorldTerrain::clear(bool keep_node) {
     if (!keep_node) node_ = nullptr;
 }
 
+WorldTerrain::Grounded WorldTerrain::grounded() const {
+    if (ground_.is_null()) return {};
+    return {{"ledge_grass", ground_}, {"water_puddle", puddle_}};
+}
+
 void WorldTerrain::landscape(const MapGrid& grid, const std::string& map, Node3D* parent, bool enabled) {
-    for (const auto& material : {terrain_, ground_, water_})
+    for (const auto& material : {terrain_, ground_, puddle_, water_})
         if (material.is_valid()) material->set_shader_parameter("enhanced_shade", enabled);
     if (!enabled || !node_) return;
     auto* loader = ResourceLoader::get_singleton();
@@ -63,10 +80,62 @@ void WorldTerrain::landscape(const MapGrid& grid, const std::string& map, Node3D
     }
 }
 
+void WorldTerrain::set_ground(const WorldPlan& plan, const MapGrid& grid, Vector3 world_offset) {
+    const TerrainInput& tin = plan.terrain_input;
+    Ref<ImageTexture> coverage = ImageTexture::create_from_image(
+        image(plan.ground_coverage, 2 * tin.width, 2 * tin.height, Image::FORMAT_RGBA8));
+    if (ground_.is_null()) {
+        ground_.instantiate();
+        ground_->set_shader(ResourceLoader::get_singleton()->load(GroundShader));
+        puddle_.instantiate();
+        puddle_->set_shader(ResourceLoader::get_singleton()->load(PuddleShader));
+    }
+    ground_texture_ =
+        ImageTexture::create_from_image(image(plan.ground_rgba, 2 * tin.width, 2 * tin.height, Image::FORMAT_RGBA8));
+    ground_->set_shader_parameter("world_offset", world_offset);
+    puddle_->set_shader_parameter("world_offset", world_offset);
+    puddle_->set_shader_parameter("puddles", puddle_texture(plan, grid));
+    puddle_->set_shader_parameter("grid_offset", float(grid.offset));
+    Ref<Texture2D> meadow = ResourceLoader::get_singleton()->load("res://assets/terrain/meadow.png");
+    auto edge_texture = [&](const GroundEdges& e) {
+        return ImageTexture::create_from_image(image(e.texels, e.width, e.height, Image::FORMAT_RGBA8));
+    };
+    auto environment =
+        ImageTexture::create_from_image(image(plan.ground_environment, tin.width, 2 * tin.height, Image::FORMAT_RGBA8));
+    Ref<ImageTexture> edges = edge_texture(plan.ground_edges);
+    Ref<ImageTexture> shore_texture, shore_coverage, shore_edges;
+    if (water_.is_valid()) {
+        auto quarters = [&](const std::vector<uint8_t>& rgba) {
+            return ImageTexture::create_from_image(image(rgba, 2 * tin.width, 2 * tin.height, Image::FORMAT_RGBA8));
+        };
+        shore_texture = quarters(plan.shore_rgba);
+        shore_coverage = quarters(plan.shore_coverage);
+        shore_edges = edge_texture(plan.shore_edges);
+    }
+    Ref<ImageTexture> palette =
+        ImageTexture::create_from_image(image(plan.ground_palette, plan.palette_width, 4, Image::FORMAT_RGBA8));
+    for (const auto& material : {ground_, puddle_, terrain_, water_}) {
+        if (material.is_null()) continue;
+        material->set_shader_parameter("meadow", meadow);
+        material->set_shader_parameter("ground_environment", environment);
+        material->set_shader_parameter("ground_palette", palette);
+        const auto& tint = plan.sett_tint;
+        material->set_shader_parameter("sett_tint", Vector3(tint.r, tint.g, tint.b));
+        // the land's ground carried out over the water (WorldPlan::shore_rgba), and up to a pond's
+        // edge where a puddle lies beside it
+        const bool land = water_.is_valid() && (material == water_ || material == puddle_);
+        material->set_shader_parameter("ground_edges", land ? shore_edges : edges);
+        material->set_shader_parameter("coverage", land ? shore_coverage : coverage);
+        material->set_shader_parameter("ground_colours", land ? shore_texture : ground_texture_);
+        material->set_shader_parameter("ground_origin",
+                                       Vector2(static_cast<float>(tin.x0), static_cast<float>(tin.y0)));
+        material->set_shader_parameter("ground_size",
+                                       Vector2(static_cast<float>(tin.width), static_cast<float>(tin.height)));
+    }
+}
+
 void WorldTerrain::build(const WorldPlan& plan, const MapGrid& grid, Vector3 world_offset,
                          const Ref<Texture2D>& reflection, Node3D* parent) {
-    const TerrainInput& tin = plan.terrain_input;
-
     Ref<ShaderMaterial>& water = water_;
     if (plan.water) {
         water.instantiate();
@@ -94,52 +163,7 @@ void WorldTerrain::build(const WorldPlan& plan, const MapGrid& grid, Vector3 wor
             terrain_->set_shader(ResourceLoader::get_singleton()->load(TerrainShader));
         }
         terrain_->set_shader_parameter("world_offset", world_offset);
-        if (plan.ground_textures) {
-            Ref<ImageTexture> coverage = ImageTexture::create_from_image(
-                image(plan.ground_coverage, 2 * tin.width, 2 * tin.height, Image::FORMAT_RGBA8));
-            if (ground_.is_null()) {
-                ground_.instantiate();
-                ground_->set_shader(ResourceLoader::get_singleton()->load(GroundShader));
-            }
-            ground_texture_ = ImageTexture::create_from_image(
-                image(plan.ground_rgba, 2 * tin.width, 2 * tin.height, Image::FORMAT_RGBA8));
-            ground_->set_shader_parameter("world_offset", world_offset);
-            Ref<Texture2D> meadow = ResourceLoader::get_singleton()->load("res://assets/terrain/meadow.png");
-            auto edge_texture = [&](const GroundEdges& e) {
-                return ImageTexture::create_from_image(image(e.texels, e.width, e.height, Image::FORMAT_RGBA8));
-            };
-            auto environment = ImageTexture::create_from_image(
-                image(plan.ground_environment, tin.width, 2 * tin.height, Image::FORMAT_RGBA8));
-            Ref<ImageTexture> edges = edge_texture(plan.ground_edges);
-            Ref<ImageTexture> palette =
-                ImageTexture::create_from_image(image(plan.ground_palette, plan.palette_width, 4, Image::FORMAT_RGBA8));
-            for (const auto& material : {ground_, terrain_, water}) {
-                if (material.is_null()) continue;
-                material->set_shader_parameter("meadow", meadow);
-                material->set_shader_parameter("ground_environment", environment);
-                material->set_shader_parameter("ground_palette", palette);
-                const auto& tint = plan.sett_tint;
-                material->set_shader_parameter("sett_tint", Vector3(tint.r, tint.g, tint.b));
-                material->set_shader_parameter("ground_edges",
-                                               material == water ? edge_texture(plan.shore_edges) : edges);
-                if (material == water) {
-                    // the land's ground carried out over the water (WorldPlan::shore_rgba)
-                    material->set_shader_parameter(
-                        "coverage", ImageTexture::create_from_image(image(plan.shore_coverage, 2 * tin.width,
-                                                                          2 * tin.height, Image::FORMAT_RGBA8)));
-                    material->set_shader_parameter(
-                        "ground_colours", ImageTexture::create_from_image(image(plan.shore_rgba, 2 * tin.width,
-                                                                                2 * tin.height, Image::FORMAT_RGBA8)));
-                } else {
-                    material->set_shader_parameter("coverage", coverage);
-                    material->set_shader_parameter("ground_colours", ground_texture_);
-                }
-                material->set_shader_parameter("ground_origin",
-                                               Vector2(static_cast<float>(tin.x0), static_cast<float>(tin.y0)));
-                material->set_shader_parameter("ground_size",
-                                               Vector2(static_cast<float>(tin.width), static_cast<float>(tin.height)));
-            }
-        }
+        if (plan.ground_textures) set_ground(plan, grid, world_offset);
         if (!node_) {
             node_ = memnew(Node3D);
             node_->set_name("terrain");
@@ -161,6 +185,7 @@ void WorldTerrain::build(const WorldPlan& plan, const MapGrid& grid, Vector3 wor
         if (water.is_valid()) water->set_shader_parameter("contact_shade", mask);
         terrain_->set_shader_parameter("contact_shade", mask);
         ground_->set_shader_parameter("contact_shade", mask);
+        puddle_->set_shader_parameter("contact_shade", mask);
     }
 }
 

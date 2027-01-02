@@ -20,10 +20,6 @@ namespace gba3d {
 
 namespace {
 
-/// Materials of models (by name, as their glb has them) that are ground: drawn with the
-/// terrain's ground under them (ground.gdshader) instead, so they run into it.
-const std::set<std::string> GroundSurfaces = {"ledge_grass"};
-
 /// How much wider a heap gets as it falls apart.
 constexpr float HeapSpread = 0.3f;
 
@@ -38,7 +34,7 @@ std::string material_name(const Ref<Material>& m) {
 
 void WorldProps::build(const WorldPlan& plan, const WorldTerrain& terrain, Node3D* parent) {
     // models run into the ground only where the terrain is solved
-    const Ref<ShaderMaterial> ground = plan.ground.solved() ? terrain.ground() : Ref<ShaderMaterial>();
+    const auto ground = plan.ground.solved() ? terrain.grounded() : WorldTerrain::Grounded();
     for (const auto& s : plan.scenes) {
         Node3D* node = models_.instance(s.name);
         if (!node) continue;
@@ -52,7 +48,8 @@ void WorldProps::build(const WorldPlan& plan, const WorldTerrain& terrain, Node3
     build_batches(plan, terrain, ground, parent);
 }
 
-std::optional<WorldProps::Look> WorldProps::look_of(const WorldPlan::Batch& batch, const Ref<ShaderMaterial>& ground) {
+std::optional<WorldProps::Look> WorldProps::look_of(const WorldPlan::Batch& batch,
+                                                    const WorldTerrain::Grounded& ground) {
     const std::string& name = batch.name;
     if (name == "floor") return Look{box(Vector3(1, 0.2f, 1)), plain_material(Color(0.33f, 0.5f, 0.26f)), {}};
     if (name == "floor_dark") return Look{box(Vector3(1, 0.2f, 1)), plain_material(Color(0.24f, 0.38f, 0.2f)), {}};
@@ -70,8 +67,9 @@ std::optional<WorldProps::Look> WorldProps::look_of(const WorldPlan::Batch& batc
     return Look{painted(batch, m->mesh, ground), Ref<Material>(), m->local};
 }
 
-Ref<Mesh> WorldProps::painted(const WorldPlan::Batch& batch, const Ref<Mesh>& mesh, const Ref<ShaderMaterial>& ground) {
-    bool grounded = ground.is_valid();
+Ref<Mesh> WorldProps::painted(const WorldPlan::Batch& batch, const Ref<Mesh>& mesh,
+                              const WorldTerrain::Grounded& ground) {
+    bool grounded = !ground.empty();
     auto& cache = painted_[grounded];
     const std::string key = batch.rock ? batch.name + " of " + batch.rock->name : batch.name;
     if (auto it = cache.find(key); it != cache.end()) return it->second;
@@ -80,7 +78,7 @@ Ref<Mesh> WorldProps::painted(const WorldPlan::Batch& batch, const Ref<Mesh>& me
     for (int i = 0; i < copy->get_surface_count(); i++) {
         Ref<Material> m = copy->surface_get_material(i);
         const std::string name = material_name(m);
-        if (grounded && GroundSurfaces.contains(name)) copy->surface_set_material(i, ground);
+        if (auto in = ground.find(name); in != ground.end()) copy->surface_set_material(i, in->second);
         else if (batch.rock && RockSurfaces.contains(name))
             copy->surface_set_material(i, lighting_.rock(mesh, m, *batch.rock));
         else
@@ -91,7 +89,7 @@ Ref<Mesh> WorldProps::painted(const WorldPlan::Batch& batch, const Ref<Mesh>& me
     return copy;
 }
 
-void WorldProps::build_floats(const WorldPlan& plan, const Ref<ShaderMaterial>& ground, Node3D* parent) {
+void WorldProps::build_floats(const WorldPlan& plan, const WorldTerrain::Grounded& ground, Node3D* parent) {
     for (size_t i = 0; i < plan.floats.size(); i++) {
         const auto& f = plan.floats[i];
         auto part = [&](const char* mesh, const Xform& at) -> Node3D* {
@@ -112,7 +110,7 @@ void WorldProps::build_floats(const WorldPlan& plan, const Ref<ShaderMaterial>& 
     }
 }
 
-void WorldProps::build_heaps(const WorldPlan& plan, const Ref<ShaderMaterial>& ground, Node3D* parent) {
+void WorldProps::build_heaps(const WorldPlan& plan, const WorldTerrain::Grounded& ground, Node3D* parent) {
     for (const auto& heap : plan.heaps) {
         auto* mi = memnew(MeshInstance3D);
         Transform3D whole;
@@ -138,7 +136,7 @@ void WorldProps::update_heaps(const WorldPlan& plan, const Presentation& present
     }
 }
 
-void WorldProps::build_batches(const WorldPlan& plan, const WorldTerrain& terrain, const Ref<ShaderMaterial>& ground,
+void WorldProps::build_batches(const WorldPlan& plan, const WorldTerrain& terrain, const WorldTerrain::Grounded& ground,
                                Node3D* parent) {
     // one MultiMesh per kind of block / prop, so even large maps are a handful of draw calls.
     // Each batch is cut into square chunks of the world: Godot culls a MultiMesh as a whole,

@@ -3,19 +3,16 @@
 
     blender -b --factory-startup --python-exit-code 1 -P tools/blender/overworld/ground_patches.py
 
-  puddle     (0x0c8-0x0da) rounded, filling its tiles inside a thin bank of brown soil
+  puddle     (0x0c8-0x0da) rounded, filling its tiles: flat squares on which the shader draws the water,
+             its bank of wet soil and the grass over it (godot/assets/terrain/puddle.gdshaderinc)
   soil_bed   (0x14b-0x14d, 0x10b-0x10d, 0x113-0x115) where berries grow: a low bed that starts
              a little over half a tile in at the sides and ends in the south row's upper half.
              The game also has it half a tile lower (0x103-0x105 and Fortree's 0x293-0x29c):
              `nw_low` ... start in the lower half of their tiles, `sw_low` ... end there.
              Lilycove's corners (0x273, 0x275, 0x27b, 0x27d) fill their tiles: `nw_wide` ...
 
-Neither has a straight edge in the game: the puddle's bank steps in for a stretch of every tile,
-and the bed's fringe is ragged. Each tile's edge starts and ends on its line, so tiles still join.
-
-People walk over both, so they are nearly flat. The puddle's water is the material
-`water_puddle` (WorldLighting); its u is the distance from the bank, in tiles, which the levels
-of detail Godot makes of a flat mesh would lose: puddle.glb.import turns them off.
+The bed's fringe is ragged, as in the game. Each tile's edge starts and ends on its line, so tiles
+still join. People walk over both, so they are nearly flat.
 """
 
 import math
@@ -94,60 +91,34 @@ def upwards(points):
     return points if area > 0 else points[::-1]
 
 
-def build(patch, profile, colour_of, uvs=False):
+def build(patch, profile, colour_of):
     """Bands of ground along the edge, by a profile of (inset, height, share of the edge's
     unevenness), and the flat middle."""
-    faces = []  # (colour, points, u per point)
+    faces = []  # (colour, points)
     if patch.inside:
-        z, deep = profile[-1][1], profile[-1][0]
+        z = profile[-1][1]
         square = [(-0.5, -0.5, z), (0.5, -0.5, z), (0.5, 0.5, z), (-0.5, 0.5, z)]
-        faces.append((colour_of(len(profile) - 1), square, deep))
+        faces.append((colour_of(len(profile) - 1), square))
     else:
         for k, ((d0, z0, s0), (d1, z1, s1)) in enumerate(zip(profile, profile[1:], strict=False)):
             a, b = patch.edge(d0, s0), patch.edge(d1, s1)
             for i in range(len(a) - 1):
-                quad = [(*a[i], z0, d0), (*a[i + 1], z0, d0), (*b[i + 1], z1, d1), (*b[i], z1, d1)]
-                faces.append((colour_of(k), upwards(quad), None))
+                quad = [(*a[i], z0), (*a[i + 1], z0), (*b[i + 1], z1), (*b[i], z1)]
+                faces.append((colour_of(k), upwards(quad)))
         d, z, stray = profile[-1]
         rest = upwards([(*p, z) for p in patch.edge(d, stray) + patch.beyond()])
-        faces.append((colour_of(len(profile) - 1), rest, d))
+        faces.append((colour_of(len(profile) - 1), rest))
     parts = []
-    for colour in dict.fromkeys(id(c) for c, _, _ in faces):
-        own = [(c, p, d) for c, p, d in faces if id(c) == colour]
-        verts = [q for _, p, _ in own for q in p]
+    for colour in dict.fromkeys(id(c) for c, _ in faces):
+        own = [(c, p) for c, p in faces if id(c) == colour]
+        verts = [q for _, p in own for q in p]
         index, at = [], 0
-        for _, p, _ in own:
+        for _, p in own:
             index.append(range(at, at + len(p)))
             at += len(p)
-        ob = kit.from_pydata("patch", [v[:3] for v in verts], index, own[0][0])
-        if uvs and getattr(own[0][0], "name", "") == "water_puddle":
-            layer = ob.data.uv_layers.new(name="UVMap")
-            flat = [max(0.0, q[3] if d is None else d) for _, p, d in own for q in p]
-            for loop, u in zip(layer.data, flat, strict=True):
-                loop.uv = (u, 0.5)
+        ob = kit.from_pydata("patch", verts, index, own[0][0])
         parts.append(ob)
     return parts
-
-
-# Where along each tile's edge a puddle's bank steps in (on the straight part of a corner), and
-# which way it waves. A corner's edge runs from its west or east side to its north or south side.
-STEPS_IN = (
-    ((0.84, 1), (0.32, 1), (0.16, 1)),
-    ((0.36, -1), (0.5, 0), (0.66, 1)),
-    ((0.16, -1), (0.70, -1), (0.84, -1)),
-)
-
-
-def stepped_bank(row, column):
-    """A puddle's bank: one soft step inwards for about a third of the tile, as in the sprites,
-    at another place on each side, and a slight wave."""
-    at, wave = STEPS_IN[row][column]
-
-    def uneven(along):
-        step = math.exp(-(((along - at) / 0.10) ** 4)) * 0.055
-        return step + 0.010 * wave * math.sin(4 * math.pi * along)
-
-    return uneven
 
 
 def ragged_fringe(row, column):
@@ -165,22 +136,19 @@ def ragged_fringe(row, column):
 
 
 def puddle():
+    """Each piece is its tile as one flat square: the shader draws the bank on it. The UVs say where in
+    which piece a point is, two apart."""
     kit.reset()
-    soil = kit.Palette("puddle_bank", {"bank": "#8a605c", "wet": "#694654"}, rough=0.9)
-    bank, wet = soil["bank"], soil["wet"]
     water = kit.material("water_puddle", base="#73bdf6", rough=0.3)
-    # the bank rises out of the grass and dips to the water, whose u then runs from 0
-    edge = [(-0.07, -0.01), (-0.035, 0.03), (0.0, 0.012), (0.12, 0.012), (0.24, 0.012), (0.36, 0.012)]
-    profile = [(d, z, 1.0) for d, z in edge]
-    colours = [bank, wet, water, water, water, water]
+    square = [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)]
     pieces = []
     for row, names in enumerate(NAMES):
         for column, name in enumerate(names):
-            # the water fills its tiles, so that where two puddles meet corner to corner (Route 104)
-            # the banks beside a middle tile meet too
-            patch = Patch(row, column, (0, 0, 0, 0), 0.46, stepped_bank(row, column))
-            mesh = kit.join(build(patch, profile, lambda k: colours[k], uvs=True), name)
-            kit.apply_transforms(mesh)
+            mesh = kit.from_pydata(name, [(x, y, 0.012) for x, y in square], [range(4)], water)
+            layer = mesh.data.uv_layers.new(name="UVMap")
+            for loop, (x, y) in zip(layer.data, square, strict=True):
+                # glTF counts v from the top, as the tiles' rows do
+                loop.uv = (2 * column + 0.5 + x, 1 - (2 * row + 0.5 - y))
             pieces.append(mesh)
     kit.export(pieces, "puddle", out, blend)
 
