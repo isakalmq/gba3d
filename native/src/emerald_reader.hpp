@@ -30,6 +30,7 @@ private:
     void read_field_view(Snapshot& s, Frame& f, const Snapshot* prev) const;
     /// The objects on the map, and the player.
     void read_people(Snapshot& s, const Frame& f) const;
+    void read_field_effects(Snapshot& s, const Frame& f) const;   // what the game draws round them
     /// The field's message box, a phone call, the map pop-up, Fly and a field move's banner.
     void read_field_texts(Snapshot& s, const Frame& f, const Snapshot* prev) const;
     /// Yes/no, multichoice and the game's own menus over the field.

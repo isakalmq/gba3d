@@ -98,6 +98,8 @@ private:
     /// `offset` is the camera's place from the player.
     float shadow_reach(godot::Vector3 offset) const;
     godot::Vector3 camera_offset() const;
+    /// Follow the player, smoothly.
+    void update_camera(const Presentation& pres, const emerald::MapGrid* grid, double frame, double delta);
     /// Turn the light to the game's weather, or the debug mode's, and draw it.
     void update_weather(const emerald::MapGrid* grid, double delta);
     /// Mark the tile the inspector shows (GameSession::debug.picked).

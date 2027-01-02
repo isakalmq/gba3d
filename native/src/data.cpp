@@ -138,6 +138,18 @@ constexpr auto fields(Tag<File>) {
                       decode::Unread{"outdoor_map_types"}};
 }
 
+/// The maps by their numbers, which the file writes as "group.number".
+std::map<std::pair<int, int>, std::string> numbered(const std::map<std::string, std::string>& maps) {
+    std::map<std::pair<int, int>, std::string> out;
+    for (const auto& [number, name] : maps) {
+        int group = 0, num = 0;
+        if (std::sscanf(number.c_str(), "%d.%d", &group, &num) != 2)
+            throw std::runtime_error("game data: bad map key " + number);
+        out[{group, num}] = name;
+    }
+    return out;
+}
+
 /// The sprite templates that the file names, by their address.
 MarkData with_templates(File::Marks m, const Data& d) {
     for (const auto& [name, kind] : m.kinds) m.templates[d.symbol(name)] = kind;
@@ -190,12 +202,7 @@ Data Data::parse(std::string_view text) {
         d.ledge_jumps[d.movement_actions.at(std::string("JUMP_2_") + ways[i])] = Dirs[i];
         d.mount_jumps[d.movement_actions.at(std::string("JUMP_SPECIAL_") + ways[i])] = Dirs[i];
     }
-    for (const auto& [number, name] : file.maps_by_number) {
-        int group = 0, num = 0;
-        if (std::sscanf(number.c_str(), "%d.%d", &group, &num) != 2)
-            throw std::runtime_error("game data: bad map key " + number);
-        d.maps[{group, num}] = name;
-    }
+    d.maps = numbered(file.maps_by_number);
     for (const auto& [code, character] : file.characters) d.charset.chars[code.value] = character;
     for (const auto& [code, icon] : file.keypad_icons) d.charset.keypad_icons[code.value] = icon;
     for (const auto& name : file.callbacks) d.start_menu_callbacks.insert(d.symbol(name));
