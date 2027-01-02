@@ -49,6 +49,10 @@ and began with "Seamless tileable game ground texture":
         #dea46a, set flush in it, spread loosely and evenly with bare earth between them. Low in contrast. No
         plants, no big stones, no cracks, no ripples, no footprints.
         The picture repeated a small patch; that patch was laid out 9 x 10 times, for smaller pebbles.
+    bed_soil (the berry beds, soil.gdshader): of loose, freshly dug garden soil, a close-up seen straight
+        from above. Mauve-brown earth #9c7373 broken into soft crumbs and small rounded clods of uneven size,
+        about sixteen across the picture, lit tops #b58a84, darker damp hollows #6f4b55 between them, and a
+        few small pale crumbs #c9a299. No plants, no grass, no leaves, no cracks.
 
 Needs Pillow and numpy.
 """
@@ -76,6 +80,7 @@ CELLS = {
     "ripples": (4.0, 0, 1),
     "dug_soil": (4.0, 0, 1),
     "dirt_path": (3.2, 24, 1),
+    "bed_soil": (4.5, 40, 3),
 }
 
 

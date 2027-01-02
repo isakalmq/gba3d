@@ -207,7 +207,7 @@ constexpr auto names(Tag<TerrainStyle::Shape>) {
 }
 constexpr auto names(Tag<GroundLook::Pattern>) {
     return std::array{"plain", "herringbone",   "cobbles",       "quay",    "fine_gravel", "diamond_setts", "turf",
-                      "ash",   "loose_cobbles", "trodden_grass", "ripples", "dug_soil",    "dirt_path"};
+                      "ash",   "loose_cobbles", "trodden_grass", "ripples", "dug_soil",    "dirt_path",     "bed_soil"};
 }
 constexpr auto fields(Tag<GroundClass>) {
     using G = GroundClass;

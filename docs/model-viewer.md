@@ -62,7 +62,8 @@ just those. All of them are about 60 MB, mostly renders: AVIF
 - **The look** — the page runs the game's own shaders: `web/godot_shader.js` turns the `.gdshader`
   files into three.js materials and adds the light as Godot's Compatibility renderer does. Which
   material gets which shader, and the sun's and sky's colours, are written again in `web/stage.js`
-  after `client/src/world_lighting.cpp` and `character_model.cpp`: change both together. Contact
+  after `client/src/world_lighting.cpp`, `world_terrain.cpp` (the berry beds' soil) and
+  `character_model.cpp`: change both together. Contact
   shadows, reflections and weather are not there.
 
 A shader that uses a Godot built-in the page doesn't know fails `make viewer-check`; add it to

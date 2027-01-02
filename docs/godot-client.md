@@ -606,10 +606,15 @@ light. Games without a height table default to daylight outside modelled rooms.
   around the class's colour (`turf`). They are the alpha of the meadow atlas, `meadow.png`, which
   `tools/turf_texture.py` makes from a generated picture. The water's shader draws the ground too and
   a browser may have only 16 texture units, so the blades don't get a texture of their own.
-- The *painted* patterns (`ash`, `loose_cobbles`, `trodden_grass`, `ripples`, `dug_soil`, `dirt_path`) are
+- The *painted* patterns (`ash`, `loose_cobbles`, `trodden_grass`, `ripples`, `dug_soil`, `dirt_path`,
+  `bed_soil`) are
   pictures in the lower half of the same atlas, which has eight cells. Each repeats every four tiles and
   keeps only its light and dark around the class's colour (`painted` in `ground.gdshaderinc`). `tools/ground_textures.py` puts a
   generated picture in its cell; its docstring says how to add a ground.
+- The beds berries grow in are models (`overworld/soil_bed`), whose material `soft_soil` is drawn by
+  `soil.gdshader`: the painted `bed_soil`, crumbly in some places and smooth in others, with the edge cut
+  out in the shape of the lawn's blades (`grass_fringe`), so that the lawn under it hangs over the earth.
+  `WorldTerrain::grounds` lists the materials of models that are drawn with the ground around them.
 - The `cobbles` pattern (Slateport's streets) lays its stones as the artwork does, with a row of upright
   ones along the lawn and a big one in each inside corner. `ground_pieces.cpp` picks each quarter tile's
   piece by the tiles around it, and `tools/cobble_pieces.py` draws the pieces from the game's metatiles into

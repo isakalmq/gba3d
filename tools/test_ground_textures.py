@@ -29,7 +29,8 @@ class GroundTextureTests(unittest.TestCase):
 
     def test_cells_match_shader_order_and_leave_other_pixels_alone(self):
         self.assertEqual(
-            list(ground.CELLS), ["ash", "loose_cobbles", "trodden_grass", "ripples", "dug_soil", "dirt_path"]
+            list(ground.CELLS),
+            ["ash", "loose_cobbles", "trodden_grass", "ripples", "dug_soil", "dirt_path", "bed_soil"],
         )
         self.assertLessEqual(len(ground.CELLS), ground.COBBLE_CELL)
         self.assertEqual(ground.COBBLE_CELL, 7)

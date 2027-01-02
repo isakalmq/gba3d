@@ -26,6 +26,23 @@ function cut(source, name) {
 	return [source.slice(0, start) + source.slice(end), source.slice(start, end)];
 }
 
+/** The shared source with only the functions `main` leads to: GLSL has no fwidth() in a vertex stage, even
+ * in a function that only the other stage calls. */
+function usedBy(main, shared) {
+	const functions = /^\w+ (\w+)\([^;{]*\)\s*\{(?:[^\n]*\}$|[\s\S]*?^\})/gm;
+	const found = [...shared.matchAll(functions)].map(([text, name]) => ({ text, name, used: false }));
+	const reach = (source) => {
+		for (const f of found)
+			if (!f.used && new RegExp(`\\b${f.name}\\(`).test(source)) {
+				f.used = true;
+				reach(f.text);
+			}
+	};
+	reach(main + shared.replace(functions, ""));
+	let i = 0;
+	return shared.replace(functions, (text) => (found[i++].used ? text : ""));
+}
+
 function defaultOf(type, count, hints, text) {
 	if (type === "sampler2D") return /hint_normal/.test(hints) ? flat(128, 128, 255) : /black|transparent/.test(hints) ? flat(0, 0, 0) : flat(255, 255, 255);
 	const numbers = (text?.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
@@ -86,8 +103,6 @@ const bool IN_SHADOW_PASS = false;
 #define TIME gd_time
 #define MODEL_MATRIX modelMatrix
 #define VIEW_MATRIX viewMatrix
-// a function both stages have may only be called in the other
-#define fwidth(x) (x)
 `;
 const VERTEX_MAIN = `
 void main() {
@@ -238,7 +253,7 @@ export class GodotShaders {
 			side: both ? THREE.DoubleSide : THREE.FrontSide,
 			transparent: transparent || /\bALPHA\s*=/.test(fragment),
 			depthWrite: !modes.has("depth_draw_never"),
-			vertexShader: VERTEX_HEAD + shared + (vertex || "void vertex() {}") + VERTEX_MAIN,
+			vertexShader: VERTEX_HEAD + usedBy(vertex, shared) + (vertex || "void vertex() {}") + VERTEX_MAIN,
 			fragmentShader: FRAGMENT_HEAD + shared + fragment + (light || BUILT_IN_LIGHT) + FRAGMENT_MAIN,
 		});
 		return material;
