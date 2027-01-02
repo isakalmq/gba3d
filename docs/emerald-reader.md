@@ -65,6 +65,20 @@ The generator reads all of these from the decomp. The ripple lies at the mover's
 pixels below the middle of their tile (`DoRippleFieldEffect`). The real-ROM tests walk and
 ride the Mach Bike over Route 104's beach and surf Petalburg's pond.
 
+## Bursts of water, dust and leaves
+
+The game draws these as sprites too (`src/field_effect_helpers.c`): ash coming off the grass or flying up round a hidden
+trainer, steam, splashes in puddles and round the feet of someone wading, dust or leaves where a jump lands, the grass
+opening under a step, deep sand, bubbles over seaweed, and the sparkles of berry trees and hidden things. `read_effects`
+finds them by their template and the animation they play, as some share a template: a splash in a puddle plays once,
+and one round someone wading goes on. `EFFECTS` in `tools/gen_emerald_data.py` lists them, and the generator reads from
+the decomp how far below the middle of its tile each is drawn (`bpee.json`'s `effects`).
+
+Left out, as they aren't something that flies off: long and short grass bending, the water of the hot spring, and
+Secret Power's pictures. The leaves of a tree being cut are left out as well, because their sprites aren't placed on the
+map but on the screen. The real-ROM tests (`rom_effects_tests.cpp`) walk through tall grass, ash, shallow water and
+puddles and jump off two ledges. The rest are only known from the decomp.
+
 ## Clouds in the water
 
 `WEATHER_SUNNY_CLOUDS` (Route 120 from y 61 on, and Faraway Island's entrance) mirrors three clouds in the

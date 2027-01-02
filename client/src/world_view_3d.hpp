@@ -39,6 +39,7 @@
 #include "world_ground.hpp"
 #include "world_lighting.hpp"
 #include "world_marks.hpp"
+#include "world_particles.hpp"
 #include "world_models.hpp"
 #include "world_people.hpp"
 #include "world_plan.hpp"
@@ -97,6 +98,8 @@ private:
     /// `offset` is the camera's place from the player.
     float shadow_reach(godot::Vector3 offset) const;
     godot::Vector3 camera_offset() const;
+    /// Follow the player, smoothly.
+    void update_camera(const Presentation& pres, const emerald::MapGrid* grid, double frame, double delta);
     /// Turn the light to the game's weather, or the debug mode's, and draw it.
     void update_weather(const emerald::MapGrid* grid, double delta);
     /// Mark the tile the inspector shows (GameSession::debug.picked).
@@ -112,6 +115,7 @@ private:
     WorldProps props_{models_, lighting_, doors_};
     WorldPeople people_{models_, lighting_};
     WorldMarks marks_;
+    WorldParticles particles_;
     WorldReflection reflection_;
     WorldWeather weather_;
     WeatherEase weather_ease_;

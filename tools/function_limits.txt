@@ -22,14 +22,13 @@ client/src/world_plan.cpp gba3d::Planner::place 21 18 2
 client/src/world_plan.cpp gba3d::Planner::style_water 19 17 2
 client/src/world_plan.cpp gba3d::bridge_decks 47 21 5
 client/src/world_terrain.cpp gba3d::WorldTerrain::build 89 14 5
-client/src/world_view_3d.cpp gba3d::WorldView3D::_process 44 17 1
 client/src/world_view_3d.cpp gba3d::WorldView3D::update_layer 68 17 1
 client/src/world_weather.cpp gba3d::WorldWeather::update 65 24 7
-native/src/data.cpp emerald::Data::parse 45 17 1
+native/src/data.cpp emerald::Data::parse 41 16 1
 native/src/data.hpp emerald::gen3::across 13 10 8
 native/src/decode.hpp emerald::decode::Reader::read 25 20 3
 native/src/emerald_reader.cpp emerald::EmeraldReader::decide_mode 25 18 3
-native/src/emerald_reader.cpp emerald::EmeraldReader::read 49 22 2
+native/src/emerald_reader.cpp emerald::EmeraldReader::read 43 21 2
 native/src/emerald_reader.cpp emerald::read_doors 37 24 5
 native/src/emerald_reader.cpp emerald::read_fly 33 16 3
 native/src/emerald_reader.cpp emerald::read_object 41 16 3

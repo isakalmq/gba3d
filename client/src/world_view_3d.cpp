@@ -87,6 +87,7 @@ void WorldView3D::_ready() {
     we->set_environment(env_);
     add_child(we);
     weather_.setup(this);
+    particles_.setup(this);
     tiles_ = memnew(Node3D);
     tiles_->set_name("Tiles");
     add_child(tiles_);
@@ -219,10 +220,19 @@ void WorldView3D::_process(double delta) {
     people_.update(*session, grid, ground_, frame, delta, this);
     marks_.update(session->snapshot().marks, static_cast<float>(frame - pres.frame()), grid, ground_, terrain_.water(),
                   this);
+    particles_.update(pres, frame, grid, ground_);
     reflection_.set_clouds(session->snapshot().clouds, static_cast<float>(frame - pres.frame()));
     doors_.update(pres, frame);
     if (plan_) props_.update_floats(*plan_, pres, frame), props_.update_heaps(*plan_, pres, frame);
+    update_camera(pres, grid, frame, delta);
+    update_weather(grid, delta);
+    update_pick_mark();
+    update_layer(delta);
+    if (on_screen) reflection_.update(camera_, sun_, zoom);
+    else reflection_.pause();
+}
 
+void WorldView3D::update_camera(const Presentation& pres, const MapGrid* grid, double frame, double delta) {
     if (const auto* pl = pres.player()) {
         TileVec pa = pl->at(frame);
         const auto& player = session->snapshot().player;
@@ -240,11 +250,6 @@ void WorldView3D::_process(double delta) {
     } else {
         camera_ready_ = false;
     }
-    update_weather(grid, delta);
-    update_pick_mark();
-    update_layer(delta);
-    if (on_screen) reflection_.update(camera_, sun_, zoom);
-    else reflection_.pause();
 }
 
 void WorldView3D::update_weather(const MapGrid* grid, double delta) {

@@ -194,6 +194,17 @@ struct GroundMark {
     int age = 0, life = 0, fade_from = 0;
 };
 
+/// A burst of water, dust, leaves... (EffectKind) that the game draws as a sprite, for as long as it does.
+struct FieldEffect {
+    EffectKind kind = EffectKind::Ash;
+    int sprite = 0;   // which of the game's sprites it is: another one may take its place later
+    /// The place it bursts from, in tiles (map coordinates), as objects' tiles are: the middle of a tile, or
+    /// between two at the feet of someone on the way.
+    float x = 0, y = 0;
+    /// Which step of its animation it is at, from 0. A splash round someone wading starts over as long as they do.
+    int step = 0;
+};
+
 /// The clouds the game mirrors in still water in some weather, drifting over the map. Each comes
 /// round again every `repeat_x` tiles across and `repeat_y` down, so there is one over water
 /// anywhere.
@@ -273,6 +284,7 @@ struct Snapshot {
     std::optional<SurfMount> surf_mount;
     /// Footprints, tire tracks and ripples on the field.
     std::vector<GroundMark> marks;
+    std::vector<FieldEffect> effects;
     CloudReflections clouds;
     Weather weather;
     /// The doors that aren't closed.

@@ -418,6 +418,58 @@
    "addr": 139512584,
    "size": 24
   },
+  "gFieldEffectObjectTemplate_Ash": {
+   "addr": 139512676,
+   "size": 24
+  },
+  "gFieldEffectObjectTemplate_AshPuff": {
+   "addr": 139515240,
+   "size": 24
+  },
+  "gFieldEffectObjectTemplate_AshLaunch": {
+   "addr": 139515340,
+   "size": 24
+  },
+  "gFieldEffectObjectTemplate_Splash": {
+   "addr": 139513588,
+   "size": 24
+  },
+  "gFieldEffectObjectTemplate_JumpSmallSplash": {
+   "addr": 139513656,
+   "size": 24
+  },
+  "gFieldEffectObjectTemplate_JumpBigSplash": {
+   "addr": 139513492,
+   "size": 24
+  },
+  "gFieldEffectObjectTemplate_GroundImpactDust": {
+   "addr": 139512992,
+   "size": 24
+  },
+  "gFieldEffectObjectTemplate_JumpTallGrass": {
+   "addr": 139513072,
+   "size": 24
+  },
+  "gFieldEffectObjectTemplate_TallGrass": {
+   "addr": 139512480,
+   "size": 24
+  },
+  "gFieldEffectObjectTemplate_SandPile": {
+   "addr": 139514228,
+   "size": 24
+  },
+  "gFieldEffectObjectTemplate_Bubbles": {
+   "addr": 139515468,
+   "size": 24
+  },
+  "gFieldEffectObjectTemplate_Sparkle": {
+   "addr": 139514668,
+   "size": 24
+  },
+  "gFieldEffectObjectTemplate_SmallSparkle": {
+   "addr": 139515528,
+   "size": 24
+  },
   "sCloudSpriteTemplate": {
    "addr": 139787128,
    "size": 24
@@ -2773,6 +2825,92 @@
   "track_flicker_from": 41,
   "track_frames": 57
  },
+ "effects": [
+  {
+   "template": "gFieldEffectObjectTemplate_Ash",
+   "animation": 0,
+   "kind": "ash",
+   "below": 0
+  },
+  {
+   "template": "gFieldEffectObjectTemplate_AshPuff",
+   "animation": 0,
+   "kind": "ash_burst",
+   "below": 0
+  },
+  {
+   "template": "gFieldEffectObjectTemplate_AshLaunch",
+   "animation": 0,
+   "kind": "steam_burst",
+   "below": 0
+  },
+  {
+   "template": "gFieldEffectObjectTemplate_Splash",
+   "animation": 0,
+   "kind": "puddle_splash",
+   "below": 4
+  },
+  {
+   "template": "gFieldEffectObjectTemplate_Splash",
+   "animation": 1,
+   "kind": "wading",
+   "below": 4
+  },
+  {
+   "template": "gFieldEffectObjectTemplate_JumpSmallSplash",
+   "animation": 0,
+   "kind": "small_splash",
+   "below": 4
+  },
+  {
+   "template": "gFieldEffectObjectTemplate_JumpBigSplash",
+   "animation": 0,
+   "kind": "big_splash",
+   "below": 0
+  },
+  {
+   "template": "gFieldEffectObjectTemplate_GroundImpactDust",
+   "animation": 0,
+   "kind": "landing_dust",
+   "below": 4
+  },
+  {
+   "template": "gFieldEffectObjectTemplate_JumpTallGrass",
+   "animation": 0,
+   "kind": "landing_leaves",
+   "below": 4
+  },
+  {
+   "template": "gFieldEffectObjectTemplate_TallGrass",
+   "animation": 0,
+   "kind": "tall_grass",
+   "below": 0
+  },
+  {
+   "template": "gFieldEffectObjectTemplate_SandPile",
+   "animation": 0,
+   "kind": "deep_sand",
+   "below": 6
+  },
+  {
+   "template": "gFieldEffectObjectTemplate_Bubbles",
+   "animation": 0,
+   "kind": "bubbles",
+   "below": -8
+  },
+  {
+   "template": "gFieldEffectObjectTemplate_Sparkle",
+   "animation": 0,
+   "kind": "growth_sparkle",
+   "below": -4
+  },
+  {
+   "template": "gFieldEffectObjectTemplate_SmallSparkle",
+   "animation": 0,
+   "kind": "glint",
+   "below": 0
+  }
+ ],
  "clouds": {
   "template": "sCloudSpriteTemplate",
   "step_timer": 0,

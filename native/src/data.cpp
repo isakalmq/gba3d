@@ -29,6 +29,11 @@ struct File : Data {
     struct Marks : MarkData {
         std::map<std::string, MarkKind> kinds;   // by the name of the template
     } marks_file;
+    struct Effect : EffectSprite {
+        std::string template_name;
+        int animation = 0;
+    };
+    std::vector<Effect> effects_file;
     struct Clouds : CloudData {
         std::string template_name;
     } clouds_file;
@@ -61,6 +66,11 @@ constexpr auto fields(Tag<File::Marks>) {
 }
 const char* invalid(const File::Marks& m) {
     return m.ripple_images.size() != m.ripple_frames.size() ? "needs a ripple picture for each frame" : nullptr;
+}
+constexpr auto fields(Tag<File::Effect>) {
+    using E = File::Effect;
+    return std::tuple{required("template", &E::template_name), required("animation", &E::animation),
+                      required("kind", &E::kind), required("below", &E::below)};
 }
 constexpr auto fields(Tag<File::Clouds>) {
     using C = File::Clouds;
@@ -116,6 +126,7 @@ constexpr auto fields(Tag<File>) {
                       required("fly_in_steps", &F::fly_in_steps),
                       required("hoenn_dex", &F::regional_dex),
                       required("ground_marks", &F::marks_file),
+                      required("effects", &F::effects_file),
                       required("clouds", &F::clouds_file),
                       required("weather", &F::weather),
                       required("surf_mount", &F::mount_file),
@@ -125,6 +136,18 @@ constexpr auto fields(Tag<File>) {
                       decode::Unread{"game"},   // these are the tools'
                       decode::Unread{"map_types"},
                       decode::Unread{"outdoor_map_types"}};
+}
+
+/// The maps by their numbers, which the file writes as "group.number".
+std::map<std::pair<int, int>, std::string> numbered(const std::map<std::string, std::string>& maps) {
+    std::map<std::pair<int, int>, std::string> out;
+    for (const auto& [number, name] : maps) {
+        int group = 0, num = 0;
+        if (std::sscanf(number.c_str(), "%d.%d", &group, &num) != 2)
+            throw std::runtime_error("game data: bad map key " + number);
+        out[{group, num}] = name;
+    }
+    return out;
 }
 
 /// The sprite templates that the file names, by their address.
@@ -179,16 +202,12 @@ Data Data::parse(std::string_view text) {
         d.ledge_jumps[d.movement_actions.at(std::string("JUMP_2_") + ways[i])] = Dirs[i];
         d.mount_jumps[d.movement_actions.at(std::string("JUMP_SPECIAL_") + ways[i])] = Dirs[i];
     }
-    for (const auto& [number, name] : file.maps_by_number) {
-        int group = 0, num = 0;
-        if (std::sscanf(number.c_str(), "%d.%d", &group, &num) != 2)
-            throw std::runtime_error("game data: bad map key " + number);
-        d.maps[{group, num}] = name;
-    }
+    d.maps = numbered(file.maps_by_number);
     for (const auto& [code, character] : file.characters) d.charset.chars[code.value] = character;
     for (const auto& [code, icon] : file.keypad_icons) d.charset.keypad_icons[code.value] = icon;
     for (const auto& name : file.callbacks) d.start_menu_callbacks.insert(d.symbol(name));
     d.marks = with_templates(file.marks_file, d);
+    for (const auto& e : file.effects_file) d.effects[{d.symbol(e.template_name), e.animation}] = e;
     d.clouds = file.clouds_file;
     d.clouds.sprite_template = d.symbol(file.clouds_file.template_name);
     d.surf_mount = file.mount_file;

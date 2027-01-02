@@ -706,13 +706,7 @@ Snapshot EmeraldReader::read(uint32_t frame, const Snapshot* prev) const {
     f.loading_map = is_map_load(d.symbols, f.cb2);
     read_field_view(s, f, prev);
     if (f.field_shown || f.cb2 == d.symbols.BattleMainCB2) read_people(s, f);
-    if (f.field_shown) {
-        s.marks = read_marks(mem, d, f.sb1);
-        s.clouds = read_clouds(mem, d, f.sb1);
-        s.weather = read_weather(mem, d);
-        auto player = std::find_if(s.objects.begin(), s.objects.end(), [](const ObjectInfo& o) { return o.is_player; });
-        if (player != s.objects.end()) s.surf_mount = read_surf_mount(mem, d, f.sb1, player->movement_dir);
-    }
+    if (f.field_shown) read_field_effects(s, f);
     if (f.in_overworld) s.doors = read_doors(mem, d, f.tasks, s, prev);
     read_field_texts(s, f, prev);
     read_menus(s, f);
@@ -758,6 +752,15 @@ void EmeraldReader::read_field_view(Snapshot& s, Frame& f, const Snapshot* prev)
             std::make_shared<FieldComposite>(compose(mem, ScanlineRegisters::read(mem, hblank_writes(mem, d)),
                                                      *s.field_reference, d.consts.FIELD_BGS, field_palettes));
     f.field_shown = f.in_overworld || f.battle_intro || s.field_composite;
+}
+
+void EmeraldReader::read_field_effects(Snapshot& s, const Frame& f) const {
+    s.marks = read_marks(mem, d, f.sb1);
+    s.effects = read_effects(mem, d, f.sb1);
+    s.clouds = read_clouds(mem, d, f.sb1);
+    s.weather = read_weather(mem, d);
+    auto player = std::find_if(s.objects.begin(), s.objects.end(), [](const ObjectInfo& o) { return o.is_player; });
+    if (player != s.objects.end()) s.surf_mount = read_surf_mount(mem, d, f.sb1, player->movement_dir);
 }
 
 void EmeraldReader::read_people(Snapshot& s, const Frame& f) const {

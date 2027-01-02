@@ -30,7 +30,7 @@ CPP_SUFFIXES = {".c", ".h", ".cpp", ".hpp"}
 # Views read the Presentation and the host's grid; they never touch the emulator.
 VIEWS = ["client/src/map_view_2d", "client/src/world_view_3d"] + [
     f"client/src/world_{part}"
-    for part in ("doors", "marks", "meshes", "models", "people", "props", "reflection", "rooms", "terrain")
+    for part in ("doors", "marks", "meshes", "models", "particles", "people", "props", "reflection", "rooms", "terrain")
 ]
 VIEW_FORBIDDEN_INCLUDES = {"host.hpp", "memory.hpp", "gbahost.h", "gba_video.hpp"}
 FILE_LINES_WARNING = 1000

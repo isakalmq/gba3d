@@ -19,6 +19,7 @@ client/          the client (C++, a GDExtension): make client builds godot/bin/l
   src/game_session.*   owns the emulator and the bridge's Host; one GBA frame per physics tick (60 Hz)
   src/presentation.*   shared visual state: interpolated positions between tiles
   src/floats.*         how what floats gives under the player (Pacifidlog's logs), part of Presentation
+  src/bursts.*         where water, dust and leaves fly up (Snapshot::effects), part of Presentation
   src/map_view_2d.*    the simple 2D view (also used as the minimap)
   src/world_view_3d.*  the optional 3D layer (WorldView3D: Godot has a World3D of its own): the camera,
                        when to rebuild the map, and the parts below
@@ -29,6 +30,7 @@ client/          the client (C++, a GDExtension): make client builds godot/bin/l
   src/world_rooms.*    rooms modelled piece by piece
   src/world_doors.*    the doors of placed models
   src/world_marks.*    footprints, tire tracks and ripples
+  src/world_particles.*  what flies from the bursts; particle_look.* how
   src/world_weather.*  rain and where it lands, ash, sandstorms, fog, bubbles; weather_look.* its looks
   src/world_reflection.*  the people mirrored in still water
   src/world_models.*   loading models, and world_meshes.* the plain meshes and materials
@@ -804,6 +806,23 @@ bubbles rise (`bubbles`: the ash's flakes, hollow, falling upwards).
 The debug panel's **Weather in 3D** button, or `weather:NAME` in a script (`rain`, `thunderstorm`, `downpour`,
 `shade`, `drought`, `ash`, `sandstorm`, `fog`, `underwater`, `game`), shows a weather anywhere, in the
 3D view only. It isn't kept for the next start.
+
+## Particles
+
+Where the game draws a burst of ash, water, dust or leaves (`Snapshot::effects`), the 3D view lets particles fly. `Bursts`
+(`src/bursts.*`, part of `Presentation`) notes the moment an effect begins and each step of its animation, and keeps it
+until the particles are down, which takes longer than the game shows its sprite. One that was there before the view
+was (a savestate) is past its start, so nothing flies.
+
+`ParticleLooks` (`src/particle_look.*`, no Godot, `make client-test`) says where each particle is at a moment. That follows
+from the burst and its age alone, so particles stop and run with the game's frames. `assets/particles/looks.json` holds
+the looks, for any game: a list of sprays for each kind of effect, each with a `shape` (`droplet`, `puff`, `leaf`, `bubble`,
+`star`), a `count`, and how they fly in tiles and seconds: from `radius` and `height`, `out` and `up`, with `fall` pulling them
+down and `drag` stopping them. `step` is the step of the game's animation they fly at, and `every` repeats it (the
+splashing round someone wading). Drops are gone once they are down; the rest come to lie on the ground.
+
+`WorldParticles` draws them all in one MultiMesh of quads that face the camera (`assets/particles/particles.gdshader` draws
+the shapes), 512 at most, and nothing at all while nothing flies.
 
 ## Footprints, tire tracks and ripples
 

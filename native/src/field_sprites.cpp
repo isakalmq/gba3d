@@ -115,6 +115,31 @@ std::vector<GroundMark> read_marks(Memory& mem, const Data& d, uint32_t sb1) {
     return out;
 }
 
+/// The bursts of water, dust and leaves (src/field_effect_helpers.c), among all the game's sprites: each is made
+/// from a template and plays one of its animations (Data::effects). The game hides the ash off the grass for the
+/// frames before the grass is clear, and any that are off its screen.
+std::vector<FieldEffect> read_effects(Memory& mem, const Data& d, uint32_t sb1) {
+    constexpr int Invisible = 4;
+    const Constants& c = d.consts;
+    std::vector<FieldEffect> out;
+    if (!in_wram(sb1)) return out;
+    const FieldSprites sprites(mem, d, sb1);
+    for (uint32_t sp : sprites.all()) {
+        const uint32_t anim = sp + static_cast<uint32_t>(c.SPRITE_ANIM);
+        const auto kind = d.effects.find({sprites.made_from(sp), mem.u8(anim)});
+        if (kind == d.effects.end() || (mem.u8(sp + static_cast<uint32_t>(c.SPRITE_FLAGS)) & Invisible)) continue;
+        FieldEffect e;
+        e.kind = kind->second.kind;
+        e.sprite = static_cast<int>(sp - d.symbols.gSprites) / c.SPRITE_SIZE;
+        const auto [x, y] = sprites.pixel(sp);
+        e.x = static_cast<float>(x - 8) / 16.f;
+        e.y = static_cast<float>(y - 8 - kind->second.below) / 16.f;
+        e.step = mem.u8(anim + 1);
+        out.push_back(e);
+    }
+    return out;
+}
+
 /// The clouds mirrored in still water (src/field_weather_effect.c, WEATHER_SUNNY_CLOUDS): sprites
 /// made from one template, which UpdateCloudSprite moves a pixel west every other frame. They
 /// blend with the water behind them (ST_OAM_OBJ_BLEND), as much as the weather last set BLDALPHA
