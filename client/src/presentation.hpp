@@ -19,6 +19,7 @@
 #include <utility>
 #include <vector>
 
+#include "bursts.hpp"
 #include "floats.hpp"
 #include "snapshot.hpp"
 
@@ -100,6 +101,9 @@ public:
     }
     std::optional<float> float_top(int x, int y, double frame) const { return floats_.top(x, y, ahead(frame)); }
 
+    /// What splashed, puffed or rustled lately on this map (bursts.hpp), and whose particles may still fly.
+    const std::vector<Burst>& bursts() const { return bursts_.all(); }
+
     void reset(const emerald::Snapshot& s);
     void update(const emerald::Snapshot& s);
 
@@ -113,6 +117,7 @@ private:
     std::vector<emerald::Door> doors_;   // as of frame_
     const Track* player_ = nullptr;
     Floats floats_;
+    Bursts bursts_;
     std::pair<int, int> map_{-1, -1};
     bool stale_ = true;   // the tracks are from before a gap with no map loaded: snap on its return
     uint32_t frame_ = 0;

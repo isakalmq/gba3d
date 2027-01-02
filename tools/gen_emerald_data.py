@@ -25,6 +25,26 @@ MARK_TEMPLATES = {
     "gFieldEffectObjectTemplate_Ripple": "ripple",
 }
 
+# The bursts of water, dust and leaves the game draws (src/field_effect_helpers.c and src/field_effect.c): the
+# function that starts each, its sprite template, which of the template's animations it plays, and what the
+# snapshot calls it. Grass that only parts (long and short grass) is no burst.
+EFFECTS = [
+    ("Ash", "Ash", 0, "ash"),
+    ("AshPuff", "AshPuff", 0, "ash_burst"),
+    ("AshLaunch", "AshLaunch", 0, "steam_burst"),
+    ("Splash", "Splash", 0, "puddle_splash"),
+    ("FeetInFlowingWater", "Splash", 1, "wading"),
+    ("JumpSmallSplash", "JumpSmallSplash", 0, "small_splash"),
+    ("JumpBigSplash", "JumpBigSplash", 0, "big_splash"),
+    ("Dust", "GroundImpactDust", 0, "landing_dust"),
+    ("JumpTallGrass", "JumpTallGrass", 0, "landing_leaves"),
+    ("TallGrass", "TallGrass", 0, "tall_grass"),
+    ("SandPile", "SandPile", 0, "deep_sand"),
+    ("Bubbles", "Bubbles", 0, "bubbles"),
+    ("BerryTreeGrowthSparkle", "Sparkle", 0, "growth_sparkle"),
+    ("Sparkle", "SmallSparkle", 0, "glint"),
+]
+
 # The sprite template of the clouds mirrored in still water (src/field_weather_effect.c)
 CLOUD_TEMPLATE = "sCloudSpriteTemplate"
 
@@ -174,6 +194,7 @@ SYMBOLS = [
     # Sprite's template), placed in the field's pixels (coordOffsetEnabled), which follow the
     # camera: gFieldCamera's sub-tile offset and gTotalCameraPixelOffset (SetSpritePosToMapCoords)
     *MARK_TEMPLATES,
+    *(f"gFieldEffectObjectTemplate_{template}" for _, template, _, _ in EFFECTS),
     # the clouds mirrored in still water (src/field_weather_effect.c): sprites placed the same way
     CLOUD_TEMPLATE,
     # the Pokémon the player surfs on (src/field_effect_helpers.c): a sprite placed the same way
@@ -628,6 +649,27 @@ def parse_ground_marks(root: Path) -> dict:
     }
 
 
+def parse_effects(root: Path) -> list[dict]:
+    """The bursts people set off (EFFECTS), and how many pixels below the middle of its tile each is drawn:
+    on a map position (SetSpritePosToOffsetMapCoords, whose middle is 8) or at the feet of a person, whose
+    sprite ends with the tile (y2, from the middle of the sprite)."""
+    source = "".join((root / "src" / f).read_text() for f in ("field_effect_helpers.c", "field_effect.c"))
+    out = []
+    for function, template, animation, kind in EFFECTS:
+        body = re.search(rf"^u(?:8|32) FldEff_{function}\(void\)\s*{{(.*?)^}}", source, re.S | re.M)
+        if not body:
+            raise SystemExit(f"FldEff_{function}: not found")
+        on_map = re.search(r"SetSpritePosToOffsetMapCoords\([^;]*, 8, (\d+)\);", body[1])
+        at_feet = re.search(r"sprite->y2 = \(graphicsInfo->height >> 1\) - (\d+);", body[1])
+        plays = re.search(r"StartSpriteAnim\(sprite, (\d+)\)", body[1])
+        if not (on_map or at_feet) or int(plays[1] if plays else 0) != animation:
+            raise SystemExit(f"FldEff_{function}: its place or animation is not as expected")
+        below = int(on_map[1]) - 8 if on_map else 8 - int(at_feet[1])
+        name = f"gFieldEffectObjectTemplate_{template}"
+        out.append({"template": name, "animation": animation, "kind": kind, "below": below})
+    return out
+
+
 def parse_clouds(root: Path) -> dict:
     """The clouds mirrored in still water: which sprites they are, and how UpdateCloudSprite moves
     them, a pixel to the left each time its count comes round to an odd number."""
@@ -910,6 +952,8 @@ def main() -> None:
         "hoenn_dex": parse_hoenn_dex(root),
         # footprints, tire tracks and ripples (Snapshot::marks)
         "ground_marks": parse_ground_marks(root),
+        # bursts of water, dust and leaves (Snapshot::effects)
+        "effects": parse_effects(root),
         # the clouds in still water (Snapshot::clouds)
         "clouds": parse_clouds(root),
         # the weather on the field (Snapshot::weather)

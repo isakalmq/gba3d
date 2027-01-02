@@ -183,6 +183,30 @@ constexpr auto names(Tag<MarkKind>) { return std::array{"footprints", "deep_foot
 enum class Emote : int { None, Exclamation, Question, Heart };
 constexpr auto names(Tag<Emote>) { return std::array{"none", "exclamation", "question", "heart"}; }
 
+/// A burst of something the game draws where someone steps, lands or works: ash off the grass, or a cloud of it
+/// as someone bursts out; steam; water round the feet; dust, sand and leaves; bubbles; and sparkles.
+enum class EffectKind : int {
+    Ash,
+    AshBurst,
+    SteamBurst,
+    PuddleSplash,
+    Wading,
+    SmallSplash,
+    BigSplash,
+    LandingDust,
+    LandingLeaves,
+    TallGrass,
+    DeepSand,
+    Bubbles,
+    GrowthSparkle,
+    Glint
+};
+constexpr auto names(Tag<EffectKind>) {
+    return std::array{"ash",          "ash_burst",  "steam_burst",    "puddle_splash",  "wading",
+                      "small_splash", "big_splash", "landing_dust",   "landing_leaves", "tall_grass",
+                      "deep_sand",    "bubbles",    "growth_sparkle", "glint"};
+}
+
 /// The weather on the field. Shade is rain's dark with nothing falling.
 enum class WeatherKind : int {
     None,
@@ -213,6 +237,12 @@ struct MarkData {
     std::vector<int> ripple_images;           // and which of its pictures it shows
     int track_timer = 1;                      // the sprite data[] that counts a track's frames
     int track_flicker_from = 0, track_frames = 0;
+};
+
+/// A burst's sprite (bpee.json's effects).
+struct EffectSprite {
+    EffectKind kind = EffectKind::Ash;
+    int below = 0;   // how many pixels below the middle of its tile the game draws it
 };
 
 /// The clouds the game mirrors in still water (bpee.json's clouds): sprites made from one
@@ -298,6 +328,7 @@ public:
     std::vector<std::string> fly_out_steps, fly_in_steps;   // Fly's task states, by index
     std::vector<int> regional_dex;
     MarkData marks;
+    std::map<std::pair<uint32_t, int>, EffectSprite> effects;   // by their template's address and animation
     CloudData clouds;
     WeatherData weather;
     SurfMountData surf_mount;

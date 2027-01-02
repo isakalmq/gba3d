@@ -39,6 +39,7 @@
 #include "world_ground.hpp"
 #include "world_lighting.hpp"
 #include "world_marks.hpp"
+#include "world_particles.hpp"
 #include "world_models.hpp"
 #include "world_people.hpp"
 #include "world_plan.hpp"
@@ -112,6 +113,7 @@ private:
     WorldProps props_{models_, lighting_, doors_};
     WorldPeople people_{models_, lighting_};
     WorldMarks marks_;
+    WorldParticles particles_;
     WorldReflection reflection_;
     WorldWeather weather_;
     WeatherEase weather_ease_;

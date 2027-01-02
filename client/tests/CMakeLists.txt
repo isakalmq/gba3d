@@ -26,10 +26,13 @@ gba3d_warnings(world_planning)
 file(GLOB TEST_SOURCES CONFIGURE_DEPENDS *.cpp)
 # the ROM the terrain test reads its maps from, found as the bridge's tests find it (native/tests/rom.hpp)
 add_executable(client_tests ${TEST_SOURCES} ${ROOT}/native/tests/rom.cpp ${ROOT}/client/src/presentation.cpp ${ROOT}/client/src/floats.cpp ${ROOT}/client/src/intents.cpp
+                            ${ROOT}/client/src/bursts.cpp ${ROOT}/client/src/particle_look.cpp
                             ${ROOT}/client/src/state_library.cpp ${ROOT}/client/src/persistence.cpp ${ROOT}/client/src/weather_look.cpp)
 target_include_directories(client_tests PRIVATE ${ROOT}/client/src ${ROOT}/native/tests)
 target_link_libraries(client_tests PRIVATE world_planning)
 set_target_properties(client_tests PROPERTIES CXX_STANDARD 20 CXX_EXTENSIONS OFF)
+# the assets the tests read from the tree
+target_compile_definitions(client_tests PRIVATE GBA3D_ROOT="${ROOT}")
 gba3d_warnings(client_tests)
 
 # Keep the allocation counter out of the tests and the shipping client.

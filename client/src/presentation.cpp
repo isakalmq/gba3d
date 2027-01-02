@@ -100,12 +100,15 @@ void Presentation::update(const Snapshot& s) {
             t.to += d;
             t.game_tile += d;
         }
+        bursts_.shift(*s.map_shift);
         snap = false;
     }
     stale_ = false;
     doors_ = s.doors;
     map_ = {s.map_group, s.map_num};
     sync(s, snap);
+    if (snap) bursts_.clear();
+    bursts_.update(s.effects, frame_);
     if (map_changed) floats_.clear();   // until the new map's are placed
     if (passed) floats_.step(footing(frame_));
 }

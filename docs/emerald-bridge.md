@@ -136,6 +136,8 @@ grows there and how far it has grown), the mode and the screen
 - `marks`: footprints and tire tracks on sand and ripples on calm water, which anyone moving
   leaves (the player, on foot, on a bike or surfing, and NPCs): each with where it lies, which
   way it goes, and how old it is against how long it lasts;
+- `effects`: the bursts of water, dust, ash and leaves the game is drawing, where someone steps, lands or works: each
+  with its kind, where it is, and which step of its animation it is at;
 - `clouds`: the clouds mirrored in still water in some weather: where each is on the map, how
   far apart its copies lie (`repeat_x`, `repeat_y`), how fast they drift and how strongly they show;
 - `weather`: its kind, how many drops fall (of the heaviest rain's), how far ash, sand, fog or the haze under water has come in (`haze`), and how far the game has coloured the

@@ -87,6 +87,7 @@ void WorldView3D::_ready() {
     we->set_environment(env_);
     add_child(we);
     weather_.setup(this);
+    particles_.setup(this);
     tiles_ = memnew(Node3D);
     tiles_->set_name("Tiles");
     add_child(tiles_);
@@ -219,6 +220,7 @@ void WorldView3D::_process(double delta) {
     people_.update(*session, grid, ground_, frame, delta, this);
     marks_.update(session->snapshot().marks, static_cast<float>(frame - pres.frame()), grid, ground_, terrain_.water(),
                   this);
+    particles_.update(pres, frame, grid, ground_);
     reflection_.set_clouds(session->snapshot().clouds, static_cast<float>(frame - pres.frame()));
     doors_.update(pres, frame);
     if (plan_) props_.update_floats(*plan_, pres, frame), props_.update_heaps(*plan_, pres, frame);
