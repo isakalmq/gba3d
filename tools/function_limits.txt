@@ -1,7 +1,7 @@
 # Functions past the limits of tools/check_functions.py (80 lines, 15 branches, 7 parameters) when it was
 # added: file, function, lines, branches, parameters. They may only shrink; after making one
 # smaller, run  tools/check_functions.py --update
-client/src/character_model.cpp gba3d::CharacterModel::update_from 52 21 3
+client/src/character_model.cpp gba3d::CharacterModel::update_from 40 17 3
 client/src/floats.cpp gba3d::same_but_floats 16 18 3
 client/src/ground_materials.cpp gba3d::prepare_ground_edges 30 18 5
 client/src/ground_materials.cpp gba3d::prepare_ground_materials 67 17 4
@@ -13,7 +13,7 @@ client/src/map_renderer.cpp gba3d::MapRenderer::configure 62 23 1
 client/src/mount_rider.cpp gba3d::MountRider::sit 46 18 3
 client/src/persistence.cpp gba3d::RomSlots::prepare 30 23 3
 client/src/persistence.cpp gba3d::RomSlots::select_save 24 19 0
-client/src/presentation.cpp gba3d::Presentation::sync 53 26 2
+client/src/presentation.cpp gba3d::Presentation::sync 41 23 2
 client/src/rom_launcher.cpp gba3d::RomLauncher::_ready 94 11 0
 client/src/touch_controls.cpp gba3d::TouchControls::touch 31 17 4
 client/src/world_marks.cpp gba3d::WorldMarks::update 66 19 6
@@ -25,7 +25,7 @@ client/src/world_terrain.cpp gba3d::WorldTerrain::build 89 14 5
 client/src/world_view_3d.cpp gba3d::WorldView3D::_process 44 17 1
 client/src/world_view_3d.cpp gba3d::WorldView3D::update_layer 68 17 1
 client/src/world_weather.cpp gba3d::WorldWeather::update 65 24 7
-native/src/data.cpp emerald::Data::parse 45 18 1
+native/src/data.cpp emerald::Data::parse 45 17 1
 native/src/data.hpp emerald::gen3::across 13 10 8
 native/src/decode.hpp emerald::decode::Reader::read 25 20 3
 native/src/emerald_reader.cpp emerald::EmeraldReader::decide_mode 25 18 3
@@ -62,7 +62,6 @@ native/src/terrain_plan.cpp emerald::Classifier::surface 27 18 2
 native/src/text.cpp emerald::decode_text 32 19 4
 native/src/tile_info.cpp emerald::TileInfo::lines 32 21 0
 native/src/tile_info.cpp emerald::describe_tile 51 27 6
-tools/heights/edges.py of_metatile 31 24 4
 tools/heights/export.py export 119 53 7
 tools/heights/export.py ground_colours 32 21 5
 tools/heights/grounds.py __init__ 35 19 2

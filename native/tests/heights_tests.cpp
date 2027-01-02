@@ -165,6 +165,24 @@ TEST_SUITE("data") {
             CHECK((h.rock_at("ROUTE126", x, y) & RockInSea) != 0);
     }
 
+    TEST_CASE("a fence stands on the ground its own metatile shows") {
+        const auto& h = shipped();
+        auto material = [&](int x, int y, int quarter) {
+            return h.ground_classes
+                .at(h.ground_class_at("RUSTBORO_CITY", 2 * x + quarter % 2, 2 * y + quarter / 2).value())
+                .name;
+        };
+        // RustboroCity/map.bin, by the metatiles' lower layers: 0x2b7 is lawn, 0x2a7 paving, and
+        // 0x318 (the railing along the west side) lawn to the west and paving to the east.
+        for (int q = 0; q < 4; ++q) {
+            CAPTURE(q);
+            for (auto [x, y] : {std::pair{3, 40}, {10, 59}, {21, 59}}) CHECK(material(x, y, q) == "grass");
+            CHECK(material(26, 7, q) == "paving.herringbone");
+            CHECK(material(6, 12, q) == (q % 2 ? "paving.herringbone" : "grass"));
+        }
+        CHECK(h.outline_at("RUSTBORO_CITY", 6, 12));
+    }
+
     TEST_CASE("heights are read across each connection") {
         Heights h = Heights::parse(Cross);
         CHECK(h.at("MID", 0, 0) == 0);

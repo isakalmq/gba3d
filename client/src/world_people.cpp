@@ -7,6 +7,8 @@
 
 #include <godot_cpp/classes/capsule_mesh.hpp>
 #include <godot_cpp/classes/geometry_instance3d.hpp>
+#include <godot_cpp/classes/image_texture.hpp>
+#include <godot_cpp/classes/quad_mesh.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/classes/standard_material3d.hpp>
 
@@ -95,6 +97,63 @@ std::vector<Ref<ShaderMaterial>> reflect(Node* root, const Node* except = nullpt
     return paints;
 }
 
+/// How far over someone's head the middle of an emote's icon is, once it has popped up, in tiles.
+constexpr float EmoteAbove = 0.5f;
+
+const Color EmoteColour(0.90f, 0.20f, 0.18f), EmoteRim(1, 1, 1);
+
+/// The heart, in the letters' colours. It is drawn here because the fonts have none.
+MeshInstance3D* make_heart() {
+    constexpr int N = 64, Samples = 3, Around = 12;
+    constexpr float Size = 0.62f, Rim = 0.15f;
+    Ref<Image> img = Image::create_empty(N, N, true, Image::FORMAT_RGBA8);
+    auto inside = [](float x, float y) {
+        x /= Size, y = y / Size + 0.1f;
+        const float r = x * x + y * y - 1;
+        return r * r * r <= x * x * y * y * y;
+    };
+    // the rim is wherever a heart is that close
+    auto near = [&](float x, float y) {
+        for (int i = 0; i < Around; i++) {
+            const float a = static_cast<float>(i) * static_cast<float>(Math::TAU) / Around;
+            if (inside(x + Rim * std::cos(a), y + Rim * std::sin(a))) return true;
+        }
+        return false;
+    };
+    for (int y = 0; y < N; y++)
+        for (int x = 0; x < N; x++) {
+            int red = 0, covered = 0;
+            for (int s = 0; s < Samples * Samples; s++) {
+                auto at = [](int pixel, int sample) {
+                    return (static_cast<float>(pixel) + (static_cast<float>(sample) + 0.5f) / Samples) / N * 2 - 1;
+                };
+                const float u = at(x, s % Samples), v = -at(y, s / Samples);
+                const bool heart = inside(u, v);
+                red += heart;
+                covered += heart || near(u, v);
+            }
+            Color c = EmoteRim.lerp(EmoteColour, covered ? static_cast<float>(red) / static_cast<float>(covered) : 0.f);
+            c.a = static_cast<float>(covered) / (Samples * Samples);
+            img->set_pixel(x, y, c);
+        }
+    img->generate_mipmaps();
+    Ref<StandardMaterial3D> m;
+    m.instantiate();
+    m->set_texture(BaseMaterial3D::TEXTURE_ALBEDO, ImageTexture::create_from_image(img));
+    m->set_shading_mode(BaseMaterial3D::SHADING_MODE_UNSHADED);
+    m->set_transparency(BaseMaterial3D::TRANSPARENCY_ALPHA);
+    m->set_billboard_mode(BaseMaterial3D::BILLBOARD_ENABLED);
+    m->set_flag(BaseMaterial3D::FLAG_DISABLE_DEPTH_TEST, true);
+    Ref<QuadMesh> quad;
+    quad.instantiate();
+    quad->set_size(Vector2(0.6f, 0.6f));
+    auto* heart = memnew(MeshInstance3D);
+    heart->set_mesh(quad);
+    heart->set_material_override(m);
+    heart->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
+    return heart;
+}
+
 }  // namespace
 
 void WorldPeople::update(const GameSession& session, const MapGrid* grid, const WorldGround& ground, double frame,
@@ -103,7 +162,9 @@ void WorldPeople::update(const GameSession& session, const MapGrid* grid, const 
     player_animation_.clear();
     for (const auto& [slot, t] : session.presentation().tracks()) {
         seen.insert(slot);
-        update_person(person_for(slot, session, t, parent), t, {session, grid, ground, frame, delta}, parent);
+        Person& p = person_for(slot, session, t, parent);
+        update_person(p, t, {session, grid, ground, frame, delta}, parent);
+        update_emote(p, t, frame);
     }
     update_surf_mount(session, grid, ground, frame, parent);
     for (auto it = people_.begin(); it != people_.end();) {
@@ -127,6 +188,18 @@ WorldPeople::Person& WorldPeople::person_for(int slot, const GameSession& sessio
     auto it = people_.find(slot);
     if (it == people_.end()) it = people_.emplace(slot, make_person(look, mount, parent)).first;
     return it->second;
+}
+
+void WorldPeople::update_emote(Person& p, const Presentation::Track& t, double frame) {
+    const bool heart = t.emote == Emote::Heart;
+    if (heart && !p.heart) p.root->add_child(p.heart = make_heart());
+    const Vector3 over(0, head_height(p) + EmoteAbove + t.emote_rise(frame), 0);
+    p.emote->set_visible(t.emote != Emote::None && !heart);
+    p.emote->set_text(t.emote == Emote::Question ? "?" : "!");
+    p.emote->set_position(over);
+    if (!p.heart) return;
+    p.heart->set_visible(heart);
+    p.heart->set_position(over);
 }
 
 /// How high someone stands: on the ground, or the water, and on what they surf on.
@@ -180,13 +253,15 @@ void WorldPeople::pose(Person& p, const Presentation::Track& t, const Moment& no
     if (m.is_null() || m->get_albedo() != color) p.body->set_material_override(plain_material(color));
 }
 
+float WorldPeople::head_height(const Person& p) { return p.model ? p.look->height : 1.0f; }
+
 void WorldPeople::update_person(Person& p, const Presentation::Track& t, const Moment& now, Node* parent) {
     p.root->set_visible(t.visible);
     const TileVec at = t.at(now.frame);
     // a ledge hop peaks at 3/4 of a tile, as the GBA's (12 of 16 pixels): it clears the ledge
     // models' lip (tools/blender/overworld/ledges.py, HEIGHT) as it passes over it
     const float hop = t.hop(now.frame) * HopHeight;
-    const float buried = t.sunk(now.frame), sunk = buried * BuriedDepth * (p.model ? p.look->height : 1.f);
+    const float buried = t.sunk(now.frame), sunk = buried * BuriedDepth * head_height(p);
     p.root->set_position(
         Vector3(at.x + 0.5f, standing_height(t, at, now) + hop - sunk, at.y + 0.5f - buried * BuriedBehind));
     // Stay just above the floor (including rugs), even during a jump.
@@ -240,7 +315,7 @@ WorldPeople::Person WorldPeople::make_person(const std::optional<CharacterLook>&
         p.root->add_child(p.body);
         p.root->add_child(nose);
     }
-    float top = p.model ? look->height : 1.0f;
+    float top = head_height(p);
     // the reflection's camera sees the person (not their shadow or label), but no things
     if (!p.thing) p.paints = reflect(p.root, p.shadow);
     p.label = memnew(Label3D);
@@ -249,6 +324,16 @@ WorldPeople::Person WorldPeople::make_person(const std::optional<CharacterLook>&
     p.label->set_font_size(48);
     p.label->set_pixel_size(0.006f);
     p.root->add_child(p.label);
+    p.emote = memnew(Label3D);
+    p.emote->set_billboard_mode(BaseMaterial3D::BILLBOARD_ENABLED);
+    p.emote->set_draw_flag(Label3D::FLAG_DISABLE_DEPTH_TEST, true);
+    p.emote->set_font_size(110);
+    p.emote->set_outline_size(36);
+    p.emote->set_pixel_size(0.006f);
+    p.emote->set_modulate(EmoteColour);
+    p.emote->set_outline_modulate(EmoteRim);
+    p.emote->set_visible(false);
+    p.root->add_child(p.emote);
     parent->add_child(p.root);
     return p;
 }

@@ -1,5 +1,6 @@
 // What Emerald draws on the field as sprites of its own, besides its people: the marks they leave,
-// the clouds mirrored in still water and the Pokémon the player surfs on. For EmeraldReader.
+// the icons over their heads, the clouds mirrored in still water and the Pokémon the player surfs
+// on. For EmeraldReader.
 // `sb1` is where the save block is (gSaveBlock1Ptr).
 #pragma once
 
@@ -21,5 +22,8 @@ CloudReflections read_clouds(Memory& mem, const Data& d, uint32_t sb1);
 Weather read_weather(Memory& mem, const Data& d);
 /// `player_way`: the way the player last moved, which it faces.
 std::optional<SurfMount> read_surf_mount(Memory& mem, const Data& d, uint32_t sb1, Dir player_way);
+
+/// Sets every object's emote: the icon the game shows over their head.
+void read_emotes(Memory& mem, const Data& d, std::vector<ObjectInfo>& objects);
 
 }  // namespace emerald
