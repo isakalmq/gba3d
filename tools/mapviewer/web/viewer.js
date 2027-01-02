@@ -1,6 +1,6 @@
 // Map viewer: draws the map's graphics and toggleable data layers on a canvas.
 // URL options (handy for screenshots): ?layers=tiles,walk,grid&zoom=24&mode=metatiles&select=1A
-// (mode: map, metatiles, types, classify or 3d; view=game|se|sw|ne|nw picks the 3D view; ctx=1 shows a metatile's place on the map on hover;
+// (mode: map, both (the map beside its 3D render), metatiles, types, classify or 3d; view=game|se|sw|ne|nw picks the 3D view; ctx=1 shows a metatile's place on the map on hover;
 // select=270,71 highlights metatiles; find=fallarbor 270 runs the metatile search). Heights come from tools/heights (docs/height-solver.md).
 (() => {
   const M = window.MAP, S = window.SITE;
@@ -40,7 +40,12 @@
     : k === 'smooth.hidden' ? '#4ae0ff' : '#ff4a4a';
   const params = new URLSearchParams(location.search);
   const on = new Set((params.get('layers') || 'tiles,grid').split(',').filter(Boolean));
-  let mode = ['metatiles', 'types', 'classify', '3d'].includes(params.get('mode')) ? params.get('mode') : 'map';
+  // the public site (published.py) has the original only with a ROM: without one there is just the 3D
+  const MODES = M.noRom ? ['3d'] : ['map', ...(M.render3d ? ['both'] : []), 'metatiles', 'types', 'classify', '3d'];
+  const START = S.published && MODES.includes('both') ? 'both' : MODES[0];
+  let mode = MODES.includes(params.get('mode')) ? params.get('mode') : START;
+  const onMap = () => mode === 'map' || mode === 'both';   // modes with the map on the canvas
+  const in3d = () => mode === '3d' || mode === 'both';
   const paneMode = () => mode === 'types' || mode === 'classify' || mode === '3d';   // modes that show a pane, not the canvas
   // highlighted metatiles (hex ids in the URL): a click picks one, the search can pick several
   let picked = new Set((params.get('select') || '').split(',').filter(Boolean).map(v => parseInt(v, 16)).filter(v => v >= 0));
@@ -71,11 +76,14 @@
   const groundCounts = GR ? count(GR.q, c => c) : new Map();
   const legendRows = rows => `<div class="legend">${rows.map(r => `<span class="sw" style="background:${r[0]}"></span><span>${r[1]}</span><span class="n">${r[2]}</span>`).join('')}</div>`;
 
+  const MODE_NAMES = { map: 'Map', both: 'Map and 3D', metatiles: `Metatiles (${SH.ids.length})`, types: 'Tile types', classify: 'Classify', '3d': '3D' };
   side.innerHTML = `
     <div class="sub"><a href="../index.html">← all maps</a></div>
     <h1>${M.name}</h1>
     <div class="sub">${M.group}.${M.num} · ${M.w}×${M.h} tiles · ${M.section} · layout ${M.layoutId}</div>
-    <h2>Mode</h2><div><button data-mode="map">Map</button> <button data-mode="metatiles">Metatiles (${SH.ids.length})</button> <button data-mode="types">Tile types</button> <button data-mode="classify">Classify</button> <button data-mode="3d">3D</button></div>
+    ${S.published ? `<div class="sub"><a href="../../?at=${M.name}">Models on this map</a></div><div id="askrom"></div>` : ''}
+    <h2>Mode</h2><div>${MODES.map(m => `<button data-mode="${m}">${MODE_NAMES[m]}</button>`).join(' ')}</div>
+    <div id="original" ${M.noRom ? 'hidden' : ''}>
     <label id="ctxlbl"><input type="checkbox" id="ctxOn" ${params.get('ctx') === '1' ? 'checked' : ''}>On hover, show the metatile on the map (5×5)</label>
     <div id="sheetctl">
       <label><input type="checkbox" id="onlyUsed" ${params.get('used') === '1' ? 'checked' : ''}>Only metatiles used on this map</label>
@@ -93,7 +101,8 @@
       : `<div class="sub">${HT.note}</div>`}` : ''}
     <h2>Walkable</h2>${legendRows(WALK.map((w, i) => [rgba(w.color, 1), w.name, walkCounts.get(i) || 0]))}
     <h2>Elevation</h2>${legendRows([...elevCounts].sort((a, b) => a[0] - b[0]).map(([e, n]) => [elevColor(e), 'level ' + e + (e === 0 ? ' (transition)' : e === 15 ? ' (multi-level)' : ''), n]))}
-    <h2>Behaviours</h2>${legendRows([...behCounts].sort((a, b) => b[1] - a[1]).map(([b, n]) => [behColor(b), `${behName(b)} (0x${hex(b, 2)})`, n]))}`;
+    <h2>Behaviours</h2>${legendRows([...behCounts].sort((a, b) => b[1] - a[1]).map(([b, n]) => [behColor(b), `${behName(b)} (0x${hex(b, 2)})`, n]))}</div>`;
+  if (M.noRom) window.askForRom(side.querySelector('#askrom'));
   const info = side.querySelector('#info'), sel = side.querySelector('#sel'), flt = side.querySelector('#flt');
   function fillSel() {
     const f = flt.value.trim().toLowerCase();
@@ -108,20 +117,22 @@
   const syncMode = () => {
     side.querySelectorAll('button[data-mode]').forEach(b => b.style.borderColor = b.dataset.mode === mode ? 'var(--acc)' : '');
     side.querySelectorAll('input[data-l]').forEach(cb => {
-      const ok = mode === 'map' || (mode === 'metatiles' && ['tiles', 'behav', 'meta', 'grid'].includes(cb.dataset.l));
+      const ok = onMap() || (mode === 'metatiles' && ['tiles', 'behav', 'meta', 'grid'].includes(cb.dataset.l));
       cb.disabled = !ok; cb.parentElement.style.opacity = ok ? 1 : .4;
     });
     side.querySelector('#sheetctl').style.display = mode === 'metatiles' ? '' : 'none';
-    side.querySelector('#ctxlbl').style.display = mode === 'map' ? 'none' : '';
+    side.querySelector('#ctxlbl').style.display = onMap() ? 'none' : '';
     hideCtx();
     typesPane.style.display = mode === 'types' ? '' : 'none';
     wizPane.style.display = mode === 'classify' ? '' : 'none';
-    r3dPane.style.display = mode === '3d' ? '' : 'none';
+    r3dPane.style.display = in3d() ? '' : 'none';
+    stage.classList.toggle('both', mode === 'both');
+    resize();
     cv.style.display = hint.style.display = paneMode() ? 'none' : '';
     if (mode === 'types') buildTypes();
     if (mode === 'classify') renderWizard();
-    if (mode === '3d') build3d();
-    hint.textContent = mode === 'map' ? 'drag to pan · wheel to zoom · double-click to fit · click selects a metatile'
+    if (in3d()) build3d();
+    hint.textContent = onMap() ? 'drag to pan · wheel to zoom · double-click to fit · click selects a metatile'
       : 'drag to pan · wheel to zoom · click selects a metatile (highlighted on the map) · dim = unused on this map';
     showInfo();
   };
@@ -131,6 +142,7 @@
   function setMode(m) {
     mode = m; params.set('mode', mode); history.replaceState(null, '', '?' + params); syncMode();
     if (!paneMode()) { fit(); draw(); }
+    if (r3dPane.fit3d && in3d()) { r3dPane.fit3d(); follow3d(); }
   }
   const showLayer = l => { on.add(l); const cb = side.querySelector(`input[data-l="${l}"]`); if (cb) cb.checked = true;
     params.set('layers', [...on].join(',')); history.replaceState(null, '', '?' + params); };
@@ -281,7 +293,7 @@
   let focus = null;   // a bent constraint picked in the sidebar: [ax, ay, bx, by, ...]
   side.querySelectorAll('.bend').forEach(el => el.onclick = () => {
     focus = HT.bends[+el.dataset.k]; showLayer('height');
-    if (mode !== 'map') setMode('map');
+    if (!onMap()) setMode('map');
     view.zoom = Math.max(view.zoom, 32);
     view.x = W / 2 - (focus[0] + focus[2] + 1) / 2 * view.zoom; view.y = H / 2 - (focus[1] + focus[3] + 1) / 2 * view.zoom; draw();
   });
@@ -666,7 +678,7 @@
   side.querySelector('#sortBy').value = ['uses', 'usesAsc', 'behavior'].includes(params.get('sort')) ? params.get('sort') : 'id';
   buildOrder();
   side.querySelectorAll('#sheetctl input, #sheetctl select').forEach(el => el.onchange = () => { buildOrder(); if (mode === 'metatiles') { fit(); draw(); } });
-  const views = { map: { zoom: 16, x: 0, y: 0 }, metatiles: { zoom: 3, x: 0, y: 0 } };
+  const views = { map: { zoom: 16, x: 0, y: 0 }, both: { zoom: 16, x: 0, y: 0 }, metatiles: { zoom: 3, x: 0, y: 0 } };
   views.types = views.classify = views.map;   // the tile types pane has no canvas; leaving it returns to the map as it was
   let view = views[mode];
   const ctx = cv.getContext('2d');
@@ -674,13 +686,13 @@
   function fit() {
     view = views[mode];
     if (paneMode()) return;
-    const cw = mode === 'map' ? M.w : SH.cols, ch = mode === 'map' ? M.h : SROWS;
-    view.zoom = mode === 'map' ? Math.max(2, Math.min(96, Math.floor(Math.min((W - 20) / cw, (H - 20) / ch))))
+    const cw = onMap() ? M.w : SH.cols, ch = onMap() ? M.h : SROWS;
+    view.zoom = onMap() ? Math.max(2, Math.min(96, Math.floor(Math.min((W - 20) / cw, (H - 20) / ch))))
       : Math.max(8, Math.min(64, Math.floor((W - 20) / cw)));   // sheet: fit the width, scroll down
-    view.x = (W - cw * view.zoom) / 2; view.y = mode === 'map' ? (H - ch * view.zoom) / 2 : Math.max(10, (H - ch * view.zoom) / 2);
+    view.x = (W - cw * view.zoom) / 2; view.y = onMap() ? (H - ch * view.zoom) / 2 : Math.max(10, (H - ch * view.zoom) / 2);
   }
-  function resize() { dpr = window.devicePixelRatio || 1; W = stage.clientWidth; H = stage.clientHeight; cv.width = W * dpr; cv.height = H * dpr; draw(); }
-  addEventListener('resize', resize);
+  function resize() { dpr = window.devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr; draw(); }
+  addEventListener('resize', () => { resize(); follow3d(); });
 
   function drawSheet() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -708,16 +720,6 @@
         ctx.lineWidth = Math.max(2, fs / 4); ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.strokeText(s, cx, cy, z - 2);
         ctx.fillStyle = '#fff'; ctx.fillText(s, cx, cy, z - 2);
       });
-    }
-    if (on.has('ground') && GR) {
-      const q = z / 2;
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++)
-        quarters(x, y).forEach((k, n) => {
-          ctx.globalAlpha = GR.known[k] < 0 ? (tiles ? 0.3 : 0.45) : (tiles ? 0.75 : 1);
-          ctx.fillStyle = GR.colors[GR.q[k]];
-          ctx.fillRect(view.x + x * z + (n & 1) * q, view.y + y * z + (n >> 1) * q, q, q);
-        });
-      ctx.globalAlpha = 1;
     }
     if (on.has('grid')) {
       ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1; ctx.beginPath();
@@ -755,6 +757,16 @@
         else { if (!M.behavior[i]) continue; ctx.fillStyle = behColor(M.behavior[i]).replace(')', ` / ${a})`); }
         ctx.fillRect(view.x + x * z, view.y + y * z, z, z);
       }
+    }
+    if (on.has('ground') && GR) {
+      const q = z / 2;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++)
+        quarters(x, y).forEach((k, n) => {
+          ctx.globalAlpha = GR.known[k] < 0 ? (tiles ? 0.3 : 0.45) : (tiles ? 0.75 : 1);
+          ctx.fillStyle = GR.colors[GR.q[k]];
+          ctx.fillRect(view.x + x * z + (n & 1) * q, view.y + y * z + (n >> 1) * q, q, q);
+        });
+      ctx.globalAlpha = 1;
     }
     if (on.has('ground') && GR) {
       const q = z / 2;
@@ -841,29 +853,47 @@
         return `\nground     ${g[0]}${g[1]}\n           ${g[2]}${g[3]}\n           (*: filled in from around)`; })() : '');
   }
   let drag = null;
-  cv.onmousedown = e => { drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }; cv.classList.add('drag'); };
-  addEventListener('mouseup', e => {
+  cv.onpointerdown = e => { drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }; cv.classList.add('drag'); };
+  addEventListener('pointerup', e => {
     if (drag && !drag.moved && e.target === cv) {   // a click: select the metatile under the cursor (again: deselect)
-      const c = cellAt(e), id = !c ? -1 : mode === 'map' ? M.metatile[c.y * M.w + c.x] : SH.ids[c.i];
+      const c = cellAt(e), id = !c ? -1 : onMap() ? M.metatile[c.y * M.w + c.x] : SH.ids[c.i];
       picked = id < 0 || (picked.size === 1 && picked.has(id)) ? new Set() : new Set([id]);
       savePicked(); markCards(); draw();
     }
     drag = null; cv.classList.remove('drag');
   });
-  addEventListener('mousemove', e => {
-    if (mode === '3d') return;   // the 3D pane finds its own tile
+  addEventListener('pointermove', e => {
+    if (mode === '3d' || (mode === 'both' && !drag && e.target !== cv)) return;   // the 3D pane finds its own tile
+    if (pinching) drag = null;
     if (drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 3) drag.moved = true;
-    if (drag) { view.x = drag.vx + e.clientX - drag.x; view.y = drag.vy + e.clientY - drag.y; }
-    hover = e.target === cv ? cellAt(e) : null; showInfo(); draw(); updateCtx(e);
+    if (drag) { view.x = drag.vx + e.clientX - drag.x; view.y = drag.vy + e.clientY - drag.y; follow3d(); }
+    hover = e.target === cv ? cellAt(e) : null; showInfo(); draw(); outline3d(); updateCtx(e);
   });
-  cv.onmouseleave = () => { hover = null; showInfo(); draw(); hideCtx(); };
-  cv.ondblclick = () => { fit(); draw(); };
+  cv.onpointerleave = () => { hover = null; showInfo(); draw(); outline3d(); hideCtx(); };
+  cv.ondblclick = () => { fit(); draw(); follow3d(); };
   cv.addEventListener('wheel', e => {
     e.preventDefault();
-    const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
-    const nz = Math.max(1, Math.min(128, view.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
-    view.x = mx - (mx - view.x) * nz / view.zoom; view.y = my - (my - view.y) * nz / view.zoom; view.zoom = nz; draw();
+    zoomMap(e.clientX, e.clientY, e.deltaY < 0 ? 1.15 : 1 / 1.15);
   }, { passive: false });
+  function zoomMap(atX, atY, by) {
+    const r = cv.getBoundingClientRect(), mx = atX - r.left, my = atY - r.top;
+    const nz = Math.max(1, Math.min(128, view.zoom * by));
+    view.x = mx - (mx - view.x) * nz / view.zoom; view.y = my - (my - view.y) * nz / view.zoom; view.zoom = nz; draw(); follow3d();
+  }
+  // two fingers zoom about the point between them, and drag nothing until both are up
+  let pinching = false;
+  function pinch(el, zoom) {
+    let apart = 0;
+    const size = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    el.addEventListener('touchstart', e => { if (e.touches.length === 2) { pinching = true; apart = size(e.touches); } });
+    el.addEventListener('touchmove', e => {
+      if (e.touches.length !== 2) return;
+      const now = size(e.touches), [a, b] = e.touches;
+      zoom((a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2, now / Math.max(1, apart)); apart = now;
+    });
+    el.addEventListener('touchend', e => { if (!e.touches.length) pinching = false; });
+  }
+  pinch(cv, zoomMap);
 
   // ---- 3D: the client's own 3D view of the map (tools/mapviewer --3d, client/src/map_renderer.hpp),
   //      in a 2:1 dimetric projection from four sides; hovering finds the tile under the cursor
@@ -902,32 +932,36 @@
       }
       return best;
     };
-    box.onmousedown = e => { r3drag = { x: e.clientX, y: e.clientY, vx: r3.x, vy: r3.y, moved: false }; box.classList.add('drag'); e.preventDefault(); };
-    addEventListener('mouseup', e => {
-      if (r3drag && !r3drag.moved && mode === '3d') {
+    box.onpointerdown = e => { r3drag = { x: e.clientX, y: e.clientY, vx: r3.x, vy: r3.y, moved: false }; box.classList.add('drag'); e.preventDefault(); };
+    addEventListener('pointerup', e => {
+      if (r3drag && !r3drag.moved && in3d() && !M.noRom) {
         const t = tileAt(e);
-        if (t) { const id = M.metatile[t.i]; picked = picked.size === 1 && picked.has(id) ? new Set() : new Set([id]); savePicked(); }
+        if (t) { const id = M.metatile[t.i]; picked = picked.size === 1 && picked.has(id) ? new Set() : new Set([id]); savePicked(); draw(); }
       }
       r3drag = null; box.classList.remove('drag');
     });
-    box.onmousemove = e => {
+    box.onpointermove = e => {
+      if (pinching) r3drag = null;
       if (r3drag) {
         if (Math.hypot(e.clientX - r3drag.x, e.clientY - r3drag.y) > 3) r3drag.moved = true;
-        r3.x = r3drag.vx + e.clientX - r3drag.x; r3.y = r3drag.vy + e.clientY - r3drag.y; place();
+        r3.x = r3drag.vx + e.clientX - r3drag.x; r3.y = r3drag.vy + e.clientY - r3drag.y; place(); followMap();
       }
       const t = tileAt(e);
-      hover = t ? { x: t.x, y: t.y } : null; showInfo();
-      poly.setAttribute('points', t ? r3quads.pts[t.i].map(p => p.join(',')).join(' ') : '');
+      hover = t ? { x: t.x, y: t.y } : null; showInfo(); draw(); outline3d();
     };
-    box.onmouseleave = () => { hover = null; showInfo(); poly.setAttribute('points', ''); };
-    box.ondblclick = fit3d;
+    box.onpointerleave = () => { hover = null; showInfo(); draw(); outline3d(); };
+    box.ondblclick = () => { fit3d(); followMap(); };
     box.addEventListener('wheel', e => {
       e.preventDefault();
-      const r = box.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
-      const nz = Math.max(0.1, Math.min(8, r3.z * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
-      r3.x = mx - (mx - r3.x) * nz / r3.z; r3.y = my - (my - r3.y) * nz / r3.z; r3.z = nz; place();
+      zoom3d(e.clientX, e.clientY, e.deltaY < 0 ? 1.15 : 1 / 1.15);
     }, { passive: false });
-    r3dPane.fit3d = fit3d;
+    const zoom3d = (atX, atY, by) => {
+      const r = box.getBoundingClientRect(), mx = atX - r.left, my = atY - r.top;
+      const nz = Math.max(0.05, Math.min(8, r3.z * by));
+      r3.x = mx - (mx - r3.x) * nz / r3.z; r3.y = my - (my - r3.y) * nz / r3.z; r3.z = nz; place(); followMap();
+    };
+    pinch(box, zoom3d);
+    r3dPane.fit3d = fit3d; r3dPane.place = place;
     show3d(R3.views.some(v => v.view === params.get('view')) ? params.get('view') : R3.views[0].view);
   }
   function show3d(name) {
@@ -951,9 +985,38 @@
     // the corners' winding on screen (the same for every tile of a view)
     const q = pts[0], sign = Math.sign((q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[1][1] - q[0][1]) * (q[2][0] - q[0][0])) || 1;
     r3quads = { pts, depth, sign };
+    // where a place on the map at the map's middling height is in the image, for the two to move together
+    const level = R3.ground.reduce((a, g) => a + g, 0) / R3.ground.length;
+    const o = proj([0, level, 0]), ex = proj([1, level, 0]), ey = proj([0, level, 1]);
+    r3flat = { o, x: [ex[0] - o[0], ex[1] - o[1]], y: [ey[0] - o[0], ey[1] - o[1]], scale: v.scale };
     r3dPane.fit3d();
+    follow3d();
+  }
+  let r3flat;
+  /** Outlines the tile under the cursor in the 3D render. */
+  function outline3d() {
+    const poly = r3dPane.querySelector('polygon');
+    if (poly && r3quads) poly.setAttribute('points', hover && in3d() ? r3quads.pts[hover.y * M.w + hover.x].map(p => p.join(',')).join(' ') : '');
+  }
+  // In the mode with both, the map and its render show the same place at the same size.
+  function follow3d() {
+    if (mode !== 'both' || !r3flat) return;
+    const box = r3dPane.querySelector('.r3view'), { o, x, y, scale } = r3flat;
+    const tx = (W / 2 - view.x) / view.zoom, ty = (H / 2 - view.y) / view.zoom;
+    r3.z = view.zoom / scale;
+    r3.x = box.clientWidth / 2 - (o[0] + tx * x[0] + ty * y[0]) * r3.z;
+    r3.y = box.clientHeight / 2 - (o[1] + tx * x[1] + ty * y[1]) * r3.z;
+    r3dPane.place();
+  }
+  function followMap() {
+    if (mode !== 'both' || !r3flat) return;
+    const box = r3dPane.querySelector('.r3view'), { o, x, y, scale } = r3flat;
+    const px = (box.clientWidth / 2 - r3.x) / r3.z - o[0], py = (box.clientHeight / 2 - r3.y) / r3.z - o[1];
+    const d = x[0] * y[1] - x[1] * y[0];
+    view.zoom = r3.z * scale;
+    view.x = W / 2 - (px * y[1] - py * y[0]) / d * view.zoom; view.y = H / 2 - (py * x[0] - px * x[1]) / d * view.zoom; draw();
   }
 
   syncMode(); resize(); if (paneMode()) { const m = mode; mode = 'map'; fit(); mode = m; draw(); } else fit();
-  if (findIn.value.trim()) runFind(); if (params.get('zoom')) { view.zoom = +params.get('zoom'); view.x = 20; view.y = 20; } draw();
+  if (findIn.value.trim()) runFind(); if (params.get('zoom')) { view.zoom = +params.get('zoom'); view.x = 20; view.y = 20; } draw(); follow3d();
 })();

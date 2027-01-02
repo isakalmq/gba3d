@@ -10,12 +10,14 @@ varying vec3 world_pos;
 varying vec3 world_normal;
 varying vec4 attrs;
 varying vec4 crisp;
+varying float obstruction;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	attrs = vec4(UV, UV2);
 	crisp = CUSTOM0;
+	obstruction = CUSTOM1.x;
 }
 
 #include "res://assets/terrain/ground.gdshaderinc"
@@ -23,41 +25,73 @@ varying float daylight;
 #define TERRAIN_DAYLIGHT
 #include "res://assets/lighting/sun.gdshaderinc"
 
-// Broken seams in the stone follow one oblique grain across the floor,
-// boulders and vertical faces. A finer layer picks out scattered chips.
-float stone_grain(vec3 p) {
-	vec3 q = vec3(p.x + 0.62 * p.z, p.y, p.z - 0.62 * p.x);
-	float bed = vnoise(q * vec3(1.1, 1.6, 1.8));
-	float grain = vnoise(q * vec3(3.2, 4.1, 6.5));
-	float chip = vnoise(q * 9.0);
-	float seam = 0.52 * bed + 0.36 * grain + 0.12 * chip;
-	float shade = 1.0 - smoothstep(0.34, 0.41, seam);
-	float fleck = smoothstep(0.66, 0.77, grain * 0.65 + chip * 0.35);
-	return 1.0 + 0.039 * (bed - 0.5) - 0.032 * shade + 0.036 * fleck + 0.026 * (chip - 0.5);
+// Nearest and next nearest stone centres in a skewed bed. A thin seam
+// dies out along each joint and catches light on just one side.
+vec3 bedrock(vec2 p, float pixel) {
+	vec2 cell = floor(p);
+	vec2 local = fract(p);
+	float first = 8.0, second = 8.0, tint = 0.0, side = 0.0;
+	for (int z = -1; z <= 1; z++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 tile = vec2(float(x), float(z));
+			vec2 centre = vec2(hash(vec3(cell + tile, 3.7)), hash(vec3(cell + tile, 6.1)));
+			vec2 r = tile + 0.17 + 0.66 * centre - local;
+			float d = dot(r, r);
+			second = min(second, max(first, d));
+			if (d < first) {
+				first = d;
+				tint = centre.x;
+				side = dot(r, vec2(0.65, 0.76));
+			}
+		}
+	}
+	float gap = second - first;
+	float edge = 1.0 - smoothstep(0.0, 0.035 + pixel, gap);
+	float bevel = 1.0 - smoothstep(0.0, 0.11 + pixel, gap);
+	return vec3(tint - 0.5, edge, bevel * side);
 }
 
-float rock_planes(vec3 p, vec3 normal) {
-	// Broad planes of sunlit stone.
-	float facing = dot(normalize(normal), normalize(vec3(-0.6, 0.8, -0.35)));
-	float facet = floor(3.0 * facing + 0.5) / 3.0;
-	// Broken bands carry the facets across level walkable summits.
-	vec3 stone = vec3(p.x + p.z * 0.52, p.y * 0.63, p.z - p.x * 0.46);
-	float vein = vnoise(stone * 1.15) + 0.35 * vnoise(stone * 2.3);
-	float plane = smoothstep(0.47, 0.53, vein) + smoothstep(0.78, 0.84, vein);
-	return 0.87 + 0.085 * facet + 0.078 * plane;
+// Project the stone in world space so the grain turns over a lip
+// without stretching down the wall or restarting at a map boundary.
+vec3 stone_surface(vec3 p, vec3 n, float pixel, float steep) {
+	vec3 q = vec3(p.x + 0.38 * p.z, p.y + 0.13 * p.x, p.z - 0.38 * p.x);
+	float bed = vnoise(q * vec3(0.76, 1.38, 0.76));
+	float flake = vnoise(q * 5.2);
+	q += vec3(0.052 * (flake - 0.5) + 0.31 * (bed - 0.5));
+	vec3 weight = pow(abs(n), vec3(4.0));
+	weight /= max(0.001, dot(weight, vec3(1.0)));
+	vec3 slab = bedrock(q.zy * vec2(0.85, 1.42), pixel) * weight.x
+	          + bedrock(q.xz * vec2(0.59, 0.87), pixel) * weight.y
+	          + bedrock(q.xy * vec2(0.87, 1.42), pixel) * weight.z;
+	float broken = smoothstep(0.50, 0.77, bed * 0.62 + flake * 0.38);
+	float grain = smoothstep(0.70, 0.79, flake) - smoothstep(0.72, 0.83, 1.0 - flake);
+	float joint = (0.11 * slab.z - 0.112 * slab.y) * broken * (1.0 - smoothstep(0.05, 0.15, pixel));
+	float plane = 0.045 * slab.x + 0.032 * (smoothstep(0.43, 0.53, bed) - 0.5);
+	return vec3(plane + joint + 0.027 * grain) * (0.67 + 0.33 * steep);
 }
 
-// Three dark beds between four light ones. The half-period and
-// quarter-period offset leave a full light band at both ends.
-float rock_layers(float height, float bands, vec3 normal) {
-	float phase = height * (bands + 0.5) + 0.25;
-	float distance_to_dark = abs(fract(phase + 0.5) - 0.5);
-	float aa = clamp(0.5 * fwidth(phase), 0.015, 0.24);
-	float width = 0.1925;
-	float light_band = smoothstep(width - aa, width + aa, distance_to_dark);
-	float facing = dot(normalize(normal), normalize(vec3(-0.65, 0.75, -0.3)));
-	float highlight = smoothstep(0.45, 0.76, facing);
-	return mix(0.79, 1.03, light_band) + 0.0425 + 0.10 * highlight;
+// Vary the width of the beds without losing the light top and bottom
+// ledges or carrying a stripe across a walkable plateau.
+float rock_layers(float height, float bands, vec3 p, float pixel) {
+	float drift = vnoise(vec3(p.xz * 0.92, p.y * 1.3));
+	float phase = height * (bands + 0.5) + 0.25 + 0.24 * (drift - 0.5);
+	float across = fract(phase + 0.5) - 0.5;
+	float aa = clamp(0.5 * pixel * (bands + 0.5), 0.022, 0.22);
+	float width = 0.076 + 0.10 * drift;
+	float shadow = 1.0 - smoothstep(width - aa, width + aa, abs(across));
+	float lip = 1.0 - smoothstep(0.0, 0.105 + aa, abs(across - width - 0.065));
+	return 1.045 - 0.16 * shadow + 0.082 * lip;
+}
+
+// Seepage streaks down the face while exposed shelves catch more light.
+vec3 weathered_rock(vec3 stone, vec3 p, float up) {
+	vec4 around = surroundings(environment_uv(world_pos));
+	float streak = vnoise(p * vec3(3.2, 0.65, 3.2));
+	float shelter = max(around.r, around.b) * (1.0 - around.a);
+	float damp = smoothstep(0.52, 1.06, max(around.b, around.a) + 0.32 * (streak - 0.5));
+	float shelf = smoothstep(0.15, 0.76, up);
+	stone *= 1.0 - damp * (0.19 - 0.08 * shelf);
+	return stone + (1.0 - shelter) * shelf * (1.0 - damp) * vec3(0.039, 0.029, 0.012);
 }
 
 void fragment() {
@@ -75,6 +109,8 @@ void fragment() {
 	// A crisp ground (sand or grass) stops at a slightly ragged line up the rock: the vertices carry its
 	// share of their colour, so the two can be taken apart again. A mesh without any reads black.
 	float pixel = max(length(dFdx(p)), length(dFdy(p)));
+	vec3 face = normalize(cross(dFdy(p), dFdx(p)));
+	if (dot(face, world_normal) < 0.0) face = -face;
 	float edge_width = max(fwidth(crisp.a), 0.02);
 	if (crisp.a > 0.004 && crisp.r > 0.0) {
 		float ragged = vnoise(p * 7.0) - 0.5;
@@ -100,21 +136,22 @@ void fragment() {
 		rock_coverage = clamp(rock_coverage + crisp.a - ground, 0.0, 1.0);
 	}
 	if (shape < 3.5 && rock_coverage > 0.0) {
-		vec3 stone;
+		vec3 n = normalize(mix(world_normal, face, 0.31 * rock));
+		NORMAL = normalize(mat3(VIEW_MATRIX) * n);
+		vec3 relief = stone_surface(p, n, pixel, rock);
+		float facing = dot(n, normalize(vec3(-0.56, 0.78, 0.32)));
+		float plane = floor(facing * 4.0 + 0.5) * 0.25;
+		vec3 stone = base + relief;
 		if (strata) {
-			stone = base * mix(1.0, rock_layers(attrs.w, attrs.y, world_normal), rock);
+			stone *= mix(1.0, rock_layers(attrs.w, attrs.y, p, pixel), rock);
 		} else {
-			// Cool the sunlit stone slightly. The lawn can meet it at the
-			// foot, where it must use its own colour under the grass detail.
-			// Catch a narrow highlight along the sun-facing bevels.
-			float facing = dot(normalize(world_normal), normalize(vec3(0.38, 0.81, 0.44)));
-			float glint = smoothstep(0.89, 0.98, facing);
-			stone = base * vec3(0.96, 0.967, 1.095) * stone_grain(p);
-			stone += vec3(0.048, 0.045, 0.031) * glint;
-			if (rock > 0.0) {
-				float planes = rock_planes(p, world_normal) - 0.058 * attrs.w;
-				stone *= mix(1.0, planes, 0.76 * rock);
-			}
+			stone *= vec3(0.970, 0.982, 1.080);
+			stone += rock * (plane * 0.065 - 0.032 * attrs.w);
+			stone += smoothstep(0.79, 0.95, facing) * rock * vec3(0.028, 0.024, 0.013);
+			stone += (1.0 - max(facing, 0.0)) * rock * vec3(-0.014, -0.003, 0.021);
+		}
+		if (enhanced_shade) {
+			stone = weathered_rock(stone, p, world_normal.y);
 		}
 		// Solid stone normally skips ground detail. Only sample it along
 		// a numbered edge where blades can reach onto the level rock.
@@ -127,8 +164,8 @@ void fragment() {
 			// The mesh already blends the floor and cliff palettes. Apply
 			// texture detail and normal perturbation with the same coverage.
 			vec3 floor_normal = NORMAL;
-			float lawn_cover;
-			vec3 floor_rgb = ground_detail(base, world_pos, floor_normal, mat3(VIEW_MATRIX), lawn_cover);
+			float lawn_cover, sand_cover;
+			vec3 floor_rgb = ground_detail(base, world_pos, floor_normal, mat3(VIEW_MATRIX), lawn_cover, sand_cover);
 			if (flat_edge) rock_coverage = 1.0 - lawn_cover;
 			stone = mix(floor_rgb, stone, rock_coverage);
 			NORMAL = normalize(mix(floor_normal, NORMAL, rock_coverage));
@@ -146,6 +183,8 @@ void fragment() {
 	// A pixel on the edge of a triangle can lie outside it, where the share runs past its ends.
 	daylight = clamp(COLOR.a, 0.0, 1.0);
 	ALBEDO = to_linear(clamp(base * k, 0.0, 1.0) * daylight) * contact(world_pos);
+	// Less direct sky reaches a recess. Leave a cool bounce in the shade.
+	ALBEDO *= 1.0 - min(0.68, obstruction) * vec3(0.83, 0.74, 0.60);
 	EMISSION = vec3(0.22, 0.17, 0.23) * (1.0 - daylight);
 	ROUGHNESS = 1.0;
 }

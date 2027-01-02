@@ -21,7 +21,7 @@ uniform sampler2D meadow : filter_linear_mipmap, repeat_disable;
 
 uniform sampler2D contact_shade : hint_default_black, filter_linear_mipmap, repeat_disable;
 uniform bool enhanced_shade = false;
-uniform sampler2D grass_growth : filter_linear, repeat_disable;
+uniform sampler2D ground_environment : filter_linear, repeat_disable;
 uniform sampler2D coverage : filter_linear, repeat_disable;
 // eight texels a tile: the lines between grounds (ground_edge). No line without the texture.
 uniform sampler2D ground_edges : hint_default_transparent, filter_nearest, repeat_disable;
@@ -63,6 +63,46 @@ vec4 pattern_weights(float index) {
 
 float turf_weight(float index) {
 	return float(int(index * 255.0 + 0.5) == 6);
+}
+
+// The two fields share a sampler. Stop half a texel short of their common edge
+// so a sample outside the map never picks up the opposite panel.
+vec2 environment_uv(vec3 p) {
+	float inset = 0.5 / ground_size.y;
+	vec2 uv = ground_uv(p);
+	return vec2(uv.x, 0.5 * clamp(uv.y, inset, 1.0 - inset));
+}
+
+// Canopy, eroding stone, fresh water and salt water.
+vec4 surroundings(vec2 uv) {
+	return textureLod(ground_environment, uv + vec2(0.0, 0.5), 0.0);
+}
+
+// Turf, loose sand and soil. Decode before mixing at a grass fringe so
+// a wet beach stops at the silhouette of each blade.
+vec3 surface_weights(float index, float sand) {
+	int pattern = int(index * 255.0 + 0.5);
+	bool soil = pattern == 9 || pattern == 11 || pattern == 12;
+	return vec3(turf_weight(index), float(pattern == 4 || pattern == 10),
+	            max(float(soil), smoothstep(0.5, 1.0, sand)));
+}
+
+vec3 loose_ground(vec2 p, vec2 surface, vec4 field, vec4 around, inout vec4 weights) {
+	float grain = vnoise(vec3(p * 1.24, 17.0)) - 0.5;
+	float fleck = vnoise(vec3(p * 5.3, 5.0)) - 0.5;
+	float wear = smoothstep(0.2, 0.9, field.b + 0.32 * grain);
+	float cover = clamp(surface.x + surface.y, 0.0, 1.0);
+	float verge = cover * (1.0 - wear);
+	// Loose material gathers at the foot of rock and under trees.
+	float pocket = smoothstep(0.22, 0.74, grain + 0.5 + 0.37 * fleck);
+	weights.a *= 1.0 - 0.8 * cover * wear;
+	weights.a = max(weights.a, verge * pocket * (0.65 * around.g + 0.16 * field.b));
+	weights.b = max(weights.b, verge * pocket * around.r * 0.24);
+	vec3 colour = surface.x * vec3(0.018, 0.007, -0.01);
+	colour -= surface.y * smoothstep(0.18, 0.84, field.a + 0.24 * grain) * vec3(0.135, 0.12, 0.099);
+	colour += cover * wear * vec3(0.044, 0.035, 0.023);
+	colour -= verge * (0.06 * around.r + 0.05 * around.g + 0.068 * field.b);
+	return colour + cover * (grain * 0.032 + fleck * 0.021) * (1.0 - 0.7 * wear);
 }
 
 // GroundLook::Pattern::Cobbles, and the first of the numbers that also say which piece of the paving a
@@ -125,7 +165,7 @@ vec3 grass_tip(float tip, float spread, float aa) {
 // has the line's shape: which two classes meet at a texel, the first one's share, and which line.
 // `base` holds the ground's blend already. Where it doesn't, the terrain has coloured the spot
 // itself (a cliff, a bank), and the line would be drawn over that: leave it.
-vec3 ground_edge(vec3 base, vec3 p, inout vec4 weights, inout vec4 patterns, inout float grass,
+vec3 ground_edge(vec3 base, vec3 p, inout vec4 weights, inout vec4 patterns, inout vec3 surface,
 		inout vec4 paint, float quarter) {
 	vec2 dx = dFdx(p.xz), dy = dFdy(p.xz);   // before any return
 	ivec2 size = textureSize(ground_edges, 0);
@@ -189,7 +229,7 @@ vec3 ground_edge(vec3 base, vec3 p, inout vec4 weights, inout vec4 patterns, ino
 	}
 	float inside = smoothstep(0.5 - aa, 0.5 + aa, boundary);
 	patterns = mix(mix(pattern_weights(back.a), pattern_weights(front.a), inside), patterns, own);
-	grass = mix(mix(turf_weight(back.a), turf_weight(front.a), inside), grass, own);
+	surface = mix(mix(surface_weights(back.a, back_look.g), surface_weights(front.a, front_look.g), inside), surface, own);
 	// the paving's piece is its quarter tile's own
 	bool piece = quarter * 255.0 + 0.5 >= float(PIECES);
 	float front_paint = piece && int(front.a * 255.0 + 0.5) == COBBLES ? quarter : front.a;
@@ -367,16 +407,23 @@ vec3 lawn_blades(vec2 point, float growth, float pixel) {
 	return ink * colour * smoothstep(0.2, 0.9, growth) * fade;
 }
 
-vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation, out float lawn_cover) {
+vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation, out float lawn_cover, out float sand_cover) {
 	vec4 weights = texture(coverage, ground_uv(p));
 	ivec2 size = textureSize(ground_colours, 0);
 	ivec2 cell = clamp(ivec2(ground_uv(p) * vec2(size)), ivec2(0), size - 1);
 	vec4 material = texelFetch(ground_colours, cell, 0);
 	vec4 patterns = pattern_weights(material.a);
-	float grass = turf_weight(material.a);
+	vec3 surface = surface_weights(material.a, weights.g);
 	vec2 ground_point = p.xz + world_offset.xz;
 	vec4 paint = painted(material.a, ground_point, dFdx(p.xz), dFdy(p.xz));
-	base = ground_edge(base, p, weights, patterns, grass, paint, material.a);
+	base = ground_edge(base, p, weights, patterns, surface, paint, material.a);
+	float grass = surface.x;
+	vec2 env_uv = environment_uv(p);
+	vec4 field = vec4(0.0);
+	if (weights.r > 0.0 || (enhanced_shade && surface.y + surface.z > 0.0)) {
+		field = textureLod(ground_environment, env_uv, 0.0);
+	}
+	sand_cover = surface.y;
 	lawn_cover = clamp(weights.r + grass, 0.0, 1.0);
 	// Coverage belongs to this map. Keep the pattern fixed across map transitions.
 	p += world_offset;
@@ -404,7 +451,6 @@ vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation, out
 	// Mint paths carry 155/255 grass coverage. Leave them almost flat.
 	float growth = 0.42, moisture = 0.0;
 	if (weights.r > 0.0) {
-		vec2 field = textureLod(grass_growth, ground_uv(p - world_offset), 0.0).rg;
 		growth = field.r;
 		moisture = (field.g * 255.0 - 128.0) / 127.0;
 		// Connected coordinates keep patches still across map boundaries.
@@ -438,10 +484,13 @@ vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation, out
 	float even = patterns.x + 0.75 * patterns.w + grass + 0.8 * paint.a + 2.0 * weights.r;
 	float mottle = mix(ground_mottle(p), 1.0, min(even, 1.0));
 	base = base * mottle + weights.r * grass_detail + weights.g * sand_detail;
+	if (enhanced_shade && surface.y + surface.z > 0.0) {
+		base += loose_ground(p.xz, surface.yz, field, surroundings(env_uv), weights);
+	}
 	return fallen_leaves(small_stones(base, p.xz, weights.a), p.xz, weights.b);
 }
 
 vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
-	float lawn_cover;
-	return ground_detail(base, p, normal, view_rotation, lawn_cover);
+	float lawn_cover, sand_cover;
+	return ground_detail(base, p, normal, view_rotation, lawn_cover, sand_cover);
 }

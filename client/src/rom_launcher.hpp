@@ -46,6 +46,7 @@ protected:
     static void _bind_methods();
 
 private:
+    void add_logo();
     void open_dialog();
     void open_save_dialog();
     void download_save();

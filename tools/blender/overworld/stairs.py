@@ -12,37 +12,14 @@
 #
 # The sprite (16 x 16 px per tile, top row north) draws two steps of 8 px each: 4 rows of
 # tread (#bdbdbd along its back edge, then #d5d5d5), 1 row of white nosing (#ffffff), 3 rows
-# of riser (#83838b, dark and a little blue). The grey triangles on 0x0AF's left edge, one
-# per tread, are the cliff's shadow on the steps, not part of them: they are left to the
-# lighting.
+# of riser (#83838b). Keep the two pale edges legible at gameplay distance. Cut shallow
+# joints where tiles meet, and let the middle of the tread wear down towards its lip.
 #
-# Geometry: the tiles sit in a cliff's face row, where the ground rises one tile. The piece is
-# a tile wide and deep, with its origin at the tile's centre at the foot of the cliff (Z = 0);
-# the flight rises northwards (+Y) from Z = 0 to Z = 1, the upper ground. It is set back into
-# the cliff by RECESS: the walls beside it stand forward of it, a strip of the lower ground
-# shows in front of the first riser, and the top tread is let into the upper ground. That
-# also puts the tile's centre, where people stop, well onto the first tread. The game's
-# data knows where the risers stand ("risers" in native/data/object_types.json), so that people
-# step up at them. STEPS steps per tile, two as the sprite draws them (rise and run half a
-# tile). From WorldView3D's camera (60 degrees down) a step's tread and riser
-# then take about the sprite's 5 : 3 of its height on screen, and the white nosing and the
-# darker band at the back of the tread are sized as fractions of the step to take about one
-# of its 8 rows each, so they keep their look if STEPS changes. Pieces join side by
-# side (the ends are flat and unbevelled, so a flight reads as one) and stack (a flight 2-3
-# rows tall: the next row's first riser rises from this one's top tread). At the ends of a
-# flight, and on a tile alone, the steps' flat ends show: the stairs' profile in plain stone,
-# a little darker than the treads. The treads are TREAD_LIFT proud of their tile's heights so
-# the top one doesn't fight the upper ground. The piece is a closed solid down to Z = BOTTOM,
-# so the terrain under it (a level quad at Z = 0, a rock wall on the north edge) is hidden
-# and nothing shows through from any side.
-#
-# Colours follow the sprite, scaled by GAME_EXPOSURE on export. The risers face the sun
-# (WorldView3D's comes from the south-south-east), which the GBA's dark risers don't, so their
-# colour is lighter than the sprite's to come out about as dark next to the treads.
+# The flight rises north (+Y) from the foot of the cliff. RECESS and STEP set the riser
+# positions used by native/data/object_types.json. The top rests just above the landing.
+# End profiles match across columns and the last tread runs under the next row.
 import os
 import sys
-
-import bmesh
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "interior"))
@@ -53,110 +30,83 @@ TREAD_LIFT = 0.01  # treads proud of the tile's heights (the top one of the uppe
 BOTTOM = -0.05  # the solid's floor, under the ground
 RECESS = 0.35  # how far the flight stands back from its tile's south edge, into the cliff
 STEP = 1.0 / STEPS  # a step's rise and run
-# Seen from the game camera a step is STEP * (sin 60 + cos 60) high on screen; the sprite gives
-# the white nosing and the tread's darker back row one of its 8 rows each.
-NOSE = 0.07 * STEP  # the nosing's rounding (bevel width)
-NOSE_SEGMENTS = 3
-NOSE_TREAD = 0.14 * STEP  # how far the white nosing reaches onto the tread ...
-NOSE_RISER = 0.09 * STEP  # ... and down the riser (both past the rounding)
-TREAD_BACK = 0.18 * STEP  # the darker band along the back of each tread (the sprite's #bdbdbd)
-
 COLOURS = {
-    "tread": "#d5d5d5",
-    "tread_back": "#bdbdbd",
-    "nosing": "#ffffff",
-    "riser": "#9a9aa4",  # the sprite's #83838b, lightened: the riser faces the sun
-    "end": "#b4b4b8",  # the flat ends of the steps, seen at the ends of a flight
-    "under": "#83838b",  # the back and the floor (never seen)
+    "tread": "#c0bdb0",
+    "back": "#a29e94",
+    "lip": "#e6dec8",
+    "bevel": "#d2cbbb",
+    "riser": "#918883",
+    "foot": "#736e70",
+    "end": "#827d78",
+    "joint": "#928c81",
 }
 
-
-def step_profile():
-    """The steps' side outline in (y, z), counter-clockwise seen from +X (from the south foot
-    up the treads, down the back, along the floor), with each segment's colour and the
-    indices of the nosing corners to round."""
-    run = rise = STEP
-    south, north = RECESS - 0.5, RECESS + 0.5
-    pts, cells, noses = [(south, BOTTOM)], [], []
-
-    def to(p, cell):
-        cells.append(cell)  # the segment from the last point to p
-        pts.append(p)
-
-    for k in range(STEPS):
-        y, z = south + k * run, (k + 1) * rise + TREAD_LIFT
-        if k > 0:
-            to((y, z - rise), "tread_back")  # the inner corner
-        to((y, z - NOSE_RISER), "riser")
-        to((y, z), "nosing")
-        noses.append(len(pts) - 1)
-        to((y + NOSE_TREAD, z), "nosing")
-        to((y + run - TREAD_BACK, z), "tread")
-    to((north, 1.0 + TREAD_LIFT), "tread_back")
-    to((north, BOTTOM), "under")
-    cells.append("under")  # the floor, back to the start
-    return pts, cells, noses
+# Run, height, face going to the next point, and how much the lip wears here.
+PROFILE = [
+    (0, 0, "foot", 0),
+    (0.008, 0.13, "riser", 0),
+    (0.028, 0.80, "riser", 0.4),
+    (0.006, 0.87, "bevel", 0.8),
+    (0.022, 0.95, "lip", 1),
+    (0.088, 1, "lip", 1),
+    (0.18, 1, "tread", 0.8),
+    (0.79, 1, "back", 0),
+]
+# A chip on each riser, offset between the two courses. Zero wear at the joints.
+COLUMNS = [
+    (-0.5, 0, 0),
+    (-0.465, 0, 0),
+    (-0.35, 0.2, 0),
+    (-0.26, 0.42, 0.035),
+    (-0.20, 0.50, 0),
+    (0.06, 1, 0),
+    (0.32, 0.26, 0),
+    (0.465, 0, 0),
+    (0.5, 0, 0),
+]
 
 
-def prism(name, pts, cells, x0, x1, pal):
-    """A closed solid: the (y, z) outline `pts` (counter-clockwise from +X) extruded from x0
-    to x1. Segment i (pts[i] -> pts[i + 1], the last one closing the outline) gets palette
-    cell cells[i]; the two flat ends get cells[len(pts)]."""
-    bm = bmesh.new()
-    a = [bm.verts.new((x0, y, z)) for y, z in pts]
-    b = [bm.verts.new((x1, y, z)) for y, z in pts]
-    n = len(pts)
-    faces = [(bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i])), cells[i]) for i in range(n)]
-    faces += [(bm.faces.new(list(reversed(a))), cells[n]), (bm.faces.new(b), cells[n])]
-    uv = bm.loops.layers.uv.new("UVMap")
-    for f, cell in faces:
-        u = (pal.keys.index(cell) + 0.5) / len(pal.keys)
-        for loop in f.loops:
-            loop[uv].uv = (u, 0.5)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    ob = kit.from_bmesh(name, bm)
-    ob.data.materials.append(pal.material)
-    return ob
-
-
-def round_edges(ob, pick, width, segments):
-    """Round the edges pick(v0, v1) chooses (a bevel, applied when the piece is joined); the
-    rest stay sharp, so the flat ends stay flat where pieces meet."""
-    me = ob.data
-    bm = bmesh.new()
-    bm.from_mesh(me)
-    weight = bm.edges.layers.float.new("bevel_weight_edge")
-    for e in bm.edges:
-        if pick(*(v.co for v in e.verts)):
-            e[weight] = 1.0
-    bm.to_mesh(me)
-    bm.free()
-    md = ob.modifiers.new("Bevel", "BEVEL")
-    md.limit_method = "WEIGHT"
-    md.width = width
-    md.segments = segments
-    md.use_clamp_overlap = True
-    return ob
-
-
-def steps(name, pal):
-    """The steps across the whole tile, their nosings rounded; the flat ends stay sharp."""
-    pts, cells, noses = step_profile()
-    ob = prism(name, pts, cells + ["end"], -0.5, 0.5, pal)
-    corners = {(round(pts[i][0], 6), round(pts[i][1], 6)) for i in noses}
-    at_nose = lambda v: (round(v.y, 6), round(v.z, 6)) in corners  # noqa: E731
-    return round_edges(ob, lambda v0, v1: v0.x != v1.x and at_nose(v0) and at_nose(v1), NOSE, NOSE_SEGMENTS)
-
-
-def finish(ob, name):
-    """Apply the modifiers and shade: smooth over the roundings, sharp at every corner."""
-    ob = kit.join([ob], name)
-    kit.smooth(ob, angle=35)
-    return ob
+def section(i, south):
+    points, cells = [], []
+    for row in range(STEPS):
+        x, wear, chip = COLUMNS[i] if row == 0 else COLUMNS[-1 - i]
+        if row:
+            x = -x
+        for run, rise, colour, weight in PROFILE:
+            y = south + STEP * (row + run) + weight * (0.024 * wear + chip)
+            # The upper floor starts 0.15 tile behind the riser. Keep the
+            # tread above it even at the deepest chip.
+            sag = weight if run < 0.18 else 0
+            z = STEP * (row + rise) + TREAD_LIFT - sag * (0.017 * wear + chip)
+            if abs(x) == 0.5:
+                y += 0.012 * weight
+                z -= 0.018 * sag
+            points.append((x, y, z))
+            cells.append(colour)
+    x = COLUMNS[i][0]
+    points.extend([(x, south + 1, 1 + TREAD_LIFT), (x, south + 1, BOTTOM), (x, south, BOTTOM)])
+    return points, cells + ["end", "end", "end"]
 
 
 def build(pal):
-    return finish(steps("stairs_steps", pal), "stairs")
+    parts = kit.Parts(pal)
+    verts, faces, colours = [], [], []
+    for i in range(len(COLUMNS)):
+        points, cells = section(i, RECESS - 0.5)
+        verts.extend(points)
+        n = len(points)
+        if i == 0:
+            continue
+        for k, colour in enumerate(cells):
+            a, b = (i - 1) * n + k, (i - 1) * n + (k + 1) % n
+            faces.append((a, a + n, b + n, b))
+            joint = i in (1, len(COLUMNS) - 1) and colour in ("tread", "bevel", "lip")
+            colours.append("joint" if joint else colour)
+    faces.extend([tuple(reversed(range(n))), tuple(range(len(verts) - n, len(verts)))])
+    ob = parts.add(kit.from_pydata("stairs", verts, faces, parts.mat("end")), 38)
+    for colour in COLOURS:
+        parts.repaint(ob, colour, {i for i, c in enumerate(colours) if c == colour})
+    return kit.join(parts.take(), "stairs")
 
 
 def main():

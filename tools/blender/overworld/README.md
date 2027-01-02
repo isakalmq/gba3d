@@ -413,7 +413,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | gym_sign | 1,088 | 5 | none |
 | cave_entrance | 324 per finish | 1 per finish | a 4x64 px gradient per finish from shaded to sunlit stone |
 | ledges | about 12,400 for the nine pieces (350 KiB) | 3 | the 512x256 px rock texture and a 4x64 px shadow gradient |
-| stairs | 68, 5 KiB | 1 | a palette of plain colours |
+| stairs | 338, 15 KiB | 1 | a palette of plain colours |
 | lamppost | 2,612, 58 KiB | 2 | none |
 | bridge | 7,680 across 32 plank tiles (16 without posts) and 12 ripple tiles (planks 40, planks_ns 312, planks_low_ns 240, ripples_ns 152), 314 KiB | 4 | none |
 | treehouse | 6,108 across five meshes, 184 KiB | 3 | two palettes of plain colours |
@@ -802,8 +802,9 @@ a flight, and 0x0CF, the rest of it. The grey triangle on each of 0x0AF's steps 
 cliff's shadow, left to the lighting, so both are the same model. Flights are 1 to 10 tiles
 wide and 1 to 3 rows tall, so it is one tileable piece that joins side by side and stacks. It
 covers its tile and rises one tile, from the foot of the cliff at its south edge to the upper
-ground at its north edge, in the sprite's 2 steps (`STEPS`). The sprite's colours are the palette's: pale treads with a
-darker band along the back, white nosings, blue-grey risers.
+ground at its north edge, in the sprite's 2 steps (`STEPS`). The stone treads have pale worn lips,
+a darker back edge and recessed joints where two tiles meet. Each course has a small chip
+in a different place. The front and rear profiles meet across stacked rows.
 
 The tiles are walkable, and the heights keep them at the foot of the cliff (`face_s`), so
 the object types give a `stand_height` of half a tile: people stand halfway up and walk the

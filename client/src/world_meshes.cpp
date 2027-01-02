@@ -1,4 +1,5 @@
 #include "world_meshes.hpp"
+#include "terrain_horizon.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -20,7 +21,7 @@ Ref<StandardMaterial3D> plain_material(Color c) {
     return m;
 }
 
-std::vector<Ref<ArrayMesh>> terrain_meshes(const TerrainMesh& t) {
+static auto terrain_chunks(const TerrainMesh& t) {
     // the triangles of each chunk, by where their first corner lies
     std::map<std::pair<int, int>, std::vector<size_t>> chunks;
     for (size_t i = 0; i + 2 < t.indices.size(); i += 3) {
@@ -28,17 +29,27 @@ std::vector<Ref<ArrayMesh>> terrain_meshes(const TerrainMesh& t) {
         auto chunk = [&](float at) { return static_cast<int>(std::floor(at / ChunkTiles)); };
         chunks[{chunk(p[0]), chunk(p[2])}].push_back(i);
     }
+    return chunks;
+}
+
+static auto cave_daylight(const TerrainMesh& t) {
+    std::vector<float> daylight(t.shadows.empty() ? 0 : t.vertex_count(), 1.f);
+    for (auto [i, depth] : t.shadows) daylight[i] = 1.f - depth;
+    return daylight;
+}
+
+std::vector<Ref<ArrayMesh>> terrain_meshes(const TerrainMesh& t) {
+    const TerrainHorizon horizon(t);
     constexpr uint32_t None = UINT32_MAX;
     // what only some vertices have, by vertex
     std::vector<uint32_t> crisp_of(t.crisp.empty() ? 0 : t.vertex_count(), None);
     for (size_t i = 0; i < t.crisp.size(); i++) crisp_of[t.crisp[i].vertex] = static_cast<uint32_t>(i);
-    std::vector<float> daylight(t.shadows.empty() ? 0 : t.vertex_count(), 1.f);
-    for (auto [i, depth] : t.shadows) daylight[i] = 1.f - depth;
+    const auto daylight = cave_daylight(t);
 
     std::vector<Ref<ArrayMesh>> meshes;
     std::vector<uint32_t> in_chunk(t.vertex_count(), None);   // a vertex's number in the chunk being made
     std::vector<uint32_t> vertices;                           // and the chunk's vertices, by that number
-    for (const auto& [at, triangles] : chunks) {
+    for (const auto& [at, triangles] : terrain_chunks(t)) {
         vertices.clear();
         PackedInt32Array idx;
         idx.resize(static_cast<int64_t>(3 * triangles.size()));
@@ -56,7 +67,9 @@ std::vector<Ref<ArrayMesh>> terrain_meshes(const TerrainMesh& t) {
         PackedVector3Array pos, nrm;
         PackedColorArray col;
         PackedVector2Array uv, uv2;
-        PackedFloat32Array crisp;
+        PackedFloat32Array crisp, occlusion;
+        occlusion.resize(n);
+        float* shade = occlusion.ptrw();
         pos.resize(n), nrm.resize(n), col.resize(n), uv.resize(n), uv2.resize(n);
         // filled through pointers: each set() of a packed array is a call into Godot
         Vector3 *pos_to = pos.ptrw(), *nrm_to = nrm.ptrw();
@@ -66,6 +79,7 @@ std::vector<Ref<ArrayMesh>> terrain_meshes(const TerrainMesh& t) {
             const size_t v = vertices[i];
             const float *p = &t.positions[3 * v], *m = &t.normals[3 * v], *c = &t.colours[3 * v],
                         *a = &t.attributes[4 * v];
+            shade[i] = horizon.obstruction(p, m);
             pos_to[i] = Vector3(p[0], p[1], p[2]);
             nrm_to[i] = Vector3(m[0], m[1], m[2]);
             col_to[i] = Color(c[0], c[1], c[2], daylight.empty() ? 1.f : daylight[v]);
@@ -88,12 +102,15 @@ std::vector<Ref<ArrayMesh>> terrain_meshes(const TerrainMesh& t) {
         arrays[Mesh::ARRAY_COLOR] = col;
         arrays[Mesh::ARRAY_TEX_UV] = uv;
         arrays[Mesh::ARRAY_TEX_UV2] = uv2;
+        arrays[Mesh::ARRAY_CUSTOM1] = occlusion;
+        const auto scalar = static_cast<int64_t>(Mesh::ARRAY_CUSTOM_R_FLOAT) << Mesh::ARRAY_FORMAT_CUSTOM1_SHIFT;
         if (!crisp.is_empty()) arrays[Mesh::ARRAY_CUSTOM0] = crisp;
         arrays[Mesh::ARRAY_INDEX] = idx;
         const auto floats = static_cast<int64_t>(Mesh::ARRAY_CUSTOM_RGBA_FLOAT) << Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT;
         Ref<ArrayMesh> mesh;
         mesh.instantiate();
-        mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays, {}, {}, crisp.is_empty() ? 0 : floats);
+        mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays, {}, {},
+                                      scalar | (crisp.is_empty() ? 0 : floats));
         meshes.push_back(mesh);
     }
     return meshes;

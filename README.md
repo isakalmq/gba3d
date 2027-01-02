@@ -29,6 +29,8 @@ is no C# left.
   [docs/godot-client.md](docs/godot-client.md)
 - Running in a browser (the web export, `make web`): [docs/web.md](docs/web.md)
 - Setting up a cloud or CI container with every tool (`tools/setup_cloud.sh`): [docs/cloud.md](docs/cloud.md)
+- Comparing every model with the original sprites, and commenting on them (`make viewer`):
+  [docs/model-viewer.md](docs/model-viewer.md)
 - Continuous integration, the web build on GitHub Pages and desktop releases (`make desktop`): [docs/ci.md](docs/ci.md)
 
 ## Quick start
@@ -111,6 +113,7 @@ client/                 the Godot client in C++ (a GDExtension, make client): vi
   tests/                doctest tests of the parts with no Godot (make client-test)
 godot/                  the Godot 4.7.2 project: scenes, assets, the extension's manifest
 tools/mapviewer/        static HTML map viewer generator, Python (layers: graphics, walkable, elevation, behaviours, metatile ids, coordinates, grid, height roles, solved heights; a tile types pane)
+tools/modelviewer/      web page of every model beside the original sprites (docs/model-viewer.md)
 tools/heights/          height solver: tile heights from metatile roles; export.py writes native/data/heights_bpee.json (docs/height-solver.md)
 tools/build_rom.sh      builds Pokémon Emerald (US) from the pokeemerald decomp (make rom)
 tools/gen_emerald_data.py   regenerates native/data/bpee.json from the pokeemerald decomp
@@ -142,6 +145,9 @@ make maps ROM=emerald.gba OUTDOOR=1              # only outdoor maps (towns, cit
 make maps ROM=build/emerald.gba MAPS=ROUTE112 3D=1   # also render them in 3D (needs make client, make godot)
 make maps                                       # demo from a tiny built-in fake ROM
 ```
+
+The published one, beside the model viewer, shows the same pages next to the 3D renders without holding
+anything of the ROM ([docs/model-viewer.md](docs/model-viewer.md#the-map-tool)).
 
 Each map page draws the real graphics plus toggleable layers: walkable (incl. surfable,
 ledges), elevation, behaviours, metatile id, coordinates and grid; pan, zoom, hover for tile
@@ -212,6 +218,8 @@ any differs from the committed file; CI runs it.
   Kirilov, MIT (`native/third_party/doctest/`).
 - The client's bindings: [godot-cpp](https://github.com/godotengine/godot-cpp), MIT, fetched
   at build time.
+- The model viewer: [three.js](https://github.com/mrdoob/three.js) and
+  [gltfpack](https://github.com/zeux/meshoptimizer), MIT, fetched by npm.
 
 - The small tufts on plain grass: the
   [Kenney Nature Kit](https://kenney.nl/assets/nature-kit) by Kenney, CC0

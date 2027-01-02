@@ -7,6 +7,10 @@ config/name="gba3d"
 config/description="Emerald client: a 3D view, with a simple 2D one, driven by the Emerald bridge."
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
+; the logo (tools/blender/logo/logo.py), also the web page's loading screen and browser tab icon
+boot_splash/bg_color=Color(0.086, 0.137, 0.247, 1)
+boot_splash/image="res://assets/ui/logo/splash.png"
+config/icon="res://assets/ui/logo/icon.png"
 ; PR previews (docs/ci.md) are exported with the "preview" feature: their user:// (in a browser,
 ; the stored ROM and battery save) is kept apart from the main build's on the same site
 config/use_custom_user_dir.preview=true

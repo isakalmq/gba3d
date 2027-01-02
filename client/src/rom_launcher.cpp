@@ -2,12 +2,16 @@
 
 #include <algorithm>
 
+#include <godot_cpp/classes/color_rect.hpp>
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/input_event_key.hpp>
 #include <godot_cpp/classes/java_script_bridge.hpp>
 #include <godot_cpp/classes/marshalls.hpp>
 #include <godot_cpp/classes/os.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
+#include <godot_cpp/classes/resource_loader.hpp>
+#include <godot_cpp/classes/texture2d.hpp>
+#include <godot_cpp/classes/texture_rect.hpp>
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/classes/window.hpp>
 #include <godot_cpp/core/class_db.hpp>
@@ -105,11 +109,7 @@ void RomLauncher::_ready() {
     set_v_grow_direction(GROW_DIRECTION_BOTH);
     set_anchors_and_offsets_preset(PRESET_CENTER);
 
-    auto* title = memnew(Label);
-    title->set_text("gba3d");
-    title->set_horizontal_alignment(HORIZONTAL_ALIGNMENT_CENTER);
-    title->add_theme_font_size_override("font_size", 40);
-    add_child(title);
+    add_logo();
     auto* info = memnew(Label);
     info->set_text(String::utf8(web_ ? "Choose your own Pokémon Emerald (US) ROM, or drop it on this page.\n"
                                        "It stays in this browser, with your save; it is never uploaded."
@@ -197,6 +197,26 @@ void RomLauncher::_ready() {
     set_process(false);
     // F6 downloads the save while playing, after the launcher has hidden.
     set_process_unhandled_input(true);
+}
+
+void RomLauncher::add_logo() {
+    // The boot splash's colour goes on behind the launcher, which hides both when the game starts
+    auto* back = memnew(ColorRect);
+    back->set_color(ProjectSettings::get_singleton()->get_setting("application/boot_splash/bg_color"));
+    back->set_as_top_level(true);
+    back->set_z_index(-1);
+    back->set_mouse_filter(MOUSE_FILTER_IGNORE);
+    add_child(back);
+    back->set_anchors_and_offsets_preset(PRESET_FULL_RECT);
+
+    auto* logo = memnew(TextureRect);
+    logo->set_texture(ResourceLoader::get_singleton()->load("res://assets/ui/logo/logo.png"));
+    logo->set_texture_filter(TEXTURE_FILTER_LINEAR_WITH_MIPMAPS);
+    logo->set_expand_mode(TextureRect::EXPAND_IGNORE_SIZE);
+    logo->set_stretch_mode(TextureRect::STRETCH_KEEP_ASPECT_CENTERED);
+    // Smaller on a phone held sideways, to leave room for the buttons
+    logo->set_custom_minimum_size(Vector2(0, std::min(260.f, get_viewport()->get_visible_rect().size.y * 0.28f)));
+    add_child(logo);
 }
 
 void RomLauncher::pick_in_page(const char* kind) {

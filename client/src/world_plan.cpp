@@ -393,7 +393,7 @@ private:
     std::map<Tile, Deck> bridges_;
     float border_sea_ = 0;
     TerrainMap facts_;
-    std::vector<GrassSite> sites_;   // with plan_.shaded: how its surroundings let each tile's grass grow
+    std::vector<GrassSite> sites_;   // with plan_.shaded: sources for the ground environment
     TerrainPlan terrain_;
     std::vector<ShoreCell> surfaces_;   // of the grid's cells
     /// Where cables are fastened, on what they hang from.
@@ -525,7 +525,7 @@ private:
 
         if (plan_.shaded) {
             for (size_t i = 0; i < sites_.size(); ++i) sites_[i].terrain(terrain_.tiles[i]);
-            plan_.grass_growth = grass_growth(sites_, facts_.width, facts_.height, game_.grass_profiles);
+            plan_.ground_environment = ground_environment(sites_, facts_.width, facts_.height, game_.grass_profiles);
         }
         each_cell([&](int bx, int by) {
             auto& shore = surfaces_.emplace_back(terrain_.shore[window(bx - grid().offset, by - grid().offset)]);
@@ -678,7 +678,7 @@ private:
         if (shaped) return;
         if (!plan_.terrain && f.blocked) return box("wall", Xform::translate(cx, h + 0.6f, cz));
         if (!features::is_plain_grass(grid(), x, y)) return;
-        const float growth = plan_.shaded ? plan_.grass_growth[2 * window(x, y)] / 255.f : 0.42f;
+        const float growth = plan_.shaded ? plan_.ground_environment[4 * window(x, y)] / 255.f : 0.42f;
         if (chance(x, y, 7) >= 0.28f * growth) return;
         const float px = cx + (chance(x, y, 8) - 0.5f) * 0.6f, pz = cz + (chance(x, y, 9) - 0.5f) * 0.6f;
         prop(GrassTuft, Xform::place(px, h, pz, chance(x, y, 11) * Tau, 1.4f).scaled(1, 0.5f + growth, 1));
@@ -688,6 +688,7 @@ private:
         TerrainInput& in = plan_.terrain_input;
         in.x0 = x0_, in.y0 = y0_, in.width = facts_.width, in.height = facts_.height;
         in.styles = &game_.heights.styles;
+        in.detail = 10; // resolve narrow joints and boulder shoulders
         in.origin[0] = static_cast<float>(origin_.x);
         in.origin[1] = origin_.height;
         in.origin[2] = static_cast<float>(origin_.y);

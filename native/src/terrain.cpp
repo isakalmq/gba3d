@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "terrain_corner.hpp"
+#include "terrain_fracture.hpp"
 #include "terrain_normals.hpp"
 #include "terrain_lips.hpp"
 #include "terrain_ribs.hpp"
@@ -342,7 +343,7 @@ private:
     // A closed 2x2 outline has one summit. Check all four sides so an
     // exposed tip of a longer ridge never gets its own, disconnected profile.
     struct Peak {
-        float x, z, dx, dz, height, exponent, corner;
+        float x, z, dx, dz, height, cut, corner;
     };
     std::vector<Peak> peaks_;
     std::vector<int> small_;
@@ -366,8 +367,8 @@ private:
         int wx = x + in_.x0 + int(in_.origin[0]), wz = y + in_.y0 + int(in_.origin[2]);
         auto seed = [&](int channel) { return lattice(wx, channel, wz); };
         int id = static_cast<int>(peaks_.size());
-        peaks_.push_back({x + 1.f, y + 1.f, 0.21f * seed(1), 0.21f * seed(2), 1.09f + 0.17f * seed(3),
-                          0.76f + 0.19f * seed(4), 0.39f + 0.18f * seed(5)});
+        peaks_.push_back({x + 1.f, y + 1.f, 0.21f * seed(1), 0.21f * seed(2), 1.09f + 0.17f * seed(3), seed(4),
+                          0.39f + 0.23f * seed(5)});
         for (int j : {y, y + 1})
             for (int i : {x, x + 1}) small_[index(i, j)] = id;
     }
@@ -375,6 +376,12 @@ private:
     // Keep bed depth out of the visible profile. Only the contact
     // band at the bottom of the rock continues below the water plane.
     float submerged_height(float height, float water, float wet = 1) const {
+        // The beach join snaps to the water plane. Carry that plane under
+        // the adjacent shallow corner, or a finer mesh reveals a thin shelf
+        // before the depth has ramped up. Keep dry and fully wet edges fixed.
+        const float foot = std::max(0.f, height - water);
+        const float corner = smoothstep(0, 0.075f, wet) * (1 - smoothstep(0.2f, 0.8f, wet));
+        height -= foot * corner * (1 - smoothstep(0.7f * GroundTolerance, GroundTolerance, foot));
         return height - in_.water_depth * 0.35f * wet * (1 - smoothstep(water, water + GroundTolerance, height));
     }
 
@@ -390,20 +397,23 @@ private:
     }
 
     Sample small_rock(const Peak& peak, float px, float pz, const TerrainTile& t) const {
-        // Piecewise linear slopes meet at an offset apex. Each reaches zero
+        // The side planes lean toward an offset summit. Each reaches zero
         // at the original boundary, even where another rock shares that edge.
         auto distance = [](float x, float offset) {
             return std::abs(x - offset) / (x < offset ? 1 + offset : 1 - offset);
         };
         float a = distance(px - peak.x, peak.dx), b = distance(pz - peak.z, peak.dz);
         float radius = std::max(a, b) + peak.corner * std::min(a, b);
-        float rise = std::pow(clamp01(1 - radius), peak.exponent);
+        float rise = cut_peak(radius, peak.cut, {px - peak.x, 0, pz - peak.z}, {peak.dx, 0, peak.dz});
         const bool boulder = t.surface == Surface::Boulder;
         const float base = boulder ? t.height : t.foot;
         const float relief = boulder ? 1.f : t.height - base;
         Sample s = raised(t, {px, base + relief * peak.height * rise, pz}, base);
         if (boulder) {
-            if (t.stone_ground) s.hollow *= smoothstep(0.f, 0.14f, rise);
+            if (t.stone_ground) {
+                // Follow the cut outline and fade before the neighbouring tile.
+                s.hollow *= (1 - smoothstep(0.95f, 1.17f, radius)) * (1 - smoothstep(0.88f, 1.f, std::max(a, b)));
+            }
             s.floor_blend = 1 - smoothstep(0, 0.18f, s.pos.y - base);
         }
         s.rim = smoothstep(0.45f, 1, rise);
@@ -493,6 +503,7 @@ private:
             // its own supporting floor, a cliff into adjacent land.
             if (t.surface == Surface::Boulder) {
                 s.floor_colour = ground_colour({x + u, t.height, y + v}, t.top);
+                if (t.stone_ground) s.floor_colour = scale(s.floor_colour, 1 - 0.16f * s.hollow);
                 s.crisp = !t.stone_ground && crisp_ground(x + u, y + v);
                 s.wall = t.stone_ground ? 1.f : 1 - s.floor_blend;
             } else if (surfaces_.wall(x, y)) wall_material(s, x, y, {x + u, h, y + v});
@@ -677,15 +688,15 @@ private:
         // it is built from (TerrainInput::origin)
         const float wx = px + in_.x0 + in_.origin[0], wh = h + in_.origin[1], wz = pz + in_.y0 + in_.origin[2];
         switch (st.shape) {
-            case Shape::Creased: {   // vertical crevices: noise that changes fast sideways, slowly with height
+            case Shape::Creased: {   // rock columns with leaning joints
                 f *= 0.32f;
-                float n = std::fabs(noise(wx * f, wh * f * 0.25f, wz * f));
-                push = a * (2.2f * std::sqrt(n) - 1.f);
+                float n = rock_joint({wx, wh, wz}, f);
+                push = a * (std::min(n * 3.2f, 1.18f) - 0.68f + 0.42f * noise(wx * f, wh, wz * f));
                 s.crease = 1 - smoothstep(0.f, 0.25f, n);
                 break;
             }
             case Shape::Jagged: {    // sharper and deeper, with teeth along the top
-                float n = std::fabs(noise(wx * f, wh * f * 0.3f, wz * f));
+                float n = clamp01(rock_joint({wx, wh, wz}, f * 0.52f) * 1.65f);
                 push = a * (1.65f * n - 0.55f);
                 lift = a * 0.95f * std::pow(1 - n, 3.f) * s.slope;
                 s.crease = 1 - smoothstep(0.f, 0.18f, n);
@@ -700,7 +711,7 @@ private:
                     int i = static_cast<int>(phase);
                     Rib rib = wall_rib(x, y, along_x, ribs, i);
                     float step = (phase - i) * Rib::Steps;
-                    float depth = 1.20f + 0.38f * noise(rib.id, wh * 0.91f, 13);
+                    float depth = 1.22f + 0.48f * noise(rib.id, wh * 0.91f, 13);
                     if (rib.diagonal && s.face_height > 0 && s.face_height < 1 && level_along(x, y, along_x)) {
                         float offset = rib.diagonal_offset(step, s.face_height) / (Rib::Steps * ribs);
                         if (along_x) px += offset;
