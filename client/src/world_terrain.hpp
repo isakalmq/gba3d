@@ -40,6 +40,8 @@ public:
 private:
     /// Every material that shows the ground: the terrain's, `water` if there is any, and grounds().
     std::vector<godot::Ref<godot::ShaderMaterial>> land(const godot::Ref<godot::ShaderMaterial>& water) const;
+    /// Tells the models' grounds where the map is and where flat things lie on it (WorldPlan::lying).
+    void place_grounds(const WorldPlan& plan, godot::Vector3 world_offset);
 
     godot::Node* node_ = nullptr;
     godot::Ref<godot::ShaderMaterial> water_, terrain_;

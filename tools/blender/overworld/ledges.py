@@ -324,23 +324,30 @@ def sweep(name, ridge, mats, taper=None, ports=(), high=None):
         for loop in lawn.loops:
             loop[uv].uv = (0.5, 0.97)
     for j in ports:
-        ring = rows[j][ROCK[0] if high else 0 : FOOT + 1]  # the ridge's cross-section; the shade is flat
+        # the ridge's cross-section; the shade is flat
         if high:
             corner = back[-1 if j == 0 else 0]
-            ring += [bm.verts.new((corner.co.x, corner.co.y, 0.0)), corner]
+            ring = rows[j][ROCK[0] : FOOT + 1]
+            sections = [("face", ring + [bm.verts.new((corner.co.x, corner.co.y, 0.0)), corner])]
+        else:
+            # the slope's half is grass, which the game leaves out where a berry bed lies under it
+            lip = rows[j][ROCK[0]].co
+            below = bm.verts.new((lip.x, lip.y, 0.0))
+            sections = [("grass", rows[j][: ROCK[0] + 1] + [below]), ("face", rows[j][ROCK[0] : FOOT + 1] + [below])]
         k = 1 if j == 0 else -2
-        outwards = ring[0].co - rows[k][0].co  # away from the piece, along the ridge
+        outwards = rows[j][0].co - rows[k][0].co  # away from the piece, along the ridge
         outwards.z = 0
-        try:
-            f = bm.faces.new(ring)
-        except ValueError:
-            continue
-        f.normal_update()
-        if f.normal.dot(outwards) < 0:
-            f.normal_flip()
-        for loop in f.loops:
-            loop[uv].uv = (loop.vert.co.x + loop.vert.co.y, loop.vert.co.z)
-        part_of[f] = "face"
+        for part, ring in sections:
+            try:
+                f = bm.faces.new(ring)
+            except ValueError:
+                continue
+            f.normal_update()
+            if f.normal.dot(outwards) < 0:
+                f.normal_flip()
+            for loop in f.loops:
+                loop[uv].uv = (loop.vert.co.x + loop.vert.co.y, loop.vert.co.z)
+            part_of[f] = part
     for f, part in part_of.items():
         f.material_index = MATERIALS[part]
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")

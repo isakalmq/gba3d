@@ -40,5 +40,7 @@ godot::Transform3D xform(const Xform& t);
 
 /// An image of a plan's bytes.
 godot::Ref<godot::Image> image(const std::vector<uint8_t>& bytes, int width, int height, godot::Image::Format format);
+/// An image of a number per pixel.
+godot::Ref<godot::Image> image(const std::vector<float>& values, int width, int height);
 
 } // namespace gba3d

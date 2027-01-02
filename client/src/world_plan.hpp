@@ -173,6 +173,10 @@ struct WorldPlan {
     std::vector<uint8_t> ground_palette;   // RGBA, four rows of palette_width
     GroundShade shade;
     bool shaded = false;
+    /// How high the flat thing on each tile of the terrain's region lies (a berry bed, a puddle), plus
+    /// LyingBase; 0 where there is none. A ledge's ridge on level ground is open over them (ground.gdshader).
+    static constexpr float LyingBase = 100;
+    std::vector<float> lying;
 
     /// Water: per grid cell (buffer coordinates) its style (RGBA: pond, ocean, water,
     /// reflective), and the shoreline (Shoreline: RG per sample). Only when some water is drawn.
