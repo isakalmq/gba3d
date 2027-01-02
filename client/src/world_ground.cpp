@@ -45,6 +45,10 @@ const std::vector<float>& WorldGround::risers(int x, int y) const {
     return it == plan_->risers.end() ? none : it->second;
 }
 
+static float terrain_offset(const WorldPlan* plan, TileVec pos, bool afloat) {
+    return plan && !afloat ? plan->relief.at(pos.x + .5f, pos.y + .5f) : 0;
+}
+
 float WorldGround::under(const MapGrid& grid, TileVec pos, bool afloat, std::optional<int> level, bool at_rest) const {
     const int x0 = static_cast<int>(std::floor(pos.x)), y0 = static_cast<int>(std::floor(pos.y));
     const float fx = pos.x - x0, fy = pos.y - y0;
@@ -64,9 +68,10 @@ float WorldGround::under(const MapGrid& grid, TileVec pos, bool afloat, std::opt
         return g(x, y) + (on ? on->rise_x * (pos.x - x) + on->rise_y * (pos.y - y) : 0.f);
     }
     auto row = [&](int y) { return g(x0, y) + (fx > 0 ? (g(x0 + 1, y) - g(x0, y)) * fx : 0); };
-    const float top = row(y0);
+    const float relief = terrain_offset(plan_, pos, afloat);
+    const float top = row(y0) + relief;
     if (fy <= 0) return top;
-    const float bottom = row(y0 + 1);
+    const float bottom = row(y0 + 1) + relief;
     if (afloat) return bottom + (top - bottom) * climbed(1 - fy, {}, {});
     const int x = static_cast<int>(std::floor(pos.x + 0.5f));
     return bottom + (top - bottom) * climbed(1 - fy, risers(x, y0 + 1), risers(x, y0));

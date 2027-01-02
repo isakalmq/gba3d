@@ -20,6 +20,7 @@
 #include "floats.hpp"
 #include "game.hpp"
 #include "ground_edges.hpp"
+#include "ground_relief.hpp"
 #include "ground_pieces.hpp"
 #include "map_grid.hpp"
 #include "objects.hpp"
@@ -121,6 +122,7 @@ struct WorldPlan {
     };
 
     GroundHeights ground;
+    GroundRelief relief;
     /// Where people stand above the ground (ObjectType::stand_height), by tile.
     std::map<std::pair<int, int>, float> stand_heights;
     /// The tiles of puddles (ObjectType::wet).

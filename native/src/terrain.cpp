@@ -76,20 +76,9 @@ public:
             for (int x = 0; x + 1 < in.width; ++x) find_small_rock(x, y);
         detailed_.assign(in.tiles.size(), false);
         varied_.assign(in.tiles.size(), false);
-        if (!in.ground.empty()) {
-            // a tile whose ground colour changes within it or toward a neighbour is drawn in
-            // smaller quads, so the blend shows
+        if (!in.ground.empty())
             for (int y = 0; y < in.height; y++)
-                for (int x = 0; x < in.width; x++) {
-                    const Colour& c = ground_quarter(2 * x, 2 * y);
-                    for (int qy = 2 * y - 1; qy <= 2 * y + 2 && !varied_[index(x, y)]; qy++)
-                        for (int qx = 2 * x - 1; qx <= 2 * x + 2; qx++) {
-                            const Colour& o = ground_quarter(qx, qy);
-                            if (std::fabs(o.r - c.r) + std::fabs(o.g - c.g) + std::fabs(o.b - c.b) > 1e-3f)
-                                varied_[index(x, y)] = true;
-                        }
-                }
-        }
+                for (int x = 0; x < in.width; x++) varied_[index(x, y)] = needs_ground_samples(x, y);
         std::vector<bool> needs(in.tiles.size(), false);
         for (int y = 0; y < in.height; y++)
             for (int x = 0; x < in.width; x++) needs[index(x, y)] = needs_detail(x, y);
@@ -180,6 +169,18 @@ private:
                (a.surface == Surface::Boulder) == (b.surface == Surface::Boulder) && !far_.at(ax, ay).side &&
                !far_.at(bx, by).side && !cut(ax, ay, bx, by);
     }
+    // Include tile centres under footsteps and resolve colour changes on slopes.
+    bool needs_ground_samples(int x, int y) const {
+        if (in_.at(x, y).walkable()) return true;
+        const Colour& c = ground_quarter(2 * x, 2 * y);
+        for (int qy = 2 * y - 1; qy <= 2 * y + 2; qy++)
+            for (int qx = 2 * x - 1; qx <= 2 * x + 2; qx++) {
+                const Colour& o = ground_quarter(qx, qy);
+                if (std::fabs(o.r - c.r) + std::fabs(o.g - c.g) + std::fabs(o.b - c.b) > 1e-3f) return true;
+            }
+        return false;
+    }
+
     /// A quarter's ground colour (clamped to the region).
     const Colour& ground_quarter(int qx, int qy) const {
         qx = std::clamp(qx, 0, 2 * in_.width - 1), qy = std::clamp(qy, 0, 2 * in_.height - 1);
@@ -691,13 +692,13 @@ private:
             case Shape::Creased: {   // rock columns with leaning joints
                 f *= 0.32f;
                 float n = rock_joint({wx, wh, wz}, f);
-                push = a * (std::min(n * 3.2f, 1.18f) - 0.68f + 0.42f * noise(wx * f, wh, wz * f));
+                push = a * (std::min(n * 3.2f, 1.18f) - 0.68f + creased_bed({wx, wh, wz}, f));
                 s.crease = 1 - smoothstep(0.f, 0.25f, n);
                 break;
             }
             case Shape::Jagged: {    // sharper and deeper, with teeth along the top
                 float n = clamp01(rock_joint({wx, wh, wz}, f * 0.52f) * 1.65f);
-                push = a * (1.65f * n - 0.55f);
+                push = a * (1.65f * n - 0.55f + rock_shelf({wx, wh, wz}));
                 lift = a * 0.95f * std::pow(1 - n, 3.f) * s.slope;
                 s.crease = 1 - smoothstep(0.f, 0.18f, n);
                 break;

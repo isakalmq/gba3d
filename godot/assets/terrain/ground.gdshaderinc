@@ -87,6 +87,35 @@ vec3 surface_weights(float index, float sand) {
 	            max(float(soil), smoothstep(0.5, 1.0, sand)));
 }
 
+// Shallow plates break through the turf near stone. Keep the seams
+// open for blades, and taper down to isolated chips away from a face.
+vec3 exposed_plates(vec3 base, vec2 p, float pixel, float amount, inout vec4 weights) {
+	if (amount < 0.02) return base;
+	float deposit = vnoise(vec3(p * 1.12, 21.3));
+	float grain = vnoise(vec3(p * 8.5, 12.1)) - 0.5;
+	float cover = smoothstep(0.52, 1.02, deposit + 0.35 * amount + 0.23 * grain);
+	weights.a = max(weights.a, amount * (0.25 + 0.70 * cover));
+	vec2 q = vec2(p.x + 0.31 * p.y, p.y - 0.31 * p.x) * vec2(1.95, 3.38);
+	q += vec2(0.39 * grain, 0.53 * deposit);
+	q.x += floor(q.y) * 0.43;
+	vec3 cell = vec3(floor(q), 17.6);
+	vec2 local = fract(q) - 0.5;
+	local += (vec2(hash(cell), hash(cell + 1.3)) - 0.5) * 0.15;
+	float turn = 1.8 * (hash(cell + 5.3) - 0.5);
+	vec2 axis = vec2(cos(turn), sin(turn));
+	vec2 d = abs(vec2(dot(local, axis), dot(local, vec2(-axis.y, axis.x)))) * vec2(0.94, 1.14);
+	float edge = max(max(d.x, d.y), 0.72 * d.x + 0.69 * d.y);
+	float size = (0.18 + 0.19 * hash(cell + 4.1)) * cover * sqrt(amount);
+	float aa = max(pixel * 2.4, 0.014);
+	float slab = 1.0 - smoothstep(size - aa, size + aa, edge);
+	float foot = 1.0 - smoothstep(size, size + aa + 0.09, edge);
+	float bevel = smoothstep(size - 0.11, size, edge) * (local.y + 0.45 * local.x);
+	vec3 plate = vec3(dot(base, vec3(0.30, 0.54, 0.16))) * vec3(1.02, 0.965, 0.91);
+	plate += 0.11 * grain - 0.21 * bevel + 0.09 * (hash(cell + 2.7) - 0.5);
+	float fade = smoothstep(0.03, 0.14, size) * (1.0 - smoothstep(0.08, 0.17, pixel));
+	return mix(base * (1.0 - 0.12 * fade * foot), plate, slab * fade * 0.77);
+}
+
 vec3 loose_ground(vec2 p, vec2 surface, vec4 field, vec4 around, inout vec4 weights) {
 	float grain = vnoise(vec3(p * 1.24, 17.0)) - 0.5;
 	float fleck = vnoise(vec3(p * 5.3, 5.0)) - 0.5;
@@ -486,6 +515,10 @@ vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation, out
 	base = base * mottle + weights.r * grass_detail + weights.g * sand_detail;
 	if (enhanced_shade && surface.y + surface.z > 0.0) {
 		base += loose_ground(p.xz, surface.yz, field, surroundings(env_uv), weights);
+	}
+	if (enhanced_shade && lawn_cover > 0.0) {
+		float rubble = smoothstep(0.24, 0.96, surroundings(env_uv).g);
+		base = exposed_plates(base, p.xz, pixel, rubble * lawn_cover * (1.0 - field.b), weights);
 	}
 	return fallen_leaves(small_stones(base, p.xz, weights.a), p.xz, weights.b);
 }

@@ -121,7 +121,13 @@ void fragment() {
 			vec2 uv = ground_uv(world_pos) + world_normal.xz * 0.25 / ground_size;
 			ivec2 size = textureSize(ground_colours, 0);
 			ivec2 cell = clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1);
-			float lawn = texelFetch(coverage, cell, 0).r + turf_weight(texelFetch(ground_colours, cell, 0).a);
+			vec4 look = texelFetch(coverage, cell, 0);
+			float pattern = texelFetch(ground_colours, cell, 0).a;
+			float lawn = look.r + turf_weight(pattern);
+			// Windblown sand lodges in the low joints, leaving the high planes bare.
+			float sand = surface_weights(pattern, look.g).y;
+			float pocket = smoothstep(0.28, 0.86, attrs.w + 0.35 * ragged);
+			at += sand * smoothstep(0.0, 0.28, crisp.a) * (0.19 * pocket + 0.12 * ragged);
 			if (lawn > 0.5) {
 				edge_width = max(edge_width, min(pixel * 2.0, 0.14));
 				float fade = smoothstep(0.0, 0.16, crisp.a);

@@ -409,7 +409,18 @@ the terrain (`ShoreCell`) and the ground class of every quarter at the same time
 below, and the water, only read that. To change what counts as a wet bank or a rock in the
 sea, change it there; `native/tests/terrain_plan_tests.cpp` has a small map for each rule.
 
-The mesh is then shaped like this:
+The client adds shallow relief to dry natural floors after meshing. Each shared corner
+samples broad hills in connected world coordinates, with a stony rise near cliffs and
+a depression along well-used routes. Fixed tiles such as buildings, water and paving pin
+their four corners. The mesh includes tile centres, and footsteps and grass use the same
+field between them (`client/src/ground_relief.hpp`). The solved levels, collision and
+waterlines stay unchanged.
+
+Cliff beds project over recessed courses. On dry, blocked rock, clusters of fragments
+sit on the displaced mesh and stay inside their tile (`client/src/talus.hpp`). On lawns,
+flat stone plates and chips show through the turf near rock. Sand extends into low joints.
+
+The underlying mesh is shaped like this:
 
 - tiles people stand on (and signs, ledges, houses' plots) are level quads at their height;
   so are the tiles under an object ([objects.md](objects.md)); one without a model yet gets a
