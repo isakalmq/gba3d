@@ -425,7 +425,7 @@ off linearly with distance from each source.
 Enhanced scenery uses these fields to lighten the centres of existing roads,
 scatter stones near cliffs and leaves near trees, and darken damp soil.
 A thin foam edge follows the beach. Rock faces pick up water stains and
-sheltered shelves grow moss. Turning the setting off skips those shader effects.
+exposed shelves catch more light. Turning the setting off skips those shader effects.
 
 Height drives tuft size, density, colour and surface relief. Moisture makes
 fresh banks greener and saltwater banks warmer, independently of height. Water

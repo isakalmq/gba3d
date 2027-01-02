@@ -60,21 +60,15 @@ float rock_layers(float height, float bands, vec3 normal) {
 	return mix(0.79, 1.03, light_band) + 0.0425 + 0.10 * highlight;
 }
 
-// Use connected 3D coordinates so lichen wraps over ledges. Seepage runs
-// vertically down the face, whereas moss collects on shelves and in cracks.
-vec3 weathered_rock(vec3 stone, vec3 p, float up, float crack) {
+// Seepage streaks down the face while exposed shelves catch more light.
+vec3 weathered_rock(vec3 stone, vec3 p, float up) {
 	vec4 around = surroundings(environment_uv(world_pos));
 	float streak = vnoise(p * vec3(3.2, 0.65, 3.2));
-	float lichen_noise = vnoise(p * 1.7) * 0.65 + vnoise(p * 8.3) * 0.35;
 	float shelter = max(around.r, around.b) * (1.0 - around.a);
 	float damp = smoothstep(0.52, 1.06, max(around.b, around.a) + 0.32 * (streak - 0.5));
 	float shelf = smoothstep(0.15, 0.76, up);
-	float growth = lichen_noise + 0.48 * shelter + 0.16 * crack + 0.09 * shelf;
-	float moss = smoothstep(0.91, 1.04, growth) * smoothstep(0.08, 0.53, shelter);
 	stone *= 1.0 - damp * (0.19 - 0.08 * shelf);
-	stone += (1.0 - shelter) * shelf * (1.0 - damp) * vec3(0.039, 0.029, 0.012);
-	vec3 lichen = mix(vec3(0.66, 0.74, 0.40), vec3(0.39, 0.60, 0.32), smoothstep(0.96, 1.22, growth));
-	return mix(stone, lichen * (0.72 + 0.38 * stone.g), 0.61 * moss);
+	return stone + (1.0 - shelter) * shelf * (1.0 - damp) * vec3(0.039, 0.029, 0.012);
 }
 
 void fragment() {
@@ -134,8 +128,7 @@ void fragment() {
 			}
 		}
 		if (enhanced_shade) {
-			float crack = strata ? 0.0 : clamp(attrs.w, 0.0, 1.0);
-			stone = weathered_rock(stone, p, world_normal.y, crack);
+			stone = weathered_rock(stone, p, world_normal.y);
 		}
 		// Solid stone normally skips ground detail. Only sample it along
 		// a numbered edge where blades can reach onto the level rock.
