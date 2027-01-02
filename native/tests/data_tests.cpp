@@ -811,4 +811,5 @@ TEST_CASE("ground looks are read by class name") {
     CHECK(g.ground_looks[index("earth.dug")].pattern == GroundLook::Pattern::DugSoil);
     CHECK(g.ground_looks[index("path.dirt")].pattern == GroundLook::Pattern::DirtPath);
     CHECK(static_cast<int>(GroundLook::Pattern::DirtPath) == 12);
+    CHECK(static_cast<int>(GroundLook::Pattern::BedSoil) == 13); // BED_SOIL in soil.gdshader
 }

@@ -21,7 +21,7 @@ client/src/world_plan.cpp gba3d::Planner::facts_of 49 18 2
 client/src/world_plan.cpp gba3d::Planner::place 21 18 2
 client/src/world_plan.cpp gba3d::Planner::style_water 19 17 2
 client/src/world_plan.cpp gba3d::bridge_decks 47 21 5
-client/src/world_terrain.cpp gba3d::WorldTerrain::build 92 14 5
+client/src/world_terrain.cpp gba3d::WorldTerrain::build 86 14 5
 client/src/world_view_3d.cpp gba3d::WorldView3D::_process 44 17 1
 client/src/world_view_3d.cpp gba3d::WorldView3D::update_layer 68 17 1
 client/src/world_weather.cpp gba3d::WorldWeather::update 65 24 7

@@ -82,7 +82,7 @@ vec4 surroundings(vec2 uv) {
 // a wet beach stops at the silhouette of each blade.
 vec3 surface_weights(float index, float sand) {
 	int pattern = int(index * 255.0 + 0.5);
-	bool soil = pattern == 9 || pattern == 11 || pattern == 12;
+	bool soil = pattern == 9 || (pattern >= 11 && pattern <= 13);
 	return vec3(turf_weight(index), float(pattern == 4 || pattern == 10),
 	            max(float(soil), smoothstep(0.5, 1.0, sand)));
 }
