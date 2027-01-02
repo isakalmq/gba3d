@@ -188,14 +188,14 @@ TEST_SUITE("data") {
         auto material = [&](const char* map, int x, int y, int quarter) {
             return h.ground_classes.at(h.ground_class_at(map, 2 * x + quarter % 2, 2 * y + quarter / 2).value()).name;
         };
-        // General's trees 0x1d4, 0x1d5, 0x1dc, 0x1dd and 0x1e7 have lawn round them;
-        // Lavaridge's 0x218 has the slope's rock. (map.bin of each)
+        // General's trees 0x1d4, 0x1d5, 0x1dc, 0x1dd and 0x1e7 have lawn round them
+        // (or the tall grass beside them). Lavaridge's 0x218 has the slope's rock. (map.bin of each)
         for (int q = 0; q < 4; ++q) {
             CAPTURE(q);
             for (auto [x, y] : {std::pair{10, 13}, {11, 13}, {9, 16}, {10, 16}})
-                CHECK(material("ROUTE104", x, y, q) == "grass");
+                CHECK(material("ROUTE104", x, y, q).starts_with("grass"));
             for (auto [x, y] : {std::pair{27, 23}, {19, 23}, {19, 24}, {3, 27}, {4, 27}})
-                CHECK(material("LILYCOVE_CITY", x, y, q) == "grass");
+                CHECK(material("LILYCOVE_CITY", x, y, q).starts_with("grass"));
             CHECK(material("ROUTE112", 22, 20, q) == "rock");
         }
     }
