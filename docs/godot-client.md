@@ -716,7 +716,8 @@ A puddle's pieces (`overworld/puddle`) are flat squares, one per tile. Everythin
 `puddle_ground.gdshader`: the lawn of the terrain around it, which hangs over the bank in blades and is
 damp there, a strip of bare wet soil, and water that is clear at its rim and bluer further in. It mirrors
 people as the ponds do ([Reflections](#reflections)) and, along the north, the grass of the bank. The look
-itself is in `puddle.gdshaderinc`.
+itself is in `puddle.gdshaderinc`, and where the water ends in `puddle_outline.gdshaderinc`, which the rings
+on it read too.
 
 The outline comes from which tiles are puddles (`WorldPlan::puddles`, handed over as a texture), not from the
 meshes, so puddles that overlap at a corner join. It strays with a noise that stands still in the connected
@@ -793,8 +794,9 @@ took about 20 ms at every step.
 
 `WorldWeather` draws the rain. The streaks are one batch that `streaks.gdshader` moves; each has its place in the
 world, so the rain doesn't slide along with the camera. Where a drop lands is picked at random on the ground in view:
-on water and in puddles it leaves a ring (`rain_ring.gdshader`), which stops at the coast as ripples do; on level
-ground only three tiny droplets (`rain_splash.gdshader`), never a ring; on cliffs, ledges and stairs nothing.
+on water and in puddles it leaves a ring (`rain_ring.gdshader`), which stops at the coast or the puddle's
+waterline as ripples do; on level ground only three tiny droplets (`rain_splash.gdshader`), never a ring; on
+cliffs, ledges and stairs nothing.
 
 In ash and in a sandstorm (`Weather::haze`), as in the game, it is mostly what flies past: `ash`'s flakes sink and sway
 (`flakes.gdshader`), and `sand`'s grains, a third of them `other_colour`, are the rain's streaks blown sideways.
@@ -818,7 +820,8 @@ them and for as long as it keeps them. `ground_marks.hpp` (no Godot, `make clien
 how each looks at a moment: footprints and tracks stay until the game starts to flicker them
 out, then fade instead of flickering; a ripple bubbles in place on the tile of whoever made it,
 showing the game's own sequence of pictures, blended into each other, faint and kept inside the
-coast, and only on what is drawn as water (`WorldGround::wet`): the game also makes them on soggy grass. `WorldMarks::update` draws them in two MultiMeshes of flat quads, rebuilt every
+coast or the puddle's drawn waterline (`rings_on_water.gdshaderinc`), and only on what is
+drawn as water (`WorldGround::wet`): the game also makes them on soggy grass. `WorldMarks::update` draws them in two MultiMeshes of flat quads, rebuilt every
 frame: footprints and tire tracks multiplied into the ground under them
 (`assets/terrain/ground_marks.gdshader`, the prints and the straight or turning track drawn by
 the shader), and ripples as light rings on the water (`ripples.gdshader`). Both shaders use the stencil

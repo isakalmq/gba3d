@@ -6,32 +6,16 @@ shader_type spatial;
 
 #include "res://assets/terrain/ground.gdshaderinc"
 #include "res://assets/terrain/puddle.gdshaderinc"
+#include "res://assets/terrain/puddle_map.gdshaderinc"
 #include "res://assets/terrain/reflection.gdshaderinc"
 varying float dry;
 #define WATER_DRY dry
 #include "res://assets/lighting/sun.gdshaderinc"
 
-// One texel a tile of the grid, 1 where there is a puddle; its first tile is grid_offset before the map's.
-uniform sampler2D puddles : filter_nearest, repeat_disable;
-uniform float grid_offset;
-
 varying vec3 world_pos;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
-
-bool puddle_at(ivec2 tile) {
-	ivec2 size = textureSize(puddles, 0);
-	return texelFetch(puddles, clamp(tile, ivec2(0), size - 1), 0).r > 0.5;
-}
-
-// The tiles around the mesh's own, so that puddles which overlap at a corner join.
-Around around_tile(ivec2 tile) {
-	return Around(bvec4(puddle_at(tile + ivec2(-1, 0)), puddle_at(tile + ivec2(1, 0)),
-	                    puddle_at(tile + ivec2(0, -1)), puddle_at(tile + ivec2(0, 1))),
-	              bvec4(puddle_at(tile + ivec2(-1, -1)), puddle_at(tile + ivec2(1, -1)),
-	                    puddle_at(tile + ivec2(-1, 1)), puddle_at(tile + ivec2(1, 1))));
 }
 
 void fragment() {

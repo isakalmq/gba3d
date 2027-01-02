@@ -1,6 +1,7 @@
 #include "world_marks.hpp"
 
 #include <algorithm>
+#include <initializer_list>
 
 #include <godot_cpp/classes/multi_mesh.hpp>
 #include <godot_cpp/classes/plane_mesh.hpp>
@@ -23,15 +24,19 @@ const char* MarkShaders[2] = {"res://assets/terrain/ground_marks.gdshader", "res
 
 }  // namespace
 
-void keep_to_coast(const Ref<ShaderMaterial>& rings, const Ref<ShaderMaterial>& water) {
-    rings->set_shader_parameter("has_shore", water.is_valid());
-    if (water.is_valid())
-        for (const char* name : {"shore", "reach", "inland", "samples_per_tile", "grid_offset"})
-            rings->set_shader_parameter(name, water->get_shader_parameter(name));
+void keep_to_water(const Ref<ShaderMaterial>& rings, const WorldTerrain& terrain) {
+    auto take = [&](const Ref<ShaderMaterial>& from, std::initializer_list<const char*> names) {
+        for (const char* name : names) rings->set_shader_parameter(name, from->get_shader_parameter(name));
+    };
+    const bool shore = terrain.water().is_valid(), puddles = terrain.has_puddles();
+    rings->set_shader_parameter("has_shore", shore);
+    rings->set_shader_parameter("has_puddles", puddles);
+    if (shore) take(terrain.water(), {"shore", "reach", "inland", "samples_per_tile", "grid_offset"});
+    if (puddles) take(terrain.puddle(), {"puddles", "world_offset", "grid_offset"});
 }
 
 void WorldMarks::update(const std::vector<GroundMark>& marks, float since, const MapGrid* grid,
-                        const WorldGround& ground, const Ref<ShaderMaterial>& water, Node* parent) {
+                        const WorldGround& ground, const WorldTerrain& terrain, Node* parent) {
     struct Instance {
         Transform3D xf;
         Color custom;
@@ -52,7 +57,7 @@ void WorldMarks::update(const std::vector<GroundMark>& marks, float since, const
         xf.origin = Vector3(at.x + 0.5f, ground.under(*grid, {at.x, at.y}) + MarkLift, at.y + 0.5f);
         Color custom;
         if (ripple) {
-            // on surfable water it keeps inside the coast; a puddle's ripple is its own
+            // on surfable water it keeps inside the coast, in a puddle inside its waterline
             int beh = below.behavior_at(static_cast<int>(at.x) + below.offset, static_cast<int>(at.y) + below.offset);
             bool on_water = below.data->surfable.contains(beh);
             // w: the next picture + 1 in its whole part, how far toward it in its fraction
@@ -86,10 +91,9 @@ void WorldMarks::update(const std::vector<GroundMark>& marks, float since, const
             marks_[i]->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
             parent->add_child(marks_[i]);
         }
-        if (i == 1 && water.ptr() != ripples_water_) {
-            // the coast of the world built last
-            ripples_water_ = water.ptr();
-            keep_to_coast(marks_[i]->get_material_override(), water);
+        if (i == 1 && terrain.builds() != ripples_build_) {
+            ripples_build_ = terrain.builds();
+            keep_to_water(marks_[i]->get_material_override(), terrain);
         }
         Ref<MultiMesh> mm = marks_[i]->get_multimesh();
         int n = static_cast<int>(batches[i].size());
