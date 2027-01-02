@@ -688,6 +688,7 @@ private:
         TerrainInput& in = plan_.terrain_input;
         in.x0 = x0_, in.y0 = y0_, in.width = facts_.width, in.height = facts_.height;
         in.styles = &game_.heights.styles;
+        in.detail = 10; // resolve narrow joints and boulder shoulders
         in.origin[0] = static_cast<float>(origin_.x);
         in.origin[1] = origin_.height;
         in.origin[2] = static_cast<float>(origin_.y);

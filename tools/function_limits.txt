@@ -17,7 +17,6 @@ client/src/presentation.cpp gba3d::Presentation::sync 53 26 2
 client/src/rom_launcher.cpp gba3d::RomLauncher::_ready 98 11 0
 client/src/touch_controls.cpp gba3d::TouchControls::touch 31 17 4
 client/src/world_marks.cpp gba3d::WorldMarks::update 66 19 6
-client/src/world_meshes.cpp gba3d::terrain_meshes 74 17 1
 client/src/world_plan.cpp gba3d::Planner::facts_of 49 18 2
 client/src/world_plan.cpp gba3d::Planner::place 21 18 2
 client/src/world_plan.cpp gba3d::Planner::style_water 19 17 2
