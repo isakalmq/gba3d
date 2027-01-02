@@ -2,6 +2,10 @@
 // draw it and everything that runs into it (assets/terrain).
 #pragma once
 
+#include <map>
+#include <string>
+#include <vector>
+
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
@@ -28,12 +32,18 @@ public:
     /// The water's material (water.gdshader), null without water: reflections, and the coast
     /// ripples keep inside.
     const godot::Ref<godot::ShaderMaterial>& water() const { return water_; }
-    /// The ground's look for models standing in it (assets/terrain/ground.gdshader).
-    const godot::Ref<godot::ShaderMaterial>& ground() const { return ground_; }
+    /// Materials of models that are ground, by the name their glb gives them, and what draws them instead
+    /// with the terrain's ground around them, so they run into it. Empty until a terrain is built.
+    using Grounds = std::map<std::string, godot::Ref<godot::ShaderMaterial>>;
+    const Grounds& grounds() const { return grounds_; }
 
 private:
+    /// Every material that shows the ground: the terrain's, `water` if there is any, and grounds().
+    std::vector<godot::Ref<godot::ShaderMaterial>> land(const godot::Ref<godot::ShaderMaterial>& water) const;
+
     godot::Node* node_ = nullptr;
-    godot::Ref<godot::ShaderMaterial> water_, terrain_, ground_;
+    godot::Ref<godot::ShaderMaterial> water_, terrain_;
+    Grounds grounds_;
     /// The ground colours the materials read, one texel per quarter tile of the terrain's region.
     godot::Ref<godot::ImageTexture> ground_texture_;
 };

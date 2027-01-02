@@ -11,11 +11,15 @@
              Lilycove's corners (0x273, 0x275, 0x27b, 0x27d) fill their tiles: `nw_wide` ...
 
 Neither has a straight edge in the game: the puddle's bank steps in for a stretch of every tile,
-and the bed's fringe is ragged. Each tile's edge starts and ends on its line, so tiles still join.
+and the bed's edge waves, with the lawn growing ragged over it. Each tile's edge starts and ends on
+its line, so tiles still join.
 
 People walk over both, so they are nearly flat. The puddle's water is the material
-`water_puddle` (WorldLighting); its u is the distance from the bank, in tiles, which the levels
-of detail Godot makes of a flat mesh would lose: puddle.glb.import turns them off.
+`water_puddle` (WorldLighting), and the whole bed is `soft_soil` (WorldTerrain's Grounds): soil.gdshader
+draws the earth and the grass along its edge. For both, u is the distance from the edge, in tiles,
+which the levels of detail Godot makes of a flat mesh would lose: their .glb.import turns them off.
+The bed's v is how light its soil is: 0.5, and more or less on its clods, whose u is 1 and their
+number: the shader leaves some out, others on each tile.
 """
 
 import math
@@ -29,6 +33,7 @@ import kit  # noqa: E402
 STEPS = 24  # segments of a tile's edge
 NAMES = (("nw", "n", "ne"), ("w", "middle", "e"), ("sw", "s", "se"))
 CRUMBS = ((-1, 1), (1, 1), (-2, 0), (0, 0), (2, 0), (-1, -1), (1, -1))
+SHADED_BY_DISTANCE = ("water_puddle", "soft_soil")  # materials whose u is the distance from the edge
 out, blend = kit.cli(kit.OVERWORLD_OUT)
 
 
@@ -94,7 +99,7 @@ def upwards(points):
     return points if area > 0 else points[::-1]
 
 
-def build(patch, profile, colour_of, uvs=False):
+def build(patch, profile, colour_of):
     """Bands of ground along the edge, by a profile of (inset, height, share of the edge's
     unevenness), and the flat middle."""
     faces = []  # (colour, points, u per point)
@@ -120,7 +125,7 @@ def build(patch, profile, colour_of, uvs=False):
             index.append(range(at, at + len(p)))
             at += len(p)
         ob = kit.from_pydata("patch", [v[:3] for v in verts], index, own[0][0])
-        if uvs and getattr(own[0][0], "name", "") == "water_puddle":
+        if getattr(own[0][0], "name", "") in SHADED_BY_DISTANCE:
             layer = ob.data.uv_layers.new(name="UVMap")
             flat = [max(0.0, q[3] if d is None else d) for _, p, d in own for q in p]
             for loop, u in zip(layer.data, flat, strict=True):
@@ -150,18 +155,43 @@ def stepped_bank(row, column):
     return uneven
 
 
-def ragged_fringe(row, column):
-    """The edge of a bed of soil: short points of different lengths."""
+def waving_edge(row, column):
+    """The edge of a bed of soil: two slow waves, which leave and meet the next tile level."""
     rng = random.Random(100 + 3 * row + column)
-    points = STEPS // 2
-    strays = [(0.055 if i % 2 else -0.05) * rng.uniform(0.4, 1.0) for i in range(points + 1)]
-    strays[0] = strays[-1] = 0.0
+    a, b = rng.uniform(0.6, 1.0) * rng.choice((-1, 1)), rng.uniform(-1.0, 1.0)
 
     def uneven(along):
-        i = min(int(along * points), points - 1)
-        return strays[i] + (strays[i + 1] - strays[i]) * (along * points - i)
+        calm = math.sin(math.pi * along) ** 2
+        return calm * (0.022 * a * math.sin(3 * math.pi * along) + 0.014 * b * math.sin(7 * math.pi * along))
 
     return uneven
+
+
+def clod(x, y, z, size, uv, material, rng):
+    """A lump of earth lying in the bed: uneven and a little flattened."""
+    ob = kit.sphere("clod", size, (0, 0, 0), material, 7, 5, (1, 1, 1))
+    kit.apply_transforms(ob)
+    wave = [rng.uniform(0, 2 * math.pi) for _ in range(3)]
+    wide, turn = rng.uniform(1.0, 1.45), rng.uniform(0, math.pi)
+    for v in ob.data.vertices:
+        a = math.atan2(v.co.y, v.co.x)
+        k = (
+            1
+            + 0.13 * math.sin(2 * a + wave[0])
+            + 0.10 * math.sin(3 * a + wave[1])
+            + 0.08 * math.sin(40 * v.co.z + wave[2])
+        )
+        px, py = v.co.x * k * wide, v.co.y * k
+        v.co = (
+            x + px * math.cos(turn) - py * math.sin(turn),
+            y + px * math.sin(turn) + py * math.cos(turn),
+            z + v.co.z * 0.72,
+        )
+    while ob.data.uv_layers:
+        ob.data.uv_layers.remove(ob.data.uv_layers[0])
+    for loop in ob.data.uv_layers.new(name="UVMap").data:
+        loop.uv = uv
+    return ob
 
 
 def puddle():
@@ -179,7 +209,7 @@ def puddle():
             # the water fills its tiles, so that where two puddles meet corner to corner (Route 104)
             # the banks beside a middle tile meet too
             patch = Patch(row, column, (0, 0, 0, 0), 0.46, stepped_bank(row, column))
-            mesh = kit.join(build(patch, profile, lambda k: colours[k], uvs=True), name)
+            mesh = kit.join(build(patch, profile, lambda k: colours[k]), name)
             kit.apply_transforms(mesh)
             pieces.append(mesh)
     kit.export(pieces, "puddle", out, blend)
@@ -187,42 +217,46 @@ def puddle():
 
 def soil_bed():
     kit.reset()
-    names = {"soil": "#9c7373", "fringe": "#6f4b55", "furrow": "#84595c", "clod": "#bd948b"}
-    palette = kit.Palette("soil", names, rough=0.95)
-    colours = {key: palette[key] for key in names}
-    # a level band last, so that the shading of the slope doesn't fan out over the flat middle
-    profile = [(-0.03, -0.01, 1.0), (0.02, 0.035, 1.0), (0.10, 0.06, 0.2), (0.16, 0.06, 0.0)]
-    shades = [colours["fringe"], colours["soil"], colours["soil"], colours["soil"]]
+    soil = kit.material("soft_soil", base="#9c7373", rough=0.95)
+    # a low heap of loose earth: up from under the lawn, a rounded rim, and a slight dip to the level middle
+    edge = [(0.0, -0.01), (0.03, 0.028), (0.07, 0.056), (0.12, 0.070), (0.18, 0.066), (0.26, 0.058)]
+    profile = [(d, z, max(0.0, 1.0 - 4.0 * d)) for d, z in edge]
     pieces = []
-    # (row, the columns, what their names end in, how far in from each side the bed's edge is, where its
-    # crumbs are)
-    inset = {"": (0.64, 0.12, 0.62, 0.60), "_low": (0.64, 0.62, 0.62, 0.12), "_wide": (0.14, 0.12, 0.12, 0.60)}
+    # how far in from each side the bed's edge is, by what its pieces' names end in (the lawn covers about
+    # 0.06 more)
+    inset = {"": (0.56, 0.05, 0.54, 0.52), "_low": (0.56, 0.55, 0.54, 0.05), "_wide": (0.06, 0.05, 0.05, 0.52)}
+    # (row, the columns, what their names end in, where its crumbs are)
     rows = [(row, (0, 1, 2), "", y) for row, y in enumerate((-0.18, 0.0, 0.2))]
     rows += [(row, (0, 1, 2), "_low", y) for row, y in ((0, -0.33), (2, 0.05))]
     rows += [(row, (0, 2), "_wide", y) for row, y in ((0, -0.18), (2, 0.2))]
     for row, columns, kind, middle in rows:
         for column in columns:
             name = NAMES[row][column] + kind
-            patch = Patch(row, column, inset[kind], 0.34, ragged_fringe(row, column))
-            parts = build(patch, profile, lambda k: shades[k])
-            x0 = patch.x[1] + 0.12 if column == 0 else -0.5
-            x1 = patch.x[1] - 0.12 if column == 2 else 0.5
-            y0 = patch.y[1] + 0.12 if row == 2 else -0.5
-            y1 = patch.y[1] - 0.12 if row == 0 else 0.5
-            rng = random.Random(3 * row + column)
-            # the sprites' marks: a patch of dark crumbs, and a few pale ones by themselves
-            cx, cy = rng.uniform(-0.12, 0.12), middle + rng.uniform(-0.06, 0.06)
-            crumbs = [(cx + dx * 0.115, cy + dy * 0.105, "furrow") for dx, dy in CRUMBS]
-            crumbs += [(cx + dx, cy + dy, "clod") for dx, dy in ((-0.30, 0.24), (0.31, 0.10), (0.20, -0.30))]
-            for x, y, colour in crumbs:
-                x, y = x + rng.uniform(-0.02, 0.02), y + rng.uniform(-0.02, 0.02)
-                if x0 + 0.05 < x < x1 - 0.05 and y0 + 0.05 < y < y1 - 0.05:
-                    r = rng.uniform(0.032, 0.05)
-                    parts.append(kit.sphere("clod", r, (x, y, 0.06), colours[colour], 7, 5, (1.25, 1, 0.55)))
-            mesh = kit.join(parts, name)
+            patch = Patch(row, column, inset[kind], 0.38, waving_edge(row, column))
+            parts = build(patch, profile, lambda _: soil)
+            mesh = kit.join(parts + clods(patch, middle, soil, random.Random(3 * row + column)), name)
             kit.apply_transforms(mesh)
             pieces.append(mesh)
     kit.export(pieces, "soil_bed", out, blend)
+
+
+def clods(patch, middle, soil, rng):
+    """The sprites' marks on a tile of a bed: a patch of dark crumbs, and a few pale ones by themselves.
+    `middle` is how far north the dark ones are."""
+    cx, cy = rng.uniform(-0.12, 0.12), middle + rng.uniform(-0.06, 0.06)
+    marks = [(cx + dx * 0.10, cy + dy * 0.09, rng.uniform(0.34, 0.46)) for dx, dy in CRUMBS]
+    pale = ((-0.30, 0.24), (0.31, 0.10), (0.20, -0.30), (-0.12, -0.16), (0.05, 0.36), (-0.38, -0.04))
+    pale += ((0.38, -0.12), (-0.22, -0.34), (0.16, 0.20), (-0.40, 0.38), (0.40, 0.34))
+    marks += [(cx + dx, cy + dy, rng.uniform(0.55, 0.68)) for dx, dy in pale]
+    west, east = patch.x[1] if patch.x and patch.x[0] < 0 else -0.6, patch.x[1] if patch.x and patch.x[0] > 0 else 0.6
+    south, north = patch.y[1] if patch.y and patch.y[0] < 0 else -0.6, patch.y[1] if patch.y and patch.y[0] > 0 else 0.6
+    parts = []  # with v counted from the top, as in the exported model
+    for x, y, shade in marks:
+        x, y = x + rng.uniform(-0.03, 0.03), y + rng.uniform(-0.03, 0.03)
+        # inside the bed's rim, and the tile's sides, where the next tile's own begin
+        if min(x - west, east - x, y - south, north - y) > 0.16 and max(abs(x), abs(y)) < 0.46:
+            parts.append(clod(x, y, 0.060, rng.uniform(0.028, 0.052), (1.0 + len(parts), 1.0 - shade), soil, rng))
+    return parts
 
 
 puddle()
