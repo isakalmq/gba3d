@@ -390,6 +390,14 @@ stood still for 4 frames, so back-to-back steps don't flicker, and NPCs start th
 loop at random points so a crowd doesn't breathe in unison. The body turns smoothly
 toward the facing direction. The status panel shows the player's animation (`anim Walk`).
 
+Generated characters also change their face, which is a strip of drawn faces in one texture:
+`CharacterModel::show` moves the `Face` material along it (`paint_figure.gdshader`'s
+`expression`) and hides the eyes' geometry when they are shut (`hidden`). They blink at
+random moments, and look surprised while the game shows a "!" over their head. The icon
+itself (`ObjectInfo::emote`: "!", "?" or a heart) is drawn by `WorldPeople`, always toward
+the camera and in front of everything, and pops up as the game's sprite does
+(`Track::emote_rise`).
+
 `--player-model NAME` forces another model from that folder for the player.
 
 ## Enhanced scenery

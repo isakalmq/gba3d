@@ -30,6 +30,8 @@ CLOUD_TEMPLATE = "sCloudSpriteTemplate"
 
 # The sprite template of the Pokémon the player surfs on (src/field_effect_helpers.c)
 SURF_MOUNT_TEMPLATE = "gFieldEffectObjectTemplate_SurfBlob"
+# The icons that pop up over someone's head (src/trainer_see.c)
+EMOTE_TEMPLATES = ["sSpriteTemplate_ExclamationQuestionMark", "sSpriteTemplate_HeartIcon"]
 
 # Symbols the snapshot reader needs. A (name, size) pair picks one of several
 # statics that share a name.
@@ -176,6 +178,7 @@ SYMBOLS = [
     CLOUD_TEMPLATE,
     # the Pokémon the player surfs on (src/field_effect_helpers.c): a sprite placed the same way
     SURF_MOUNT_TEMPLATE,
+    *EMOTE_TEMPLATES,
     # the weather on the field (src/field_weather.c): struct Weather
     "gWeather",
     "gFieldCamera",
@@ -251,11 +254,14 @@ CONSTANTS = {
     # symbols' sizes (gObjectEvents, gTasks...); check_layouts holds them to these strides.
     # include/global.fieldmap.h: struct ObjectEvent (a u32 of flags at 0)
     "OBJECT_EVENT_SIZE": 0x24,
+    "LOCALID_PLAYER": 255,  # include/constants/event_objects.h: link players are above it
     "OBJECT_EVENT_SPRITE_ID": 0x04,
     "OBJECT_EVENT_GRAPHICS_ID": 0x05,
     "OBJECT_EVENT_MOVEMENT_TYPE": 0x06,
     "OBJECT_EVENT_TRAINER_TYPE": 0x07,
     "OBJECT_EVENT_LOCAL_ID": 0x08,
+    "OBJECT_EVENT_MAP_NUM": 0x09,
+    "OBJECT_EVENT_MAP_GROUP": 0x0A,
     "OBJECT_EVENT_ELEVATION": 0x0B,  # currentElevation:4, previousElevation:4
     "OBJECT_EVENT_COORDS": 0x10,  # currentCoords: s16 x, y
     "OBJECT_EVENT_PREVIOUS_COORDS": 0x14,
@@ -758,6 +764,27 @@ def parse_buried(root: Path) -> dict:
     return {"movement_type": movement["MOVEMENT_TYPE_BURIED"], "trainer_type": trainer["TRAINER_TYPE_BURIED"]}
 
 
+def parse_emotes(root: Path) -> dict:
+    """The icons that pop up over someone's head: what each stands for, by the field effect that shows it,
+    and which of their sprites' data[] say that and whose head it is."""
+    source = (root / "src/trainer_see.c").read_text()
+    data = {
+        name: int(i) for name, i in re.findall(r"#define s(LocalId|MapNum|MapGroup|FldEffId)\s+data\[(\d+)\]", source)
+    }
+    if len(data) != 4:
+        raise SystemExit("SetIconSpriteData: its sprite data not found")
+    effects = parse_defines(root / "include/constants/field_effects.h", "FLDEFF_")
+    kinds = {"exclamation": "EXCLAMATION_MARK", "question": "QUESTION_MARK", "heart": "HEART"}
+    return {
+        "templates": EMOTE_TEMPLATES,
+        "local_id": data["LocalId"],
+        "map_num": data["MapNum"],
+        "map_group": data["MapGroup"],
+        "effect": data["FldEffId"],
+        "kinds": {str(effects[f"FLDEFF_{name}_ICON"]): kind for kind, name in kinds.items()},
+    }
+
+
 def parse_hoenn_dex(root: Path) -> list[int]:
     """National dex numbers in Hoenn dex order (sHoennToNationalOrder in src/pokemon.c), up to
     HOENN_DEX_COUNT, the last Hoenn dex entry."""
@@ -892,6 +919,8 @@ def main() -> None:
         # the berry trees (ObjectInfo::plant)
         "plants": parse_plants(root, syms),
         "buried": parse_buried(root),
+        # the icons over people's heads (ObjectInfo::emote)
+        "emotes": parse_emotes(root),
         "charmap": {f"{k:02X}": v for k, v in sorted(parse_charmap(root / "charmap.txt").items())},
         "keypad_icons": {f"{k:02X}": v for k, v in sorted(parse_keypad_icons(root / "charmap.txt").items())},
     }

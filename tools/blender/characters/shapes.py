@@ -35,6 +35,7 @@ class Part:
         self.face_mat = {}
         self.region = region
         self.stitching = None
+        self.fine = False  # fine enough as it is, without subdivision
 
     def surface(self, rows, mats=None, folded=False, cyclic=False):
         """Bridge rings of matching samples. End fans are hidden inside rounded lips."""

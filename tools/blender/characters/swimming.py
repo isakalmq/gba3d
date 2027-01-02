@@ -44,7 +44,7 @@ def swimmer_parts(recipe, build):
             strap.ribbon(smooth_normals(line), 0.075, 0.018)
             parts.append(strap)
     if recipe.get("ring"):
-        parts.append(ring_part(WATERLINE + 0.08, bones=TORSO))
+        parts += ring_part(WATERLINE + 0.08, recipe.get("ring_stripes"), bones=TORSO)
         width, depth = 0.56, 0.44
     for s, side in ((1, "L"), (-1, "R")):
         parts += arm_parts(s, side, "none", None, body, top, None)

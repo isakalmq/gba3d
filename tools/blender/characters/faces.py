@@ -8,26 +8,66 @@ from carved import covers_ears
 from shapes import Part, angles, signed_pow, step
 
 
+# How far the outer corners of the eyes drop, per unit across.
+EYE_DROOP = 0.18
+
+
+# How much taller than wide an open eye is drawn, the white and the iris alike. The game
+# camera sees the face about 27 degrees from above, which makes this round.
+EYE_ASPECT = 1.12
+
+
 def eye_layout(recipe):
     """Eye separation, height, white radii, iris scales, all relative to head radius.
     The face atlas shares this layout with the model.
     """
-    default = (0.413, -0.256, 0.195, 0.197, 0.67, 0.83)
-    ex, ez, w, h, iw, ih = {
-        "stout": (0.375, -0.07, 0.147, 0.129, 0.62, 0.69),
-        "adult": (0.442, -0.213, 0.235, 0.215, 0.62, 0.69),
-        "broad": (0.442, -0.213, 0.235, 0.215, 0.62, 0.69),
-        "wide": (0.442, -0.213, 0.235, 0.215, 0.62, 0.69),
-        "elder": (0.415, -0.15, 0.20, 0.20, 0.67, 0.80),
-        "potbelly": (0.415, -0.15, 0.20, 0.20, 0.67, 0.80),
-        "woman": (0.408, -0.269, 0.202, 0.195, 0.68, 0.88),
-    }.get(recipe.get("build"), default)
     style = recipe.get("eyes", {}).get("style")
-    if style == "big":
-        return 0.455, -0.384, 0.209, 0.226, 0.64, 0.91
     if style == "dot":
         return 0.39, -0.135, 0.098, 0.115, 1, 1
-    return ex, ez, w, h, iw, ih
+    default = (0.413, -0.256, 0.196, 0.746)
+    grown = (0.442, -0.213, 0.225, 0.654)
+    old = (0.415, -0.15, 0.20, 0.732)
+    ex, ez, white, iris = {
+        "stout": (0.375, -0.07, 0.138, 0.654),
+        "slim": grown,
+        "adult": grown,
+        "broad": grown,
+        "wide": grown,
+        "elder": old,
+        "potbelly": old,
+        "woman": (0.408, -0.269, 0.198, 0.774),
+    }.get(recipe.get("build"), default)
+    if style == "big":
+        ex, ez, white, iris = 0.455, -0.384, 0.217, 0.763
+    half = math.sqrt(EYE_ASPECT)
+    return ex, ez, white / half, white * half, iris, iris
+
+
+def flowing_beard(point):
+    """What a full beard ends in when it is never cut: a broad mass over the whole chest."""
+    hang = math.radians(33)
+    rows = []
+    for z, w, d, y in (
+        (-0.44, 0.50, 0.20, -0.66),
+        (-0.56, 0.74, 0.30, -0.58),
+        (-0.78, 0.86, 0.34, -0.56),
+        (-1.06, 0.84, 0.32, -0.62),
+        (-1.38, 0.70, 0.27, -0.72),
+        (-1.70, 0.48, 0.20, -0.82),
+        (-1.96, 0.22, 0.11, -0.88),
+        (-2.08, 0.02, 0.02, -0.89),
+    ):
+        row = []
+        for a in angles(36):
+            k = 1 + 0.06 * (abs(math.cos(3.5 * a)) ** 0.7 - 0.6) * step(-0.5, -1.0, z)
+            dy, dz = y - d * k * math.cos(a) + 0.78, z + 0.56
+            turn = hang * step(0.0, -0.3, dz)
+            dy, dz = dy * math.cos(turn) - dz * math.sin(turn), dz * math.cos(turn) + dy * math.sin(turn)
+            row.append(point(w * k * math.sin(a), dy - 0.78, dz - 0.56))
+        rows.append(row)
+    beard = Part(["Head"], "Hair")
+    beard.surface(rows)
+    return beard
 
 
 def face_parts(recipe, build, centre):
@@ -112,13 +152,15 @@ def face_parts(recipe, build, centre):
             )
         if recipe.get("earrings"):
             part("Earring").oval(point(s * 1.10, -0.10, ez - 0.42), (0.09 * R, 0.09 * R, 0.10 * R), 10, 6)
-        if style in ("closed", "narrow"):
+        if style in ("closed", "narrow") or recipe.get("lenses"):
             continue
 
         # A single curved inlay. The iris, dark limbal ring and pupil share their
         # edge loops, so the white cannot clip through on oblique views.
         eye = part("Eyes")
         rows, mats = [], []
+        # A lid that hangs over the upper part of the eye, lower towards the nose.
+        lid = recipe.get("eyes", {}).get("lid")
         dot = style == "dot"
         lash = style in ("big", "lashes")
         shift = 0 if dot else -0.163 * s * w
@@ -142,6 +184,10 @@ def face_parts(recipe, build, centre):
                 x = s * ex + w * rw * math.cos(a) + (shift if rw <= iw else 0)
                 z = ez + h * rh * math.sin(a)
                 z += 0.022 * max(0, math.sin(a)) if lash and rw > 1 else 0
+                # The head's curve lifts the outer corners as seen from above. Level them.
+                z -= EYE_DROOP * (x - s * ex) * s
+                if lid:
+                    z = min(z, ez + h * (0.42 + 0.30 * (x - s * ex) * s / w) + (0.02 if rw > 1 else 0))
                 row.append(point(x, face_y(x, z) - d, z))
             rows.append(row)
             mats.append(mat)
@@ -161,49 +207,51 @@ def face_parts(recipe, build, centre):
         r = w * iw * 0.245
         glint.oval(point(x, face_y(x, z) - 0.044, z), (r * R, r * R * 0.6, r * R), 8, 6)
 
+    def lens_y(x, z, out):
+        """Where glasses sit: in front of the eyes, and bent round the face about half as much as it."""
+        x = min(abs(x), 0.86)
+        return min(0.5 * (face_y(ex, ez) + face_y(x, z)), face_y(x, z)) - out
+
     if recipe.get("glasses"):
         g = part("Glasses")
-        y, radius_g = face_y(ex, ez) - 0.122, 0.315
+        lenses = recipe.get("lenses")
+        radius_g = 0.325 if lenses else 0.315
+        # Dark glasses have squarer rims than round ones.
+        corners, high = (1.0, 1.0) if not lenses or recipe.get("round_lenses") else (0.75, 0.87)
+        wire = 0.044 if lenses else 0.031
         for s in (-1, 1):
-            g.surface(
-                [
-                    [
-                        point(
-                            s * ex + (radius_g + 0.031 * math.cos(b)) * math.cos(a),
-                            y + 0.035 * math.sin(b),
-                            ez + (radius_g + 0.031 * math.cos(b)) * math.sin(a),
-                        )
-                        for b in angles(6)
-                    ]
-                    for a in angles(24)
-                ],
-                cyclic=True,
-            )
-            g.sweep(
-                [
-                    (*point(s * x, d, ez + z), 0.030 * R, 0.047 * R)
-                    for x, d, z in (
-                        (ex + radius_g - 0.01, y, 0.01),
-                        (0.84, y, 0.01),
-                        (0.97, -0.64, 0.07),
-                        (1.03, -0.25, 0.10),
-                        (1.02, 0, 0.01),
-                    )
-                ],
-                8,
-            )
-        g.sweep([(*point(x, y, ez + 0.048 - 1.6 * x * x), 0.03 * R, 0.035 * R) for x in (-0.15, -0.1, 0, 0.1, 0.15)], 8)
+            rim = []
+            for a in angles(24):
+                u, v = signed_pow(math.cos(a), corners), high * signed_pow(math.sin(a), corners)
+                row = []
+                for b in angles(6):
+                    r = radius_g + wire * math.cos(b)
+                    x, z = s * ex + r * u, ez + r * v
+                    row.append(point(x, lens_y(x, z, 0.075) + 0.035 * math.sin(b), z))
+                rim.append(row)
+            g.surface(rim, cyclic=True)
+            # The arms hug the temples, back to the ears.
+            start = ex + radius_g
+            arm = [(start - 0.01, lens_y(start, ez, 0.07), ez + 0.02)]
+            for degrees, z in ((62, 0.05), (76, 0.09), (90, 0.10), (100, 0.04)):
+                q = radius(ez + z) * 1.035
+                a = math.radians(degrees)
+                arm.append((max(start, q * cheek(ez + z) * math.sin(a)), -q * depth * math.cos(a), ez + z))
+            g.taper([(point(s * x, y, z), 0.036 * R) for x, y, z in arm], 8)
+        bridge = (-0.15, -0.1, 0, 0.1, 0.15)
+        g.sweep([(*point(x, lens_y(x, ez, 0.075), ez + 0.048 - 1.6 * x * x), 0.03 * R, 0.035 * R) for x in bridge], 8)
 
     if recipe.get("lenses"):
-        # Solid lenses in front of the eyes, set in the frame. Dark glasses have squarer ones.
+        # Solid lenses in front of the eyes, set in the frame.
         corners, high = (1.0, 0.31) if recipe.get("round_lenses") else (0.75, 0.27)
         for s in (-1, 1):
             rows = []
-            for r, d in ((0.9, 0.02), (1.0, 0.0), (0.97, -0.035), (0.7, -0.055), (0.3, -0.065)):
+            for r, d in ((0.9, 0.02), (1.0, 0.0), (0.97, -0.03), (0.7, -0.05), (0.3, -0.058)):
                 row = []
                 for a in angles(20):
                     u, v = signed_pow(math.cos(a), corners), signed_pow(math.sin(a), corners)
-                    row.append(point(s * ex + 0.31 * r * u, face_y(ex, ez) - 0.125 + d, ez + high * r * v))
+                    x, z = s * ex + 0.31 * r * u, ez + high * r * v
+                    row.append(point(x, lens_y(x, z, 0.07) + d, z))
                 rows.append(row)
             part("Lenses").surface(rows)
 
@@ -257,21 +305,33 @@ def face_parts(recipe, build, centre):
     if recipe.get("moustache"):
         thin = 0.55 if recipe["moustache"] == "thin" else 1
         # Two fat brushes under where the nose would be, drooping to the sides.
+        brush = (
+            (0.00, 0.02, 0.085, 0.06),
+            (0.10, 0.02, 0.115, 0.10),
+            (0.24, -0.02, 0.11, 0.10),
+            (0.38, -0.09, 0.075, 0.075),
+            (0.48, -0.17, 0.012, 0.015),
+        )
+        if recipe["moustache"] == "large":
+            # As wide as the face, with ends that turn up.
+            brush = (
+                (0.00, 0.00, 0.13, 0.10),
+                (0.14, -0.01, 0.19, 0.17),
+                (0.34, -0.06, 0.20, 0.18),
+                (0.54, -0.10, 0.15, 0.14),
+                (0.70, -0.06, 0.08, 0.09),
+                (0.80, 0.03, 0.012, 0.015),
+            )
         for s in (-1, 1):
             z0 = ez - 0.30
             path = []
-            for x, dz, w, d in (
-                (0.00, 0.02, 0.085, 0.06),
-                (0.10, 0.02, 0.115, 0.10),
-                (0.24, -0.02, 0.11, 0.10),
-                (0.38, -0.09, 0.075, 0.075),
-                (0.48, -0.17, 0.012, 0.015),
-            ):
+            for x, dz, w, d in brush:
                 path.append((*point(s * x, face_y(x, z0 + dz) - 0.045, z0 + dz), w * thin * R, d * R))
             part("Hair").sweep(path, 10)
 
     if recipe.get("beard") == "long":
-        # It grows from the chin and hangs down over the chest.
+        # It grows from the chin and hangs down over the chest, also when the face looks up.
+        hang = math.radians(36)
         rows = []
         for z, w, d, y in (
             (-0.50, 0.10, 0.06, -0.80),
@@ -285,7 +345,10 @@ def face_parts(recipe, build, centre):
             row = []
             for a in angles(20):
                 k = 1 + 0.07 * math.cos(5 * a)
-                row.append(point(w * k * math.sin(a), y - d * k * math.cos(a), z))
+                dy, dz = y - d * k * math.cos(a) + 0.78, z + 0.56
+                turn = hang * step(0.0, -0.3, dz)
+                dy, dz = dy * math.cos(turn) - dz * math.sin(turn), dz * math.cos(turn) + dy * math.sin(turn)
+                row.append(point(w * k * math.sin(a), dy - 0.78, dz - 0.56))
             rows.append(row)
         part("Hair").surface(rows)
     elif recipe.get("beard") == "circle":
@@ -310,15 +373,15 @@ def face_parts(recipe, build, centre):
         # A narrow strip along the jaw from ear to ear, a little broader on the chin.
         # (longitude in degrees, upper and lower edge)
         path = (
-            (0, -0.76, -1.00),
-            (8, -0.82, -1.00),
-            (22, -0.85, -0.99),
-            (38, -0.81, -0.96),
-            (51, -0.72, -0.89),
-            (63, -0.58, -0.76),
-            (74, -0.41, -0.58),
-            (82, -0.24, -0.39),
-            (87, -0.10, -0.23),
+            (0, -0.68, -1.02),
+            (8, -0.74, -1.02),
+            (22, -0.77, -1.01),
+            (38, -0.71, -0.99),
+            (51, -0.60, -0.92),
+            (63, -0.45, -0.79),
+            (74, -0.28, -0.61),
+            (82, -0.12, -0.41),
+            (87, 0.02, -0.24),
         )
         rows = []
         for d, high, low in [(-d, high, low) for d, high, low in path[:0:-1]] + list(path):
@@ -329,9 +392,9 @@ def face_parts(recipe, build, centre):
                     for t, k in (
                         (0.9, 0.97),
                         (1.0, 1.005),
-                        (0.7, 1.035),
-                        (0, 1.045),
-                        (-0.7, 1.035),
+                        (0.7, 1.05),
+                        (0, 1.075),
+                        (-0.7, 1.05),
                         (-1.0, 1.005),
                         (-0.9, 0.97),
                     )
@@ -339,6 +402,8 @@ def face_parts(recipe, build, centre):
             )
         part("Hair").surface(rows)
     elif recipe.get("beard") and recipe["beard"] != "goatee":
+        if recipe["beard"] == "flowing":
+            parts.append(flowing_beard(point))
         beard = part("Hair")
         # Along the jaw it leaves the mouth clear.
         front, rise, corner = (-0.84, 0.98, 2.2) if recipe["beard"] == "jaw" else (-0.54, 0.64, 4)

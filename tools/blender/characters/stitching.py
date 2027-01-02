@@ -1,4 +1,4 @@
-"""Stitched seams, drawn in a texture instead of modelled.
+"""Stitched seams, and prints, drawn in a texture instead of modelled.
 
 A hat is a lathe shape, so its texture is unrolled: u runs round it and v along the profile,
 from the top of the crown down and out over the brim. One panel, a quarter of the way round,
@@ -19,6 +19,8 @@ BESIDE = 0.075
 
 
 class Stitching:
+    material = None  # the piece's own
+
     def __init__(self, thread):
         self.thread = thread
         self.pieces, self.length = [], 0.0
@@ -94,4 +96,97 @@ class Stitching:
         shade = cloth + (dark - cloth) * (0.38 * dimple)[..., None]
         shade += (dark * 0.8 - shade) * (0.85 * fold)[..., None]
         img[..., :3] = shade + (dark - shade) * thread[..., None]
+        return img
+
+
+class Weave(Stitching):
+    """Plaited straw: broad strands that pass over and under each other, all over a hat."""
+
+    STRAND = 0.115  # in head radii
+
+    def draw(self, cloth):
+        width, tall = SIZE
+        u = ((np.arange(width) + 0.5) / width)[None, :]
+        v = ((np.arange(tall) + 0.5) / tall * self.length)[:, None]
+        shade = np.zeros((tall, width))
+        for start, s, r, _, _ in self.pieces:
+            here = (v >= start - 0.05) & (v < start + s[-1] + 0.05)
+            along = (v - start) / self.STRAND
+            row = np.floor(along)
+            # Fewer strands where the hat is narrow, a whole number of them in each panel.
+            radius = np.interp((row + 0.5) * self.STRAND, s, r)
+            count = np.maximum(1, np.round(math.tau / PANELS * radius / (1.7 * self.STRAND)))
+            across = u * count + 0.5 * (row % 2)
+            # Dark in the gaps between the strands, and where one dives under the next.
+            gap = np.maximum(np.abs(along - row - 0.5), 0.92 * np.abs(across - np.floor(across) - 0.5))
+            shade += here * (np.clip((gap - 0.30) / 0.20, 0, 1) ** 2 + 0.16 * (np.floor(across) + row) % 2 * 0.5)
+        img = np.ones((tall, width, 4), np.float32)
+        cloth, dark = np.array(cloth), np.array(self.thread)
+        img[..., :3] = cloth + (dark - cloth) * np.clip(shade, 0, 1)[..., None]
+        return img
+
+
+class Blossoms(Stitching):
+    """Big flowers with five petals, printed all over a skirt. thread is their colour."""
+
+    # Each one's place in the panel, how far down the cloth it is, and its size in the model's units.
+    FLOWERS = ((0.27, 0.30, 0.115), (0.76, 0.47, 0.135), (0.24, 0.72, 0.145))
+
+    def draw(self, cloth):
+        width, tall = 512, 512
+        u = ((np.arange(width) + 0.5) / width)[None, :]
+        v = ((np.arange(tall) + 0.5) / tall * self.length)[:, None]
+        cover = np.zeros((tall, width))
+        for start, s, r, _, _ in self.pieces:
+            quarter = math.tau / PANELS * np.interp(v - start, s, r)
+            for place, down, size in self.FLOWERS:
+                x, y = (u - place) * quarter, v - start - down
+                petals = 0.42 + 0.58 * np.abs(np.cos(2.5 * np.arctan2(y, x))) ** 0.8
+                far = np.hypot(x, y) / size
+                flower = np.clip((petals - far) * size / (self.length / tall) + 0.5, 0, 1)
+                # The cloth shows again in the eye of the flower.
+                np.maximum(cover, flower * np.clip((far - 0.16) * 30, 0, 1), out=cover)
+        img = np.ones((tall, width, 4), np.float32)
+        img[..., :3] = np.array(cloth) + (np.array(self.thread) - np.array(cloth)) * cover[..., None]
+        return img
+
+
+class BandPrint:
+    """Half a Poké Ball on the front of a hat's band, cut off by the band's top edge.
+
+    u runs round the head, as far as REACH to either side, and v from the band's top edge down.
+    The texture covers the band's own faces only, which are one material of a bigger piece.
+    """
+
+    material = "Band"
+    REACH = 1.2  # radians
+    SIZE = (1024, 512)
+    # Half width in radians, and how far down the band it reaches.
+    BALL, BUTTON = (0.60, 0.74), (0.26, 0.34)
+
+    def __init__(self, colour):
+        self.colour = colour
+        self.uv = {}
+
+    def cover(self, face, places):
+        """places are the (longitude, distance down the band) of the face's corners."""
+        self.uv[face] = [
+            (0.5 + 0.5 * max(-1, min(1, a / self.REACH)), 0.02 + 0.96 * max(0, min(1, t))) for a, t in places
+        ]
+
+    def corners(self, face):
+        return self.uv.get(face) or [(0, 0)] * len(face.verts)
+
+    def draw(self, cloth):
+        width, tall = self.SIZE
+        a = (((np.arange(width) + 0.5) / width) * 2 - 1)[None, :] * self.REACH
+        t = (((np.arange(tall) + 0.5) / tall - 0.02) / 0.96)[:, None]
+
+        def inside(half, down):
+            far = np.hypot(a / half, t / down)
+            return np.clip((1 - far) * half * width / (2 * self.REACH) + 0.5, 0, 1)
+
+        cover = inside(*self.BALL) * (1 - inside(*self.BUTTON))
+        img = np.ones((tall, width, 4), np.float32)
+        img[..., :3] = np.array(cloth) + (np.array(self.colour) - np.array(cloth)) * cover[..., None]
         return img

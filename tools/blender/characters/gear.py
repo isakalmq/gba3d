@@ -4,7 +4,7 @@ import math
 
 from mathutils import Vector
 
-from shapes import Part, smooth_normals
+from shapes import Part, angles, signed_pow, smooth_normals
 
 TORSO = ["Hips", "Abdomen", "Torso", "Neck"]
 
@@ -69,6 +69,39 @@ def rounded_box(part, centre, half, power=0.55, lean=0.0):
     return part.loft(rows, 16, power=power)
 
 
+def satchel_parts(cloth, waist):
+    """A round bag behind the left hip, on a strap over the right shoulder. cloth includes the skirt."""
+    out = Vector((0.86, 0.51, 0))
+    at = cloth.hit((0, 0.02, waist - 0.24), out)[0] + out * 0.13
+    parts = []
+    for material, low, high, k in (("Bag", -0.24, 0.10, 1.0), ("BagLid", 0.02, 0.16, 1.10)):
+        piece = Part(["Hips", "Abdomen"], material)
+        rows = []
+        for t, w in ((0, 0.55), (0.06, 0.80), (0.3, 1.0), (0.7, 1.0), (0.94, 0.84), (1, 0.55)):
+            z = at.z + low + (high - low) * t
+            rows.append(
+                [
+                    at
+                    + Vector((-out.y, out.x, 0)) * (0.28 * k * w * u)
+                    + out * (0.15 * k * w * v)
+                    + Vector((0, 0, z - at.z))
+                    for u, v in ((signed_pow(math.cos(a), 0.7), signed_pow(math.sin(a), 0.7)) for a in angles(18))
+                ]
+            )
+        piece.surface(rows)
+        parts.append(piece)
+    # The strap is a loop in the slanted plane of the shoulder and the bag.
+    middle = Vector((0.03, 0.02, 1.60))
+    along = (Vector((-0.25, 0, 2.02)) - middle).normalized()
+    loop = [
+        cloth.hit(middle, along * math.cos(a) + Vector((0, -math.sin(a), 0)))
+        for a in (math.tau * i / 40 for i in range(40))
+    ]
+    strap = Part(TORSO, "Strap", "hem")
+    strap.ribbon(smooth_normals(loop, True), 0.095, 0.028, cyclic=True)
+    return [*parts, strap]
+
+
 def bag_parts(style, cloth, depth, waist):
     if style == "backpack":
         # A tall pack on the shoulder blades: body, lid, outer pocket and buckle.
@@ -126,7 +159,7 @@ def shoe_material(face, x, depth):
     return None
 
 
-def glove_mats(xs, hand, tip, wristband, fingers):
+def glove_mats(xs, hand, tip, wristband, fingers, rolls=3):
     """Material for each band between arm sections: bare arm, wristband, glove, fingers."""
     mats = []
     for a, b in zip(xs, xs[1:]):
@@ -135,9 +168,9 @@ def glove_mats(xs, hand, tip, wristband, fingers):
             mats.append(fingers)
         elif x > hand:
             mats.append("Glove")
-        elif wristband and x > hand - 0.15:
-            # Three rolls, the middle one in the band's own colour.
-            mats.append("Wristband" if 0.10 > hand - x > 0.05 else "Wrist")
+        elif wristband and x > hand - 0.05 * rolls:
+            # Every other roll is in the band's own colour: of three, the middle one.
+            mats.append("Wristband" if int((hand - x) / 0.05) % 2 else "Wrist")
         else:
             mats.append("Skin")
     return mats

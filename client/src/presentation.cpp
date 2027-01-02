@@ -44,6 +44,13 @@ float Presentation::Track::sunk(double frame) const {
     return 1 - std::clamp(static_cast<float>(frame - *emerged) / (gen3::InPlaceJumpFrames / 2.f), 0.f, 1.f);
 }
 
+float Presentation::Track::emote_rise(double frame) const {
+    if (emote == Emote::None) return 0;
+    // the sum of speeds that go down by one a frame, back at 0 after twice the first and one more
+    const float f = std::max(0.f, static_cast<float>(frame - emote_start));
+    return std::max(0.f, f * static_cast<float>(2 * gen3::EmoteSpeed + 1) - f * f) / 2.f / 16.f;
+}
+
 float Presentation::door_open(int x, int y, double frame) const {
     for (const Door& door : doors_)
         if (door.x == x && door.y == y)
@@ -103,6 +110,24 @@ void Presentation::update(const Snapshot& s) {
     if (passed) floats_.step(footing(frame_));
 }
 
+void Presentation::Track::show(const emerald::ObjectInfo& o, uint32_t frame, bool snap) {
+    slot = o.slot;
+    local_id = o.local_id;
+    gfx_id = o.gfx_id;
+    plant = o.plant;
+    trainer_type = o.trainer_type;
+    is_player = o.is_player;
+    facing = o.facing;
+    level = o.level;
+    visible = !o.invisible;
+    if (o.buried) emerged.reset();
+    else if (buried && !snap) emerged = frame;
+    buried = o.buried;
+    unearthed = o.unearthed;
+    if (o.emote != emote) emote_start = frame;
+    emote = o.emote;
+}
+
 void Presentation::sync(const Snapshot& s, bool snap) {
     std::set<int> seen;
     for (const auto& o : s.objects) {
@@ -119,19 +144,7 @@ void Presentation::sync(const Snapshot& s, bool snap) {
             it = tracks_.insert_or_assign(o.slot, fresh).first;
         }
         Track& t = it->second;
-        t.slot = o.slot;
-        t.local_id = o.local_id;
-        t.gfx_id = o.gfx_id;
-        t.plant = o.plant;
-        t.trainer_type = o.trainer_type;
-        t.is_player = o.is_player;
-        t.facing = o.facing;
-        t.level = o.level;
-        t.visible = !o.invisible;
-        if (o.buried) t.emerged.reset();
-        else if (t.buried && !snap) t.emerged = s.frame;
-        t.buried = o.buried;
-        t.unearthed = o.unearthed;
+        t.show(o, s.frame, snap);
         if (t.game_tile != tile) {
             float dist = std::abs(tile.x - t.game_tile.x) + std::abs(tile.y - t.game_tile.y);
             TileVec was = t.game_tile;
