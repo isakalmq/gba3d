@@ -212,6 +212,40 @@ class SolverTests(unittest.TestCase):
         self.assertEqual(r.height(4, 1), r.height(0, 1) + 2)
         self.assertEqual([b for b in r.bends if b.cost >= H.COST["hard"]], [])
 
+    def test_two_ledges_share_the_step_of_the_cliff_beside_them(self):
+        # Lilycove (46-55, 8-12) and the Safari Zone: a terrace between two ledges, in a cliff one
+        # step tall. Each ledge drops half a step, though the lower one stands in line with the face.
+        g = H.Grid.from_rows(
+            ["........", ".Tvvvv..", ".>....<.", "^^vvvv^^", "........"],
+            {
+                ".": ("flat", True),
+                "^": ("face_s", False),
+                "v": ("ledge_s", True),
+                ">": ("ledge_e", True),
+                "<": ("ledge_w", True),
+                "T": (None, False),
+            },
+        )
+        r = H.solve(g)
+        self.assertEqual(r.rows(), ["22222222", "22222222", "22111122", "00111100", "00000000"])
+        self.assertEqual(r.bends, [])
+
+    def test_ledge_beside_a_side_face_shares_its_step(self):
+        # the same turned a quarter: a terrace between two ledges in a cliff that looks west
+        g = H.Grid.from_rows(
+            ["..]..", "..]v.", "..<.<", "..<.<", "..]^.", "..].."],
+            {
+                ".": ("flat", True),
+                "]": ("face_w", False),
+                "^": ("ledge_n", True),
+                "v": ("ledge_s", True),
+                "<": ("ledge_w", True),
+            },
+        )
+        r = H.solve(g)
+        self.assertEqual(r.rows(), ["00022", "00022", "00112", "00112", "00022", "00022"])
+        self.assertEqual(r.bends, [])
+
     def test_ground_below_a_ledge_is_level(self):
         # Route 113 (59-60, 10-14): a ledge you can walk around (a mound), with a tree
         # at one of its feet; the tree stands level with the other feet

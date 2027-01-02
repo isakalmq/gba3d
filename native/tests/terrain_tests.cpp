@@ -102,6 +102,35 @@ TEST_SUITE("data") {
         CHECK(*std::max_element(edge.begin(), edge.end()) == doctest::Approx(1));
     }
 
+    TEST_CASE("a cliff that a ledge carries on keeps its foot level up to the ledge") {
+        // Lilycove (47-48, 9-12): a face a whole step tall, and a ledge half as tall beside it
+        auto in = input({"..", "#.", ".."}, {"21", "01", "00"});
+        in.tiles[2].role = SurfaceRole::Face;
+        in.tiles[3].step = in.tiles[3].pinned = true;
+        in.tiles[3].foot = 0;
+        const auto mesh = build_terrain(in);
+        const auto foot = heights_at(mesh, 1, 2);
+        CHECK(*std::max_element(foot.begin(), foot.end()) == doctest::Approx(0));
+        const auto top = heights_at(mesh, 0.5f, 1);
+        CHECK(*std::max_element(top.begin(), top.end()) == doctest::Approx(2));
+    }
+
+    TEST_CASE("a cliff below the end of a ledge keeps its full height") {
+        // Lilycove (46-48, 9-12): a ledge dropping east ends on a cliff, whose foot another ledge carries on
+        auto in = input({"...", "#..", "..."}, {"221", "011", "000"});
+        in.tiles[3].role = SurfaceRole::Face;
+        auto step = [&](int i, float foot) {
+            in.tiles[i].step = in.tiles[i].pinned = true;
+            in.tiles[i].foot = foot;
+        };
+        step(0, 1);
+        step(4, 0);
+        in.tiles[1].height = 1;
+        const auto mesh = build_terrain(in);
+        const auto top = heights_at(mesh, 1, 1);
+        CHECK(*std::max_element(top.begin(), top.end()) == doctest::Approx(2));
+    }
+
     TEST_CASE("exposed rims borrow the connected face palette and keep their floor") {
         auto in = input({"....", "#...", "...."}, {"0000", "0111", "1111"});
         auto palette = styles();

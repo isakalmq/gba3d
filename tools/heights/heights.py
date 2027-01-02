@@ -253,6 +253,14 @@ def _settle(ca: list[Claim], cb: list[Claim]) -> tuple[list[Claim], list[Claim],
     return ca, cb, ridge
 
 
+def _continues(ledge: dict[str, list[Claim]], face: dict[str, list[Claim]]) -> bool:
+    """Whether one tile is a ledge that drops the way the other's face looks: beside each
+    other, the ledge carries the cliff on."""
+    return any(
+        any(c.kind == "ledge" for c in ledge[d]) and any(c.kind in ("face", "side") for c in face[OPP[d]]) for d in DIRS
+    )
+
+
 def _up(c: Claim) -> bool:
     """The claim says the neighbour is level or higher, and may be higher."""
     return c.lo >= 0 and c.hi > 0
@@ -261,6 +269,24 @@ def _up(c: Claim) -> bool:
 def _down(c: Claim) -> bool:
     """The claim says the neighbour is level or lower, and may be lower."""
     return c.hi <= 0 and c.lo < 0
+
+
+def _unclaimed(
+    ca: dict[str, list[Claim]] | None, cb: dict[str, list[Claim]] | None
+) -> list[tuple[float, float, str, str]]:
+    """What holds between two tiles a and b (their claims; None: unknown) when neither says
+    anything of the edge they share: the range of h[b] - h[a], the term's kind and its cost."""
+    if ca is None or cb is None:  # an unknown tile: as smooth as it can be
+        terms = [(0, 0, "smooth", "smooth")]
+        if ca is None and cb is None:
+            terms.append((-1, 1, "smooth.hidden", "smooth.hidden"))  # a full step between two unknowns
+        return [*terms, (-2, 2, "smooth.max", "hard")]
+    # a face tile stands at the foot of its rise, a ledge tile at its lip
+    if _continues(ca, cb):
+        return [(-2, 0, "ledge.beside", "hard")]
+    if _continues(cb, ca):
+        return [(0, 2, "ledge.beside", "hard")]
+    return [(0, 0, "flat", "hard")]
 
 
 def edge_terms(
@@ -301,13 +327,9 @@ def edge_terms(
             claim(c, flip)
     elif ridge:
         pass  # the ridge term is the edge's only one
-    elif ca_all is not None and cb_all is not None:
-        add(0, 0, "flat", "hard")
-    else:  # an unknown tile: as smooth as it can be
-        add(0, 0, "smooth")
-        if ca_all is None and cb_all is None:
-            add(-1, 1, "smooth.hidden")  # a full step between two unknowns
-        add(-2, 2, "smooth.max", "hard")
+    else:
+        for lo, hi, kind, cost_key in _unclaimed(ca_all, cb_all):
+            add(lo, hi, kind, cost_key)
     return terms
 
 
