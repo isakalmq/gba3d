@@ -42,10 +42,15 @@ def jacket_parts(width, depth, jacket, hem):
     profile = [
         (hem, 1.12, 1.17, 0.06 if suit else 0.17),
         (hem + 0.01, 1.17, 1.24, 0.04 if suit else 0.16),
-        (hem + 0.06, 1.17, 1.25, 0.03 if suit else 0.15),
+        (hem + 0.10, 1.17, 1.25, 0.03 if suit else 0.15),
+        # A broad hem, set off by a groove.
+        (hem + 0.112, 1.135, 1.215, 0.03 if suit else 0.15),
+        (hem + 0.13, 1.165, 1.25, 0.03 if suit else 0.148),
         (hem + 0.5 * (chest - hem), 1.13, 1.24, 0.012 if suit else 0.14),
         (chest, 1.12, 1.24, 0.012 if suit else 0.14),
         (1.62, 1.12, 1.23, 0.085 if suit else 0.15),
+        (1.665, 1.12, 1.227, 0.10 if suit else 0.155),
+        (1.675, 1.12, 1.227, 0.10 if suit else 0.155),
         (1.78, 1.12, 1.22, 0.15 if suit else 0.17),
         (1.93, 0.96, 1.10, 0.21),
         (1.99, 0.65, 0.92, 0.20),
@@ -54,14 +59,22 @@ def jacket_parts(width, depth, jacket, hem):
     for z, w, d, gap in profile:
         rx, ry = w * width, d * depth
         start = math.asin(min(0.9, gap / rx))
-        samples = [start, start + 0.07] + [start + (math.tau - 2 * start) * i / 20 for i in range(1, 20)]
+        samples = [start, start + 0.07] + [start + (math.tau - 2 * start) * i / 28 for i in range(1, 28)]
         samples += [math.tau - start - 0.07, math.tau - start]
         row = []
         for offset, path in ((0, samples), (0.045, reversed(samples))):
             for a in path:
-                row.append(((rx - offset) * math.sin(a), 0.02 - (ry - offset) * math.cos(a), z))
+                # A pleat down the middle of the back, and soft folds towards the hem.
+                loose = step(1.62, hem + 0.2, z)
+                k = 1 - 0.035 * math.exp(-(((a - math.pi) / 0.14) ** 2)) * step(1.70, 1.60, z)
+                k += 0.014 * loose * math.cos(6 * a)
+                row.append(((rx - offset) * k * math.sin(a), 0.02 - (ry - offset) * k * math.cos(a), z))
         rows.append(row)
-    coat.surface(rows, folded=True)
+    for face in coat.surface(rows, folded=True):
+        if jacket.get("yoke") and face.calc_center_median().z > 1.67:
+            coat.face_mat[face] = "Yoke"
+        elif jacket.get("hem_colour") and face.calc_center_median().z < hem + 0.106:
+            coat.face_mat[face] = "HemBand"
     return [coat]
 
 
@@ -142,9 +155,14 @@ def neckwear_parts(cloth, style):
 
     if style == "cravat":
         # Soft folds that puff out of the collar.
-        oval(0, top - 0.03, 0.07, 0.06, 0.05)
-        oval(-0.02, top - 0.09, 0.115, 0.07, 0.085)
-        oval(0.02, top - 0.19, 0.085, 0.055, 0.07, 0.035)
+        oval(0, top - 0.02, 0.085, 0.065, 0.055)
+        for x, z, turn, w in ((-0.075, -0.13, -0.14, 0.085), (0.075, -0.13, 0.14, 0.085), (0.0, -0.17, 0.0, 0.10)):
+            fold = Part(["Torso", "Neck"], "Tie")
+            tip = at + Vector((x + turn * 0.5, -0.035, z - 0.10))
+            root = at + Vector((x * 0.2, -0.04, 0.0))
+            path = [(root.lerp(tip, t), w * k) for t, k in ((0, 0.45), (0.3, 0.9), (0.65, 1.1), (0.92, 0.95), (1, 0.4))]
+            fold.taper(path, 12, flat=0.45, facing=FRONT)
+            parts.append(fold)
         return parts
     for s in (-1, 1):
         # A ribbon: two loops, two tails and the knot between them.
@@ -196,6 +214,36 @@ def apron_parts(cloth, style, waist, hem, width):
                 strap.ribbon(smooth_normals(points), 0.085, 0.026)
                 parts.append(strap)
     return parts + back_bow(cloth, "Trim", waist)
+
+
+def bib_parts(cloth, waist):
+    """The bib of a long apron, and straps over the shoulders that cross to the bow at the back."""
+    parts = [panel(cloth, "Trim", [(1.66, 0.20), (1.64, 0.235), (1.40, 0.26), (waist + 0.02, 0.30)], 0.030, 9)]
+    for s in (-1, 1):
+        for side in (FRONT, BACK):
+            path = ((0.20, 1.62), (0.215, 1.74), (0.215, 1.84), (0.20, 1.90))
+            if side is BACK:
+                path = ((-0.12, waist + 0.06), (0.0, 1.40), (0.10, 1.58), (0.18, 1.74), (0.20, 1.86), (0.20, 1.90))
+            points = [cloth.hit((s * x, 0.02, z), side) for x, z in path]
+            strap = Part(TORSO, "Trim", "hem")
+            strap.ribbon(smooth_normals(points), 0.09, 0.026)
+            parts.append(strap)
+    return parts
+
+
+def number_parts(cloth):
+    """A runner's number, a 7, pinned to the front and to the back."""
+    parts = []
+    for side, s in ((FRONT, 1), (BACK, -1)):
+        parts.append(
+            panel(cloth, "Number", [(1.60, 0.15), (1.585, 0.165), (1.275, 0.165), (1.26, 0.15)], 0.020, 7, side)
+        )
+        digit = Part(TORSO, "Digit", "hem")
+        path = ((-0.07, 1.52), (0.0, 1.52), (0.07, 1.52), (0.035, 1.43), (0.0, 1.33))
+        points = [cloth.hit((s * x, 0.02, z), side) for x, z in path]
+        digit.ribbon([(p + side * 0.022, n) for p, n in points], 0.05, 0.008)
+        parts.append(digit)
+    return parts
 
 
 def back_bow(cloth, material, waist):
@@ -260,6 +308,19 @@ def knot_parts(belt, material, waist):
         ]
         knot.taper(path, 10, flat=0.36, facing=FRONT)
     return [knot]
+
+
+def hip_knot(cloth, waist):
+    """What holds a wrap skirt: a knot with two ends at the left hip."""
+    side = Vector((0.86, -0.5, 0))
+    at = cloth.hit((0, 0.02, waist - 0.05), side)[0]
+    knot = Part(["Hips", "Abdomen"], "Pants")
+    knot.oval(at + side * 0.03, (0.085, 0.085, 0.075), 12, 8)
+    for turn, long in ((-0.16, 0.34), (0.14, 0.26)):
+        tip = Vector((turn * 0.5, turn * 0.86, -long)) + side * 0.15
+        widths = ((0, 0.04), (0.25, 0.07), (0.65, 0.085), (0.94, 0.07), (1, 0.02))
+        knot.taper([(at + side * 0.04 + tip * t, w) for t, w in widths], 10, flat=0.36, facing=side)
+    return knot
 
 
 def buckle_part(belt, waist):
@@ -334,26 +395,50 @@ def kerchief_parts():
 
 
 def necklace_parts(cloth):
-    """A chain of beads that hangs over the shirt, with a bigger one at the lowest point."""
-    parts = []
-    for i in range(-6, 7):
-        q = i / 6
-        x, z = 0.27 * math.sin(q * math.pi / 2), 1.86 - 0.31 * math.cos(q * math.pi / 2) ** 0.8
-        p, _ = cloth.hit((x, 0.02, z), FRONT)
-        r = 0.058 if i == 0 else 0.036
-        bead = Part(TORSO, "Necklace", "hem")
-        bead.oval(p + FRONT * 0.012, (r, r * 0.8, r), 8, 6)
-        parts.append(bead)
-    return parts
+    """A heavy twisted chain that comes out of the collar and hangs over the shirt, with a medallion."""
+    count, low = 64, 1.60
+    points = []
+    for i in range(count + 1):
+        a = math.radians(-92 + 184 * i / count)
+        points.append(cloth.hit((0.235 * math.sin(a), 0.02, low + 0.31 * (1 - math.cos(a))), FRONT))
+    points = smooth_normals(points)
+    # Both ends dive in under the collar.
+    ends = [[(p + Vector((0, 0.06 * k, -0.015 * k)), n) for k in (1, 2)] for p, n in (points[0], points[-1])]
+    points = ends[0][::-1] + points + ends[1]
+    chain = Part(TORSO, "Necklace", "hem")
+    rows = []
+    for i, (p, n) in enumerate(points):
+        along = points[min(len(points) - 1, i + 1)][0] - points[max(0, i - 1)][0]
+        across = along.cross(n).normalized()
+        row = []
+        for j in range(8):
+            # Two strands, wound round each other.
+            b = math.tau * j / 8
+            r = 0.034 + 0.013 * math.cos(2 * (b - math.tau * i / 16))
+            row.append(p + n * (0.016 + r * math.cos(b)) + across * (r * math.sin(b)))
+        rows.append(row)
+    chain.surface(rows)
+    # A disc with a raised rim.
+    at, n = cloth.hit((0, 0.02, low - 0.10), FRONT)
+    up = (Vector((0, 0, 1)) - n * n.z).normalized()
+    across = up.cross(n)
+    medal = Part(TORSO, "Necklace", "hem")
+    medal.surface(
+        [
+            [at + n * out + across * (r * math.sin(a)) + up * (r * math.cos(a)) for a in angles(20)]
+            for r, out in ((0.09, 0.0), (0.108, 0.02), (0.102, 0.048), (0.082, 0.048), (0.070, 0.030), (0.03, 0.036))
+        ]
+    )
+    return [chain, medal]
 
 
-def vest_pockets(cloth):
-    """Two flapped pockets on either side of an open vest."""
+def vest_pockets(cloth, material="Pocket", rows=2):
+    """Two flapped pockets on either side of an open vest, or only the upper ones on a shirt."""
     parts = []
     for s in (-1, 1):
-        for z, tall in ((1.60, 0.16), (1.24, 0.19)):
+        for z, tall in ((1.60, 0.16), (1.24, 0.19))[:rows]:
             pocket = [(z, 0.085), (z - 0.02, 0.092), (z - tall + 0.03, 0.092), (z - tall, 0.075)]
-            parts.append(panel(cloth, "Pocket", pocket, 0.024, 5, centre=s * 0.30))
+            parts.append(panel(cloth, material, pocket, 0.024, 5, centre=s * (0.30 if rows > 1 else 0.21)))
     return parts
 
 
@@ -424,7 +509,7 @@ def sailor_collar(cloth, tie):
 
 def long_apron(width, depth, waist, hem, forward=0.0):
     """A cook's apron over trousers, tied round the waist and open behind."""
-    apron = Part(TORSO, "Trim", "hem")
+    apron = Part(TORSO, "Trim", "hem" if forward else "apron")
     rows = []
     # Over a big belly it is tied higher and lies closer.
     rise = 0.13 if forward else 0
@@ -465,7 +550,7 @@ def microphone_parts():
 def camera_parts():
     """A television camera on the left shoulder, in front of the eye that looks through it."""
     parts = []
-    x, z = 0.30, 2.46
+    x, z = 0.24, 2.24
 
     def tube(material, sections, power=1.0, n=20):
         """Cross sections from the back to the front: (y, half width, half height[, up])."""
@@ -536,7 +621,7 @@ def striped(profile, mats, count, waist):
 def console_parts(depth):
     """A handheld console in front of the chest, screen towards the face."""
     parts = []
-    middle, tilt = Vector((0, 0.02 - depth - 0.31, 1.52)), 0.5
+    middle, tilt = Vector((0, 0.02 - depth - 0.33, 1.54)), 0.85
     across = Vector((1, 0, 0))
     # The screen looks up and back at the player who holds it.
     out = Vector((0, math.cos(tilt), math.sin(tilt)))
@@ -555,8 +640,8 @@ def console_parts(depth):
         p.surface(rows)
         parts.append(p)
 
-    slab("Console", (0, 0), (0.29, 0.165), -0.045, 0.045)
-    slab("Screen", (0, 0.012), (0.135, 0.10), 0.03, 0.058)
-    for x, y in ((-0.215, 0.02), (0.195, -0.01), (0.24, 0.035)):
-        slab("Screen", (x, y), (0.026, 0.026), 0.03, 0.062, 10)
+    slab("Console", (0, 0), (0.36, 0.215), -0.05, 0.05)
+    slab("Screen", (0, 0.012), (0.185, 0.145), 0.03, 0.063)
+    for x, y in ((-0.27, 0.02), (0.245, -0.03), (0.30, 0.04)):
+        slab("Screen", (x, y), (0.034, 0.034), 0.03, 0.068, 10)
     return parts

@@ -390,6 +390,14 @@ stood still for 4 frames, so back-to-back steps don't flicker, and NPCs start th
 loop at random points so a crowd doesn't breathe in unison. The body turns smoothly
 toward the facing direction. The status panel shows the player's animation (`anim Walk`).
 
+Generated characters also change their face, which is a strip of drawn faces in one texture:
+`CharacterModel::show` moves the `Face` material along it (`paint_figure.gdshader`'s
+`expression`) and hides the eyes' geometry when they are shut (`hidden`). They blink at
+random moments, and look surprised while the game shows a "!" over their head. The icon
+itself (`ObjectInfo::emote`: "!", "?" or a heart) is drawn by `WorldPeople`, always toward
+the camera and in front of everything, and pops up as the game's sprite does
+(`Track::emote_rise`).
+
 `--player-model NAME` forces another model from that folder for the player.
 
 ## Enhanced scenery
@@ -606,10 +614,15 @@ light. Games without a height table default to daylight outside modelled rooms.
   around the class's colour (`turf`). They are the alpha of the meadow atlas, `meadow.png`, which
   `tools/turf_texture.py` makes from a generated picture. The water's shader draws the ground too and
   a browser may have only 16 texture units, so the blades don't get a texture of their own.
-- The *painted* patterns (`ash`, `loose_cobbles`, `trodden_grass`, `ripples`, `dug_soil`, `dirt_path`) are
+- The *painted* patterns (`ash`, `loose_cobbles`, `trodden_grass`, `ripples`, `dug_soil`, `dirt_path`,
+  `bed_soil`) are
   pictures in the lower half of the same atlas, which has eight cells. Each repeats every four tiles and
   keeps only its light and dark around the class's colour (`painted` in `ground.gdshaderinc`). `tools/ground_textures.py` puts a
   generated picture in its cell; its docstring says how to add a ground.
+- The beds berries grow in are models (`overworld/soil_bed`), whose material `soft_soil` is drawn by
+  `soil.gdshader`: the painted `bed_soil`, crumbly in some places and smooth in others, with the edge cut
+  out in the shape of the lawn's blades (`grass_fringe`), so that the lawn under it hangs over the earth.
+  `WorldTerrain::grounds` lists the materials of models that are drawn with the ground around them.
 - The `cobbles` pattern (Slateport's streets) lays its stones as the artwork does, with a row of upright
   ones along the lawn and a big one in each inside corner. `ground_pieces.cpp` picks each quarter tile's
   piece by the tiles around it, and `tools/cobble_pieces.py` draws the pieces from the game's metatiles into
@@ -725,7 +738,7 @@ world: the bank runs on from tile to tile and no two puddles look the same. It k
 puddle's tiles, and the lawn there is the ground carried out over the water (`WorldPlan::shore_rgba`), since a
 pond may start at the next tile.
 
-Like a ledge's grass, the material belongs to the terrain (`WorldTerrain::grounded`). Where no ground is drawn
+Like a ledge's grass, the material belongs to the terrain (`WorldTerrain::grounds`). Where no ground is drawn
 (Faraway Island, the model viewer) `puddle.gdshader` draws the same puddle up to its strip of soil, and
 takes the outline from the piece, which the mesh's UVs name.
 

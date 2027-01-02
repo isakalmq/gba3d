@@ -4,6 +4,7 @@
 
 #include <map>
 #include <string>
+#include <vector>
 
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
@@ -37,12 +38,14 @@ public:
     bool has_puddles() const { return has_puddles_; }
     /// Goes up whenever the water and the puddles are others than before.
     int builds() const { return builds_; }
-    /// The looks of the surfaces that run into the ground around them, by the name of their material in the
-    /// glb. Empty before the first map whose ground is drawn.
-    using Grounded = std::map<std::string, godot::Ref<godot::ShaderMaterial>>;
-    Grounded grounded() const;
+    /// Materials of models that are ground, by the name their glb gives them, and what draws them instead
+    /// with the terrain's ground around them, so they run into it. Empty until a terrain is built.
+    using Grounds = std::map<std::string, godot::Ref<godot::ShaderMaterial>>;
+    const Grounds& grounds() const { return grounds_; }
 
 private:
+    /// Every material that shows the ground: the terrain's, the water's if there is any, and grounds().
+    std::vector<godot::Ref<godot::ShaderMaterial>> land() const;
     /// The ground's textures, for the terrain and everything that runs into it.
     void set_ground(const WorldPlan& plan, godot::Vector3 world_offset);
     void set_puddles(const WorldPlan& plan, const emerald::MapGrid& grid, godot::Vector3 world_offset,
@@ -51,8 +54,8 @@ private:
     godot::Node* node_ = nullptr;
     int builds_ = 0;
     bool has_puddles_ = false;
-    /// ground_ is for a model that stands in the ground (ground.gdshader), puddle_ for a puddle in it.
-    godot::Ref<godot::ShaderMaterial> water_, terrain_, ground_, puddle_;
+    godot::Ref<godot::ShaderMaterial> water_, terrain_, puddle_;
+    Grounds grounds_;   // puddle_ is one of them
     /// The ground colours the materials read, one texel per quarter tile of the terrain's region.
     godot::Ref<godot::ImageTexture> ground_texture_;
 };

@@ -402,7 +402,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | briney_cottage | 6,070 | 2 | a palette of plain colours |
 | wood_sign | 780 | 2 | a palette of plain colours |
 | puddle | 2 per piece, 18 across nine meshes | 1 | none: the shader draws it (`puddle.gdshaderinc`) |
-| soil_bed | at most 729 per piece, 6,336 across nineteen meshes | 1 | a palette of plain colours |
+| soil_bed | at most 1,217 per piece, 11,816 across nineteen meshes | 1 | none of its own: `soil.gdshader` and the ground atlas |
 | verdanturf_house | 6,284 | 4 | a palette of plain colours |
 | verdanturf_house_wide | 7,526 | 4 | a palette of plain colours |
 | battle_tent | 10,682 | 3 | a palette of plain colours |

@@ -1,5 +1,5 @@
 // A puddle in the grass: the material named `water_puddle` of a model that lies in the terrain
-// (WorldTerrain::grounded). The lawn runs on over the mesh as on the terrain around it and hangs over the
+// (WorldTerrain::grounds). The lawn runs on over the mesh as on the terrain around it and hangs over the
 // bank in blades, damp and darker by the water, with a strip of bare wet soil between. By the edge of the
 // puddle's tiles it is the terrain's own lawn again: a pond's bank may start there.
 shader_type spatial;

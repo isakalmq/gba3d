@@ -764,6 +764,7 @@ void EmeraldReader::read_people(Snapshot& s, const Frame& f) const {
     const Constants& c = d.consts;
     for (int slot = 0, n = static_cast<int>(d.sizes.gObjectEvents) / c.OBJECT_EVENT_SIZE; slot < n; slot++)
         if (auto o = read_object(mem, d, slot)) s.objects.push_back(std::move(*o));
+    read_emotes(mem, d, s.objects);
     uint32_t pa = d.symbols.gPlayerAvatar;
     int pslot = mem.u8(pa + static_cast<uint32_t>(c.PLAYER_AVATAR_OBJECT_EVENT_ID));
     auto po = std::find_if(s.objects.begin(), s.objects.end(), [&](const ObjectInfo& o) { return o.slot == pslot; });

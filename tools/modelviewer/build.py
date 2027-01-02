@@ -98,6 +98,7 @@ def build(rom: Path, out: Path) -> None:
         for p in sorted((ASSETS / folder).glob("*.gdshader*"))
         if p.suffix != ".uid"
     }
+    shutil.copyfile(ASSETS / "terrain/meadow.png", out / "meadow.png")  # the picture of a berry bed's soil
     (out / "shaders.json").write_text(json.dumps(shaders), encoding="utf-8")
     (out / "catalogue.json").write_text(json.dumps(site, separators=(",", ":")), encoding="utf-8")
     size = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())

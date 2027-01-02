@@ -15,6 +15,8 @@ The file holds:
   "sand_edges": sides of water metatiles with a sandy bank, by tileset and metatile.
   "fill_last": [family, ...], classes that only fill in ground the others can't reach
                (water: a tree by a pond stands on the grass, not in the pond).
+  "see_through": [family, ...], the objects (object_types.json) whose own metatiles show the
+               ground they stand on: a fence, between its bars (edges.Outlines.behind).
   "edges":     {class: [class, ...]}: the grounds a class's metatiles can show along their
                sides, with a line between them that edges.py takes from the artwork.
   "fades":     {class: ["#rrggbb", ...]}: the colours its edge fades into those grounds with.
@@ -86,7 +88,7 @@ class GroundTable:
         }
         looks = json.loads(LOOKS_JSON.read_text(encoding="utf-8"))["looks"]
         self.stone = {c for c, look in looks.items() if look.get("stone")}  # bare rock
-        self.fill_last: set[str] = set(d.get("fill_last", []))
+        self.fill_last, self.see_through = set(d.get("fill_last", [])), set(d.get("see_through", []))
         # Sides of a water metatile whose artwork includes a strip of beach.
         self.sand_edges = {
             ts: {int(k, 16): v for k, v in edges.items()} for ts, edges in d.get("sand_edges", {}).items()

@@ -325,7 +325,7 @@ the game draws it. How a 3D view draws the meeting of two classes is up to the v
   unlike every example stays unknown (`null`). Edit the guesses by hand; seeding keeps
   what's there.
 - `covered` means something stands on the ground. Covered quarters, blocked tiles (trees,
-  buildings, fences, rock), cliffs (tiles with a face's or a corner's role; a lip keeps the
+  buildings, rock), cliffs (tiles with a face's or a corner's role; a lip keeps the
   class of its metatile, the ground on top) and unknown quarters take
   the ground around them (`grounds.resolve`): in rings outward from the known quarters,
   each the commonest class among its neighbours at the same solved elevation.
@@ -337,6 +337,11 @@ the game draws it. How a 3D view draws the meeting of two classes is up to the v
   stand on where that guess is wrong: the lawn behind a building with a path to its door.
   Water (`fill_last`) only fills what land can't reach, so a tree by a pond stands on the
   grass behind it.
+- A fence shows the ground it stands on between its bars: it is drawn on its metatile's upper
+  layer, over the ground on the lower one. So blocked tiles whose object is of a family in
+  `see_through` take the class of the walkable ground with the same 8x8 drawing, quarter by
+  quarter, and the ground's outline where two meet under the fence (`edges.Outlines.behind`).
+  An entry in `blocked` still wins. The map viewer fills them from their surroundings.
 
 The export writes each map's resolved classes in `ground_class_rows` (a digit per
 quarter, twice the map's size each way) and the classes in `ground_classes`;
@@ -559,7 +564,7 @@ the number of bands. Waterfalls and isolated sea rocks retain their own profiles
 Ground colours blend between quarter centres. A tile whose ground changes is
 drawn in smaller quads so the blend shows. The class colours are plain stand-ins until
 the classes get real looks. Models that stand in the ground draw their ground surfaces
-the same way (the ledges' grass: `WorldTerrain::grounded`), with
+the same way (the ledges' grass and the puddles: `WorldTerrain::grounds`), with
 `assets/terrain/ground.gdshader`: it reads the same colours from a texture of one texel
 per quarter tile and shares the terrain's mottle (`ground.gdshaderinc`). `godot/assets/terrain/terrain.gdshader` adds
 broad facets to stone on land and at sea. Where all four quarters have the

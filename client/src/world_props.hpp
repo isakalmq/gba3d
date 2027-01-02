@@ -38,14 +38,14 @@ private:
         godot::Transform3D local;  // the prop's place within its model
     };
     /// What a batch is drawn with; none for a prop with no model. Ground surfaces of models use
-    /// `ground` (WorldTerrain::grounded).
-    std::optional<Look> look_of(const WorldPlan::Batch& batch, const WorldTerrain::Grounded& ground);
+    /// `grounds`, which is empty where the terrain isn't solved.
+    std::optional<Look> look_of(const WorldPlan::Batch& batch, const WorldTerrain::Grounds& grounds);
     /// MultiMesh props share a painted copy, with ground surfaces using the terrain shader.
     godot::Ref<godot::Mesh> painted(const WorldPlan::Batch& batch, const godot::Ref<godot::Mesh>& mesh,
-                                    const WorldTerrain::Grounded& ground);
-    void build_floats(const WorldPlan& plan, const WorldTerrain::Grounded& ground, godot::Node3D* parent);
-    void build_heaps(const WorldPlan& plan, const WorldTerrain::Grounded& ground, godot::Node3D* parent);
-    void build_batches(const WorldPlan& plan, const WorldTerrain& terrain, const WorldTerrain::Grounded& ground,
+                                    const WorldTerrain::Grounds& grounds);
+    void build_floats(const WorldPlan& plan, const WorldTerrain::Grounds& grounds, godot::Node3D* parent);
+    void build_heaps(const WorldPlan& plan, const WorldTerrain::Grounds& grounds, godot::Node3D* parent);
+    void build_batches(const WorldPlan& plan, const WorldTerrain& terrain, const WorldTerrain::Grounds& grounds,
                        godot::Node3D* parent);
 
     WorldModels& models_;

@@ -19,7 +19,6 @@ namespace gba3d {
 namespace {
 
 const char* TerrainShader = "res://assets/terrain/terrain.gdshader";
-const char* GroundShader = "res://assets/terrain/ground.gdshader";
 const char* PuddleShader = "res://assets/terrain/puddle_ground.gdshader";
 
 /// Where the plan's puddles are, one texel per tile of the grid.
@@ -33,6 +32,23 @@ Ref<ImageTexture> puddle_texture(const WorldPlan& plan, const MapGrid& grid) {
     return ImageTexture::create_from_image(image(texels, grid.width, grid.height, Image::FORMAT_R8));
 }
 
+/// The shaders of WorldTerrain::Grounds: a ledge's grass, and the soft soil berries grow in. (A puddle's has
+/// more to know: set_puddles.)
+const std::map<std::string, const char*> GroundShaders = {
+    {"ledge_grass", "res://assets/terrain/ground.gdshader"},
+    {"soft_soil", "res://assets/terrain/soil.gdshader"},
+};
+
+WorldTerrain::Grounds make_grounds() {
+    WorldTerrain::Grounds out;
+    for (const auto& [surface, shader] : GroundShaders) {
+        Ref<ShaderMaterial>& ground = out[surface];
+        ground.instantiate();
+        ground->set_shader(ResourceLoader::get_singleton()->load(shader));
+    }
+    return out;
+}
+
 }  // namespace
 
 void WorldTerrain::clear(bool keep_node) {
@@ -41,14 +57,16 @@ void WorldTerrain::clear(bool keep_node) {
     if (!keep_node) node_ = nullptr;
 }
 
-WorldTerrain::Grounded WorldTerrain::grounded() const {
-    if (ground_.is_null()) return {};
-    return {{"ledge_grass", ground_}, {"water_puddle", puddle_}};
+std::vector<Ref<ShaderMaterial>> WorldTerrain::land() const {
+    std::vector<Ref<ShaderMaterial>> out;
+    for (const auto& material : {terrain_, water_})
+        if (material.is_valid()) out.push_back(material);
+    for (const auto& [_, ground] : grounds_) out.push_back(ground);
+    return out;
 }
 
 void WorldTerrain::landscape(const MapGrid& grid, const std::string& map, Node3D* parent, bool enabled) {
-    for (const auto& material : {terrain_, ground_, puddle_, water_})
-        if (material.is_valid()) material->set_shader_parameter("enhanced_shade", enabled);
+    for (const auto& material : land()) material->set_shader_parameter("enhanced_shade", enabled);
     if (!enabled || !node_) return;
     auto* loader = ResourceLoader::get_singleton();
     auto place = [&](const std::string& name, int x, int z) {
@@ -85,13 +103,13 @@ void WorldTerrain::set_ground(const WorldPlan& plan, Vector3 world_offset) {
     const TerrainInput& tin = plan.terrain_input;
     Ref<ImageTexture> coverage = ImageTexture::create_from_image(
         image(plan.ground_coverage, 2 * tin.width, 2 * tin.height, Image::FORMAT_RGBA8));
-    if (ground_.is_null()) {
-        ground_.instantiate();
-        ground_->set_shader(ResourceLoader::get_singleton()->load(GroundShader));
+    if (grounds_.empty()) {
+        grounds_ = make_grounds();
+        grounds_["water_puddle"] = puddle_;
     }
     ground_texture_ =
         ImageTexture::create_from_image(image(plan.ground_rgba, 2 * tin.width, 2 * tin.height, Image::FORMAT_RGBA8));
-    ground_->set_shader_parameter("world_offset", world_offset);
+    for (const auto& [_, ground] : grounds_) ground->set_shader_parameter("world_offset", world_offset);
     Ref<Texture2D> meadow = ResourceLoader::get_singleton()->load("res://assets/terrain/meadow.png");
     auto edge_texture = [&](const GroundEdges& e) {
         return ImageTexture::create_from_image(image(e.texels, e.width, e.height, Image::FORMAT_RGBA8));
@@ -110,8 +128,7 @@ void WorldTerrain::set_ground(const WorldPlan& plan, Vector3 world_offset) {
     }
     Ref<ImageTexture> palette =
         ImageTexture::create_from_image(image(plan.ground_palette, plan.palette_width, 4, Image::FORMAT_RGBA8));
-    for (const auto& material : {ground_, puddle_, terrain_, water_}) {
-        if (material.is_null()) continue;
+    for (const auto& material : land()) {
         material->set_shader_parameter("meadow", meadow);
         material->set_shader_parameter("ground_environment", environment);
         material->set_shader_parameter("ground_palette", palette);
@@ -119,10 +136,10 @@ void WorldTerrain::set_ground(const WorldPlan& plan, Vector3 world_offset) {
         material->set_shader_parameter("sett_tint", Vector3(tint.r, tint.g, tint.b));
         // the land's ground carried out over the water (WorldPlan::shore_rgba), and up to a pond's
         // edge where a puddle lies beside it
-        const bool land = water_.is_valid() && (material == water_ || material == puddle_);
-        material->set_shader_parameter("ground_edges", land ? shore_edges : edges);
-        material->set_shader_parameter("coverage", land ? shore_coverage : coverage);
-        material->set_shader_parameter("ground_colours", land ? shore_texture : ground_texture_);
+        const bool by_water = water_.is_valid() && (material == water_ || material == puddle_);
+        material->set_shader_parameter("ground_edges", by_water ? shore_edges : edges);
+        material->set_shader_parameter("coverage", by_water ? shore_coverage : coverage);
+        material->set_shader_parameter("ground_colours", by_water ? shore_texture : ground_texture_);
         material->set_shader_parameter("ground_origin",
                                        Vector2(static_cast<float>(tin.x0), static_cast<float>(tin.y0)));
         material->set_shader_parameter("ground_size",
@@ -194,10 +211,7 @@ void WorldTerrain::build(const WorldPlan& plan, const MapGrid& grid, Vector3 wor
         auto shade = image(plan.shade.shade, plan.shade.width, plan.shade.depth, Image::FORMAT_R8);
         shade->generate_mipmaps();
         Ref<ImageTexture> mask = ImageTexture::create_from_image(shade);
-        if (water.is_valid()) water->set_shader_parameter("contact_shade", mask);
-        terrain_->set_shader_parameter("contact_shade", mask);
-        ground_->set_shader_parameter("contact_shade", mask);
-        puddle_->set_shader_parameter("contact_shade", mask);
+        for (const auto& material : land()) material->set_shader_parameter("contact_shade", mask);
     }
 }
 

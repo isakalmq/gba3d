@@ -132,14 +132,29 @@ def run_on(cells: list[str], feet: frozenset[int]) -> list[str]:
     return out
 
 
+def sides_at_foot(sides: list, cells: list[str], feet: frozenset[int]) -> list:
+    """outer_sides() of a tile under a cliff's foot (run_on()): past its north side, in the halves the
+    rock stands along, its own ground goes on."""
+    out = list(sides)
+    for q in feet:
+        along = cells[q * SIZE // 2 : (q + 1) * SIZE // 2]
+        out[q] = (out[q][0], Counter(along).most_common(1)[0][0])
+    return out
+
+
 class Outlines:
     """The outlines of a set of maps, each different one kept once (`found`)."""
 
     def __init__(self, table, maps, gfx):
+        import objects as OB
+
         self.table, self.maps, self.gfx = table, maps, gfx
+        self.objects = OB.ObjectTable()
         self.found: list[tuple[str, ...]] = []
         self._index: dict[tuple[str, ...], int] = {}
         self._metatiles: dict[tuple, tuple] = {}
+        self._drawings: dict[str, dict[tuple, str]] = {}
+        self._behind: dict[tuple[str, int], list] = {}
         meet = sorted(set(table.edges) | {o for others in table.edges.values() for o in others})
         for o in meet:
             if not table.examples.get(o):
@@ -181,42 +196,115 @@ class Outlines:
         import grounds as GR
         import rom as R
 
-        pri, sec = self.maps.data.tileset_name(m.primary), self.maps.data.tileset_name(m.secondary)
+        pri, sec = self._tilesets(m)
         quarters = self.table.of_metatile(pri if mid < R.METATILES_IN_PRIMARY else sec, mid, m.name)
         if quarters is None:
             return None, None
         quarters = [None if q == GR.COVERED else q for q in quarters]
+        return self._of_ground(quarters, self._ground(pri, sec, mid), feet)
+
+    def _of_ground(self, quarters: list, pixels: list, feet: frozenset[int]) -> tuple:
+        """of_metatile() for a ground of these `quarters`, drawn in these `pixels`."""
         others = sorted({o for q in quarters if q for o in self.table.edges.get(q, ())})
         if not others:
             return None, None
-        key = (pri, sec, mid, tuple(quarters), feet)
+        key = (tuple(pixels), tuple(quarters), feet)
         if key not in self._metatiles:
-            pixels, colours = self._ground(pri, sec, mid), {o: self._colours[o] for o in others}
-            fades = set().union(*(self.table.fades.get(q, ()) for q in quarters if q))
-            cells = outline(pixels, quarters, {o: c | fades for o, c in colours.items()})
-            main = Counter(q for q in quarters if q).most_common(1)[0][0]
-            sides = outer_sides(pixels, [q or main for q in quarters], self._colours, colours)
-            if feet:
-                cells = cells and run_on(cells, feet)
-                # an edge too thin for an outline has its outer sides too
-                top = (cells or per_pixel(quarters, main))[:SIZE]
-                for q in feet:
-                    along = top[q * SIZE // 2 : (q + 1) * SIZE // 2]
-                    sides[q] = (sides[q][0], Counter(along).most_common(1)[0][0])
-            index = None
-            if cells is not None:
-                index = self._index.setdefault(tuple(cells), len(self.found))
-                if index == len(self.found):
-                    self.found.append(tuple(cells))
-            self._metatiles[key] = index, sides
+            cells, sides = self._trace(quarters, pixels, others, feet)
+            self._metatiles[key] = None if cells is None else self._keep(tuple(cells)), sides
         return self._metatiles[key]
 
-    def drawn(self, m, tiles: list[int | None]) -> list[str | None]:
-        """What each quarter of a map's tiles mostly is by their outlines (of_map's), None for tiles
-        without: a grid as grounds.tile_quarters()'s."""
+    def _trace(self, quarters: list, pixels: list, others: list[str], feet: frozenset[int]) -> tuple:
+        """The outline() and outer_sides() of a ground that can show `others` along its sides."""
+        known = [q for q in quarters if q]
+        main = Counter(known).most_common(1)[0][0]
+        colours = {o: self._colours[o] for o in others}
+        fades = set().union(*(self.table.fades.get(q, ()) for q in known))
+        cells = outline(pixels, quarters, {o: c | fades for o, c in colours.items()})
+        sides = outer_sides(pixels, [q or main for q in quarters], self._colours, colours)
+        if feet:
+            cells = cells and run_on(cells, feet)
+            # an edge too thin for an outline has its outer sides too
+            sides = sides_at_foot(sides, cells or per_pixel(quarters, main), feet)
+        return cells, sides
+
+    def _keep(self, cells: tuple[str, ...]) -> int:
+        """An outline's index into `found`."""
+        index = self._index.setdefault(cells, len(self.found))
+        if index == len(self.found):
+            self.found.append(cells)
+        return index
+
+    def _tilesets(self, m) -> tuple[str, str]:
+        return self.maps.data.tileset_name(m.primary), self.maps.data.tileset_name(m.secondary)
+
+    def _walked(self, m) -> dict[tuple, str]:
+        """The ground each 8x8 drawing is where people walk on it, by the table, for a map's
+        tilesets. Drawings the table gives several classes are left out."""
+        import grounds as GR
+        import rom as R
+
+        if m.name not in self._drawings:
+            pri, sec = self._tilesets(m)
+            classes: dict[tuple, set] = {}
+            own = self.table.maps.get(m.name, {})
+            listed = {mid for ts in (pri, sec) for mid in self.table.tilesets.get(ts, {})} | set(own)
+            for mid in listed:
+                quarters = self.table.of_metatile(pri if mid < R.METATILES_IN_PRIMARY else sec, mid, m.name)
+                pixels = self._ground(pri, sec, mid) if quarters else []
+                for q, cls in enumerate(quarters or []):
+                    if cls not in (None, GR.COVERED):
+                        classes.setdefault(tuple(GR.quarter_pixels(pixels, q)), set()).add(cls)
+            self._drawings[m.name] = {px: min(found) for px, found in classes.items() if len(found) == 1}
+        return self._drawings[m.name]
+
+    def behind(self, m, mid: int) -> list[str | None]:
+        """What a blocked metatile of a see-through object (the table's "see_through") stands on, by
+        quarter: a fence is drawn on the upper layer, and the lower one shows the ground between its
+        bars, in the drawings of the ground people walk on. None for any other metatile, and where
+        it shows no such ground or the upper layer hides it."""
+        import grounds as GR
+        import rom as R
+
+        key = (m.name, mid)
+        if key not in self._behind:
+            pri, sec = self._tilesets(m)
+            kind = self.objects.of_metatile(pri if mid < R.METATILES_IN_PRIMARY else sec, mid)
+            if kind is None or GR.family(kind) not in self.table.see_through:
+                self._behind[key] = [None] * GR.QUARTERS
+                return self._behind[key]
+            lower, both = (self.gfx.metatile(pri, sec, mid, layers=n) for n in (1, 2))
+            out = []
+            for q in range(GR.QUARTERS):
+                ground, seen = GR.quarter_pixels(lower, q), GR.quarter_pixels(both, q)
+                shows = any(a == b for a, b in zip(ground, seen))
+                out.append(self._walked(m).get(tuple(ground)) if shows else None)
+            self._behind[key] = out
+        return self._behind[key]
+
+    def of_blocked(self, m, mid: int, feet: frozenset[int] = frozenset()) -> tuple[int | None, list | None]:
+        """of_metatile() for what a blocked metatile stands on (behind()), where the table's
+        "blocked" doesn't say."""
+        quarters = self.behind(m, mid)
+        if mid in self.table.blocked.get(m.name, {}) or not any(quarters):
+            return None, None
+        pri, sec = self._tilesets(m)
+        return self._of_ground(quarters, self.gfx.metatile(pri, sec, mid, layers=1), feet)
+
+    def drawn(self, m, tiles: list[int | None], roles) -> list[str | None]:
+        """What each quarter of a map's tiles mostly is by their outlines (of_map's), or by the
+        ground a blocked tile shows (behind()), None for tiles without either: a grid as
+        grounds.tile_quarters()'s."""
+        import roles as RO
+        import rom as R
+
         half, out = SIZE // 2, [None] * (4 * len(tiles))
         for i, index in enumerate(tiles):
             if index is None:
+                x, y = i % m.width, i // m.width
+                if self.maps.classify(m, x, y) == R.BLOCKED and not RO.is_cliff(roles[i]):
+                    for q, cls in enumerate(self.behind(m, m.metatile(x, y))):
+                        out[(2 * y + q // 2) * 2 * m.width + 2 * x + q % 2] = cls
                 continue
             for q in range(4):
                 left, top = q % 2 * half, q // 2 * half
@@ -226,8 +314,8 @@ class Outlines:
         return out
 
     def of_map(self, m, roles, heights) -> tuple[list[int | None], list]:
-        """Each tile's outline and outer sides, row-major. Blocked tiles and cliffs have none:
-        their ground is the ground around them."""
+        """Each tile's outline and outer sides, row-major. Cliffs have none: their ground is the
+        ground around them. Nor do blocked tiles that show no ground (behind())."""
         import roles as RO
         import rom as R
 
@@ -241,6 +329,10 @@ class Outlines:
         tiles = []
         for y in range(m.height):
             for x in range(m.width):
-                bare = self.maps.classify(m, x, y) == R.BLOCKED or RO.is_cliff(roles[len(tiles)])
-                tiles.append((None, None) if bare else self.of_metatile(m, m.metatile(x, y), feet(x, y)))
+                if RO.is_cliff(roles[len(tiles)]):
+                    tiles.append((None, None))
+                    continue
+                blocked = self.maps.classify(m, x, y) == R.BLOCKED
+                of = self.of_blocked if blocked else self.of_metatile
+                tiles.append(of(m, m.metatile(x, y), feet(x, y)))
         return [t[0] for t in tiles], [t[1] for t in tiles]
