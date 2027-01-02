@@ -543,7 +543,9 @@ GBA draws a ledge: the grass of the high side hangs unevenly over a rock lip, a 
 face of mauve-brown rocks about half a tile wide, each running from the lip to the foot, drops
 half a tile (half a terrain step), and a soft shadow lies on the ground below it. Mostly the solved
 heights are the same on both sides, so behind the lip the high ground slopes back down to the ground
-over a tile, lit like flat ground so the game's camera can't see it. At the ends of a ledge
+over a tile, lit like flat ground so the game's camera can't see it. Where a berry bed lies on that slope's
+tiles (Route 114), `ground.gdshader` leaves the slope out wherever the bed's soil is behind it
+(`WorldPlan::lying` tells it where flat things lie), so the bed shows whole, as in the game. At the ends of a ledge
 the step comes down into the ground. As on the GBA, the ledge runs through the half of the
 tile it drops to. Where the solved ground
 behind a ledge really is higher (Route 112's terraces, Lilycove), its tile is a step

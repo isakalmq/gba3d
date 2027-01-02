@@ -698,6 +698,7 @@ private:
         plan_.terrain_mesh = same ? previous_->terrain_mesh : std::make_shared<const TerrainMesh>(build_terrain(in));
         prepare_ground_edges(plan_, game_, x0_, y0_, previous_);
         if (plan_.shaded) plan_.shade = GroundShade(x0_, y0_, facts_.width, facts_.height);
+        plan_.lying.assign(facts_.tiles.size(), 0);
     }
 
     // -- the water --
@@ -916,6 +917,12 @@ private:
         if (plan_.shaded && floor.earth) plan_.shade.stamp(x, z, s.half_x, s.half_z, s.reach);
     }
 
+    /// Notes that something flat lies on a tile.
+    void lay(int x, int y, float height) {
+        if (x < x0_ || y < y0_ || x >= x0_ + facts_.width || y >= y0_ + facts_.height) return;
+        plan_.lying[window(x, y)] = WorldPlan::LyingBase + height;
+    }
+
     /// Where a placed model stands, and the shade round its foot.
     Xform stand(const Placement& m, const ObjectInstance& o, Shade shade) {
         // the bottom-left tile seeds its look: a tree is the same tree wherever it's seen from
@@ -927,6 +934,7 @@ private:
         const float scale = m.scale + (chance(4) - 0.5f) * m.scale_jitter;
         if (shade.grows) shade.reach *= scale;
         if (!m.flat) shade_round(floor, x, z, shade);
+        else if (plan_.terrain) each_tile(o, [&](int tx, int ty) { lay(tx, ty, floor.height); });
         if (m.cable) {
             const auto [east, up, south] = m.cable->at;
             fastened_[&o] = {x + (o.mirrored ? -east : east), floor.height + up, z + south};

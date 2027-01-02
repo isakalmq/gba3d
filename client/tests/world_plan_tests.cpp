@@ -599,6 +599,39 @@ TEST_CASE("a walkable stone shelf and its blocked cliff keep the same material")
     CHECK(shelf.stone_ground);
 }
 
+TEST_CASE("the plan says where a berry bed lies, also on a ledge's tiles") {
+    const auto* map = bpee().heights.map("ROUTE114");
+    REQUIRE(map);
+    auto g = grid_of(map->width, map->height);
+    for (const auto& [addr, name] : bpee().data.tileset_names)
+        if (name == "gTileset_General") g.primary_tileset = addr;
+        else if (name == "gTileset_Fallarbor") g.secondary_tileset = addr;
+    // Route114/map.bin from (30, 42): the bed's west column is on the tiles of a ledge dropping west
+    constexpr int blocks[][3] = {{0x73f, 0x3104, 0x3105},
+                                 {0x72c, 0x350c, 0x310d},
+                                 {0x72c, 0x350c, 0x310d},
+                                 {0x72c, 0x350c, 0x310d},
+                                 {0x734, 0x3114, 0x3115}};
+    for (int j = 0; j < 5; ++j)
+        for (int i = 0; i < 3; ++i) {
+            const size_t at = static_cast<size_t>(42 + j + g.offset) * g.width + 30 + i + g.offset;
+            g.blocks[at] = blocks[j][i];
+            if (i == 0) g.behaviors[at] = static_cast<uint8_t>(bpee().data.behavior("MB_JUMP_WEST"));
+        }
+    const WorldPlan p = gba3d::plan_world(g, bpee(), "ROUTE114");
+    const auto& tin = p.terrain_input;
+    REQUIRE(p.lying.size() == tin.tiles.size());
+    for (int y = 41; y <= 47; ++y)
+        for (int x = 29; x <= 33; ++x) {
+            CAPTURE(x);
+            CAPTURE(y);
+            const bool bed = x >= 30 && x <= 32 && y >= 42 && y <= 46;
+            const float lying = p.lying[static_cast<size_t>(y - tin.y0) * tin.width + (x - tin.x0)];
+            const float height = *bpee().heights.at("ROUTE114", x, y) * gba3d::HalfStep;
+            CHECK(lying == (bed ? doctest::Approx(WorldPlan::LyingBase + height) : doctest::Approx(0)));
+        }
+}
+
 TEST_CASE("a boulder beside a ridge sits on the level ground around its footprint") {
     const auto* map = bpee().heights.map("ROUTE114");
     REQUIRE(map);

@@ -780,8 +780,9 @@ piece holds whole repeats, stretched a little to fit (the inner corner's short
 bend most), so they carry on from piece to piece. The rock's normals are worked out with
 the ridge carried on past each port, so two pieces shade alike where they meet, and lean
 towards the sky, so a ledge isn't much darker for the way it faces. Where a
-piece's ridge leaves the tile it gets a cross-section face, which hides inside the
-neighbour's ridge. The corners bend with a quarter-tile radius; where offsets inside a bend
+piece's ridge leaves the tile it gets a cross-section, which hides inside the
+neighbour's ridge: rock under the face, grass under the slope, so that a berry bed on the slope
+(`ground.gdshader` leaves the grass out there) doesn't uncover rock. The corners bend with a quarter-tile radius; where offsets inside a bend
 would fold over themselves (the shadow inside an inner corner, the high ground inside an
 outer one) they stop at a mitre instead. At the ends of a ledge (`ramp`) the step comes
 down into the ground over a third of a tile: the rock's height, its reach towards the drop and

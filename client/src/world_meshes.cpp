@@ -182,4 +182,11 @@ Ref<Image> image(const std::vector<uint8_t>& bytes, int width, int height, Image
     return Image::create_from_data(width, height, false, format, data);
 }
 
+Ref<Image> image(const std::vector<float>& values, int width, int height) {
+    PackedFloat32Array data;
+    data.resize(static_cast<int64_t>(values.size()));
+    std::copy(values.begin(), values.end(), data.ptrw());
+    return Image::create_from_data(width, height, false, Image::FORMAT_RF, data.to_byte_array());
+}
+
 }  // namespace gba3d

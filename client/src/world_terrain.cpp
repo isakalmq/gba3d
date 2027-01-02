@@ -84,6 +84,13 @@ void WorldTerrain::landscape(const MapGrid& grid, const std::string& map, Node3D
     }
 }
 
+void WorldTerrain::place_grounds(const WorldPlan& plan, Vector3 world_offset) {
+    const TerrainInput& tin = plan.terrain_input;
+    for (const auto& [_, ground] : grounds_) ground->set_shader_parameter("world_offset", world_offset);
+    grounds_["ledge_grass"]->set_shader_parameter(
+        "lying", ImageTexture::create_from_image(image(plan.lying, tin.width, tin.height)));
+}
+
 void WorldTerrain::build(const WorldPlan& plan, const MapGrid& grid, Vector3 world_offset,
                          const Ref<Texture2D>& reflection, Node3D* parent) {
     const TerrainInput& tin = plan.terrain_input;
@@ -121,7 +128,7 @@ void WorldTerrain::build(const WorldPlan& plan, const MapGrid& grid, Vector3 wor
             if (grounds_.empty()) grounds_ = make_grounds();
             ground_texture_ = ImageTexture::create_from_image(
                 image(plan.ground_rgba, 2 * tin.width, 2 * tin.height, Image::FORMAT_RGBA8));
-            for (const auto& [_, ground] : grounds_) ground->set_shader_parameter("world_offset", world_offset);
+            place_grounds(plan, world_offset);
             Ref<Texture2D> meadow = ResourceLoader::get_singleton()->load("res://assets/terrain/meadow.png");
             auto edge_texture = [&](const GroundEdges& e) {
                 return ImageTexture::create_from_image(image(e.texels, e.width, e.height, Image::FORMAT_RGBA8));
