@@ -23,6 +23,19 @@ inline float rock_joint(V3 p, float frequency) {
     return second - first;
 }
 
+// An inclined resistant bed projects above a recessed, softer course.
+// The envelope breaks up long runs and the relief strength pins the rim.
+inline float rock_shelf(V3 p) {
+    float seam = noise(p.x * .62f, 13, p.z * .62f);
+    float h = p.y + .18f * seam;
+    float phase = h - std::floor(h);
+    float ledge = smoothstep(.35f, .62f, phase) - smoothstep(.72f, 1.f, phase);
+    float hollow = smoothstep(0, .27f, phase) - smoothstep(.33f, .56f, phase);
+    return (.54f * ledge - .71f * hollow) * smoothstep(-.52f, .45f, seam);
+}
+
+inline float creased_bed(V3 p, float f) { return 0.42f * noise(p.x * f, p.y, p.z * f) + rock_shelf(p); }
+
 // Cut an inclined cap and two unequal shoulders off an offset peak.
 // All cuts meet the original footprint at zero, even on a shared edge.
 inline float cut_peak(float radius, float cut, V3 p, V3 lean) {

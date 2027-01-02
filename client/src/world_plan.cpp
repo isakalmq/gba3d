@@ -12,6 +12,7 @@
 #include "ground_materials.hpp"
 #include "ledges.hpp"
 #include "map_features.hpp"
+#include "talus.hpp"
 
 using namespace emerald;
 
@@ -363,6 +364,11 @@ public:
         find_objects();
         open_overpasses();
         survey();
+        // The water mesh extends underneath dry shore tiles. Pin those too,
+        // after measuring actual water proximity for vegetation and materials.
+        for (size_t i = 0; i < sites_.size(); ++i)
+            if (water_plane(terrain_.tiles[i]) || plan_.ground_environment[4 * i + 3] > 64) sites_[i].water = true;
+        plan_.relief = ground_relief(facts_, sites_, plan_.ground_environment, x0_, y0_, origin_.x, origin_.y);
         lay_ground();
         if (plan_.water) style_water();
         if (plan_.terrain) build_ground();
@@ -681,7 +687,8 @@ private:
         const float growth = plan_.shaded ? plan_.ground_environment[4 * window(x, y)] / 255.f : 0.42f;
         if (chance(x, y, 7) >= 0.28f * growth) return;
         const float px = cx + (chance(x, y, 8) - 0.5f) * 0.6f, pz = cz + (chance(x, y, 9) - 0.5f) * 0.6f;
-        prop(GrassTuft, Xform::place(px, h, pz, chance(x, y, 11) * Tau, 1.4f).scaled(1, 0.5f + growth, 1));
+        prop(GrassTuft, Xform::place(px, h + plan_.relief.at(px, pz), pz, chance(x, y, 11) * Tau, 1.4f)
+                            .scaled(1, 0.5f + growth, 1));
     }
 
     void build_ground() {
@@ -694,8 +701,15 @@ private:
         in.origin[2] = static_cast<float>(origin_.y);
         in.tiles = terrain_.tiles;
         prepare_ground_materials(plan_, game_, facts_, terrain_);
-        const bool same = previous_ && previous_->terrain_mesh && previous_->terrain_input == in;
-        plan_.terrain_mesh = same ? previous_->terrain_mesh : std::make_shared<const TerrainMesh>(build_terrain(in));
+        const bool same =
+            previous_ && previous_->terrain_mesh && previous_->terrain_input == in && previous_->relief == plan_.relief;
+        if (same) plan_.terrain_mesh = previous_->terrain_mesh;
+        else {
+            auto mesh = std::make_shared<TerrainMesh>(build_terrain(in));
+            plan_.relief.bend(*mesh);
+            talus::scatter(*mesh, in, plan_.relief.talus);
+            plan_.terrain_mesh = std::move(mesh);
+        }
         prepare_ground_edges(plan_, game_, x0_, y0_, previous_);
         if (plan_.shaded) plan_.shade = GroundShade(x0_, y0_, facts_.width, facts_.height);
     }
@@ -954,7 +968,7 @@ private:
     }
 
     void place_feature(const MapFeature& f) {
-        const float x = f.x + 0.5f, z = f.y + 0.5f, h = ground_at(f.x, f.y);
+        const float x = f.x + 0.5f, z = f.y + 0.5f, h = ground_at(f.x, f.y) + plan_.relief.at(x, z);
         auto chance = [&](int salt) { return this->chance(f.x, f.y, salt); };
         switch (f.kind) {
             case FeatureKind::Ledge: return place_ledge(f, x, h, z);
