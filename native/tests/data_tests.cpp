@@ -268,6 +268,9 @@ TEST_SUITE("data") {
         // the lawn east of Slateport's harbor has a brown lip to the north (0x002), plain grass none
         CHECK(t.bank_lip(0x002, "gTileset_General", "gTileset_Slateport"));
         CHECK_FALSE(t.bank_lip(0x001, "gTileset_General", "gTileset_Slateport"));
+        // the soil south of Route 114's ponds (0x2f4 at (18, 16)) has a dark lip, the soil around it (0x279) none
+        CHECK(t.bank_lip(0x2f4, "gTileset_General", "gTileset_Fallarbor"));
+        CHECK_FALSE(t.bank_lip(0x279, "gTileset_General", "gTileset_Fallarbor"));
         // Route 101's 0x06E draws a ridge from the east that turns south, 0x06F its mirror image
         CHECK(t.ledge_corner(0x06E, "gTileset_General", "gTileset_Petalburg") == Dir::South);
         CHECK(t.ledge_corner(0x06F, "gTileset_General", "gTileset_Petalburg") == Dir::West);

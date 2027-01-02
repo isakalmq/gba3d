@@ -690,7 +690,8 @@ map connections. Where the coast reaches into a water tile the shader draws
 the land's ground there, with the terrain's detail and lighting. The water
 material gets its own copy of the ground textures in which water quarters
 take the colour of the land around them, so the sand or lawn carries on over
-the water without a seam. Both the terrain bevel and
+the water without a seam. The terrain uses the same look there (`land_coverage`), or its
+detail, such as the damp soil, would fade out just before the water. Both the terrain bevel and
 curvature shading use the visible water level to keep grassy banks flat. The bed
 still sits below the surface. Movement and encounters come from the game.
 
