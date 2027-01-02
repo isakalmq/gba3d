@@ -12,27 +12,35 @@ from shapes import Part, angles, signed_pow, step
 EYE_DROOP = 0.18
 
 
+# How much taller than wide an open eye is drawn, the white and the iris alike. The game
+# camera sees the face about 27 degrees from above, which makes this round.
+EYE_ASPECT = 1.12
+
+
 def eye_layout(recipe):
     """Eye separation, height, white radii, iris scales, all relative to head radius.
     The face atlas shares this layout with the model.
     """
-    default = (0.413, -0.256, 0.195, 0.197, 0.67, 0.83)
-    ex, ez, w, h, iw, ih = {
-        "stout": (0.375, -0.07, 0.147, 0.129, 0.62, 0.69),
-        "slim": (0.442, -0.213, 0.235, 0.215, 0.62, 0.69),
-        "adult": (0.442, -0.213, 0.235, 0.215, 0.62, 0.69),
-        "broad": (0.442, -0.213, 0.235, 0.215, 0.62, 0.69),
-        "wide": (0.442, -0.213, 0.235, 0.215, 0.62, 0.69),
-        "elder": (0.415, -0.15, 0.20, 0.20, 0.67, 0.80),
-        "potbelly": (0.415, -0.15, 0.20, 0.20, 0.67, 0.80),
-        "woman": (0.408, -0.269, 0.202, 0.195, 0.68, 0.88),
-    }.get(recipe.get("build"), default)
     style = recipe.get("eyes", {}).get("style")
-    if style == "big":
-        return 0.455, -0.384, 0.209, 0.226, 0.64, 0.91
     if style == "dot":
         return 0.39, -0.135, 0.098, 0.115, 1, 1
-    return ex, ez, w, h, iw, ih
+    default = (0.413, -0.256, 0.196, 0.746)
+    grown = (0.442, -0.213, 0.225, 0.654)
+    old = (0.415, -0.15, 0.20, 0.732)
+    ex, ez, white, iris = {
+        "stout": (0.375, -0.07, 0.138, 0.654),
+        "slim": grown,
+        "adult": grown,
+        "broad": grown,
+        "wide": grown,
+        "elder": old,
+        "potbelly": old,
+        "woman": (0.408, -0.269, 0.198, 0.774),
+    }.get(recipe.get("build"), default)
+    if style == "big":
+        ex, ez, white, iris = 0.455, -0.384, 0.217, 0.763
+    half = math.sqrt(EYE_ASPECT)
+    return ex, ez, white / half, white * half, iris, iris
 
 
 def flowing_beard(point):

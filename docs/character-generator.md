@@ -124,7 +124,8 @@ to `godot/assets/characters/generated/<gfx>.glb`. This example shows the main fi
   curved surface. Small highlights sit above it. After mapping the face UVs, the generator
   turns the face 25° up (`GAZE`): the overworld camera looks down at 52°, and a face that
   looks straight ahead folds away from it. Hair hangs straight down all the same, and the
-  eyes and brows are drawn level for that view (`FACE_TILT`). The 640×128 face atlas has
+  eyes and brows are drawn level for that view (`FACE_TILT`). Open eyes are a little taller
+  than wide (`EYE_ASPECT`), so they look round from there; straight on they are ovals. The 640×128 face atlas has
   neutral, happy, surprised, angry and shut cells, none with a mouth. Use `--expression 0`
   through `--expression 4` in the lineup. Each step shifts the Face material's U offset by
   0.2, and the shut one leaves out the eyes' geometry.
