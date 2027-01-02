@@ -42,6 +42,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -66,7 +67,7 @@ PAGE = """<!doctype html>
 <body class="map-page">
 <script src="../maps.js"></script>
 <script>window.MAP = {data};</script>
-<script src="../viewer.js"></script>
+{script}
 </body></html>
 """
 
@@ -216,6 +217,8 @@ def render_3d(rom: Path, out: Path, names: list[str], godot: str | None = None, 
     if xvfb and not shutil.which("xvfb-run"):
         raise OSError("rendering in 3D needs a display, or xvfb-run")
     print(f"rendering {len(names)} map(s) in 3D into {out}, {jobs} at a time ...")
+    # a user folder each: processes that share one race for its shader cache, and maps lose their shadows
+    folders = [tempfile.TemporaryDirectory() for _ in range(jobs)]
     procs = []
     for i in range(jobs):
         cmd = [
@@ -234,8 +237,12 @@ def render_3d(rom: Path, out: Path, names: list[str], godot: str | None = None, 
         ]
         if xvfb:
             cmd = ["xvfb-run", "-a", "-s", "-screen 0 1280x800x24"] + cmd
-        procs.append(subprocess.Popen(cmd, stdin=subprocess.DEVNULL))
-    if any(p.wait() != 0 for p in procs):
+        env = {**os.environ, "XDG_DATA_HOME": folders[i].name}
+        procs.append(subprocess.Popen(cmd, stdin=subprocess.DEVNULL, env=env))
+    failed = [p for p in procs if p.wait() != 0]
+    for folder in folders:
+        folder.cleanup()
+    if failed:
         raise OSError("the 3D renderer failed (did `make client` and `make godot` run?)")
 
 
@@ -243,65 +250,111 @@ def render_3d(rom: Path, out: Path, names: list[str], godot: str | None = None, 
 _site: tuple | None = None
 
 
-def _write_page(job: tuple[int, int, str]) -> dict:
-    """One map's page and images; its entry in the site's map list, with its tilesets as
-    addresses (write_site numbers them)."""
-    maps, out, table, grounds = _site
-    g, n, name = job
-    m = maps.read(g, n)
-    w, h, rgba = maps.render(m)
-    stem = f"{g}_{n}"
-    (out / "maps" / f"{stem}.png").write_bytes(png(w, h, rgba))
+def page_data(maps, m, table, grounds) -> dict:
+    """What a map's page shows of it, but for the pictures."""
     ids = maps.metatile_ids(m)
-    sheet_w, sheet_h, sheet = maps.render_sheet(m, ids)
-    (out / "maps" / f"{stem}_metatiles.png").write_bytes(png(sheet_w, sheet_h, sheet))
     used: dict[int, int] = {}
     for b in m.blocks:
         used[b & METATILE_MASK] = used.get(b & METATILE_MASK, 0) + 1
     attrs = [maps.attribute(m, i) for i in ids]
-    cells = [(x, y) for y in range(m.height) for x in range(m.width)]
     solved = height_data(maps, m, table) if table else None
-    page = {
-        "group": g,
-        "num": n,
-        "name": name,
+    return {
+        "group": m.group,
+        "num": m.num,
+        "name": m.name,
         "section": m.section,
         "mapType": m.map_type,
         "layoutId": m.layout_id,
         "w": m.width,
         "h": m.height,
-        "image": f"{stem}.png",
         "metatile": [b & METATILE_MASK for b in m.blocks],
         "elevation": [b >> ELEVATION_SHIFT for b in m.blocks],
         "collision": [(b & COLLISION_MASK) >> 10 for b in m.blocks],
         "behavior": m.behaviors,
         "sheet": {
-            "image": f"{stem}_metatiles.png",
             "cols": 16,
             "ids": ids,
             "behavior": [a & 0xFF for a in attrs],
             "layerType": [a >> 12 for a in attrs],
             "used": [used.get(i, 0) for i in ids],
         },
-        "walk": [maps.classify(m, x, y) for x, y in cells],
+        "walk": [maps.classify(m, x, y) for y in range(m.height) for x in range(m.width)],
         "height": solved,
         "ground": ground_data(maps, m, grounds, table, solved.get("h") if solved else None) if grounds else None,
-        "render3d": render_info(out / "3d" / f"{stem}.json"),
     }
-    (out / "maps" / f"{stem}.html").write_text(
-        PAGE.format(title=html.escape(name), data=json.dumps(page, separators=(",", ":"))), encoding="utf-8"
-    )
+
+
+def map_entry(m) -> dict:
+    """A map in the site's list, with its tilesets as addresses (site_data numbers them)."""
+    used = sorted({b & METATILE_MASK for b in m.blocks})
     return {
-        "g": g,
-        "n": n,
-        "name": name,
+        "g": m.group,
+        "n": m.num,
+        "name": m.name,
         "w": m.width,
         "h": m.height,
         "section": m.section,
         "t": [m.primary, m.secondary],
-        "u": sorted(used),
-        "at": sample_places(m, sorted(used)),
+        "u": used,
+        "at": sample_places(m, used),
     }
+
+
+def site_data(maps, entries: list[dict], table) -> dict:
+    """What the pages share (maps.js). Numbers the entries' tilesets, which are named by symbol (by
+    address if bpee.json doesn't name one): the metatile search finds every map that uses one."""
+    tilesets: list[str] = []
+    for e in entries:
+        names = [maps.data.tileset_name(a) for a in e["t"]]
+        tilesets += [n for n in dict.fromkeys(names) if n not in tilesets]
+        e["t"] = [tilesets.index(n) for n in names]
+    site = {
+        "behaviors": {str(k): v.removeprefix("MB_") for k, v in maps.data.behavior_names.items()},
+        "walkClasses": WALK_CLASSES,
+        "tilesets": tilesets,
+        "maps": entries,
+    }
+    if table:
+        # for editing roles in the Tile types pane: the table as it is, and the role names
+        import heights as H
+
+        site["roles"] = {"file": table.path.name, "table": table.raw, "names": list(H.ROLES)}
+    return site
+
+
+def write_page(path: Path, page: dict, script: str) -> None:
+    data = json.dumps(page, separators=(",", ":"))
+    path.write_text(PAGE.format(title=html.escape(page["name"]), data=data, script=script), encoding="utf-8")
+
+
+def write_list(path: Path, site: dict) -> None:
+    path.write_text("window.SITE = " + json.dumps(site, separators=(",", ":")) + ";\n", encoding="utf-8")
+
+
+def _write_page(job: tuple[int, int, str]) -> dict:
+    """One map's page and images; its entry in the site's map list."""
+    maps, out, table, grounds = _site
+    g, n, _ = job
+    m = maps.read(g, n)
+    w, h, rgba = maps.render(m)
+    stem = f"{g}_{n}"
+    (out / "maps" / f"{stem}.png").write_bytes(png(w, h, rgba))
+    page = page_data(maps, m, table, grounds)
+    sheet_w, sheet_h, sheet = maps.render_sheet(m, page["sheet"]["ids"])
+    (out / "maps" / f"{stem}_metatiles.png").write_bytes(png(sheet_w, sheet_h, sheet))
+    page["image"] = f"{stem}.png"
+    page["sheet"]["image"] = f"{stem}_metatiles.png"
+    page["render3d"] = render_info(out / "3d" / f"{stem}.json")
+    write_page(out / "maps" / f"{stem}.html", page, '<script src="../viewer.js"></script>')
+    return map_entry(m)
+
+
+def each_map(work, chosen: list, jobs: int) -> list:
+    """`work` on every map, `jobs` at a time; what it shares with its processes is set before they fork."""
+    if jobs > 1 and len(chosen) > 1 and "fork" in multiprocessing.get_all_start_methods():
+        with multiprocessing.get_context("fork").Pool(min(jobs, len(chosen))) as pool:
+            return pool.map(work, chosen, chunksize=1)
+    return [work(c) for c in chosen]
 
 
 def write_site(
@@ -323,43 +376,16 @@ def write_site(
         table = H.RoleTable(roles) if roles else H.RoleTable()
     chosen = chosen_maps(maps, selectors, outdoor)
     (out / "maps").mkdir(parents=True, exist_ok=True)
-    # tilesets by symbol (by address if bpee.json doesn't name one); the site's metatile
-    # search uses them to find every map that uses a metatile
-    tilesets: list[str] = []
-
-    def tileset(addr: int) -> int:
-        name = maps.data.tileset_name(addr)
-        if name not in tilesets:
-            tilesets.append(name)
-        return tilesets.index(name)
-
     import grounds as GR
 
     grounds = GR.GroundTable() if GR.GROUNDS_JSON.exists() else None
     global _site
     _site = (maps, out, table, grounds)
     try:
-        if jobs > 1 and len(chosen) > 1 and "fork" in multiprocessing.get_all_start_methods():
-            with multiprocessing.get_context("fork").Pool(min(jobs, len(chosen))) as pool:
-                entries = pool.map(_write_page, chosen, chunksize=1)
-        else:
-            entries = [_write_page(c) for c in chosen]
+        entries = each_map(_write_page, chosen, jobs)
     finally:
         _site = None
-    for e in entries:
-        e["t"] = [tileset(a) for a in e["t"]]
-    site = {
-        "behaviors": {str(k): v.removeprefix("MB_") for k, v in maps.data.behavior_names.items()},
-        "walkClasses": WALK_CLASSES,
-        "tilesets": tilesets,
-        "maps": entries,
-    }
-    if table:
-        # for editing roles in the Tile types pane: the table as it is, and the role names
-        import heights as H
-
-        site["roles"] = {"file": table.path.name, "table": table.raw, "names": list(H.ROLES)}
-    (out / "maps.js").write_text("window.SITE = " + json.dumps(site, separators=(",", ":")) + ";\n", encoding="utf-8")
+    write_list(out / "maps.js", site_data(maps, entries, table))
     for f in ("viewer.js", "viewer.css", "index.html"):
         shutil.copyfile(WEB / f, out / f)
     return len(entries)

@@ -58,6 +58,11 @@ SYMBOLS = [
     "gCamera",
     "gTileset_General",
     "RomHeaderGameCode",
+    # people's and things' sprites by graphics id, and their palettes: for the model viewer
+    # (tools/modelviewer), which draws them from the ROM
+    "gObjectEventGraphicsInfoPointers",
+    "sObjectEventSpritePalettes",
+    "gBerryTreePaletteSlotTablePointers",
     # code addresses compared against gMain.callback2 and task funcs; the rest also name
     # the current screen in snapshots (Snapshot.Screen, the client's status panel)
     "CB1_Overworld",

@@ -22,3 +22,5 @@ godot/assets/littleroot/*.jpg.import
 godot/assets/littleroot/*.png.import
 build/
 recordings/
+# the model viewer's three.js and gltfpack, from npm
+tools/modelviewer/node_modules/

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gba3d model viewer</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports": {"three": "./lib/three.module.js", "three/addons/": "./lib/addons/"}}</script>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header id="bar">
+	<h1>Models</h1>
+	<a id="to-maps" href="maps/" hidden>Maps</a>
+	<nav id="groups" aria-label="Kind"></nav>
+	<input id="search" type="search" placeholder="Search by name or map" aria-label="Search by name or map">
+	<label>Location <select id="location"></select></label>
+	<select id="map" aria-label="Map" hidden></select>
+	<label>Sort <select id="sort">
+		<option value="count">Most used</option>
+		<option value="maps">On most maps</option>
+		<option value="name">Name</option>
+	</select></label>
+	<label>Show <select id="show">
+		<option value="all">All</option>
+		<option value="commented">With comments</option>
+		<option value="missing">Without a model</option>
+	</select></label>
+	<button id="comments">Comments</button>
+</header>
+<p id="rom" hidden>
+	<span id="rom-says">Choose your Pokémon Emerald (US) ROM to see the original sprites. It stays in this browser.</span>
+	<label class="button">Choose ROM<input id="rom-file" type="file" accept=".gba" hidden></label>
+</p>
+<main id="list"></main>
+<p id="none" hidden>Nothing matches.</p>
+
+<section id="detail" hidden>
+	<header>
+		<button id="back">Back</button>
+		<div><h2 id="name"></h2><p id="where"></p></div>
+		<button id="previous" aria-label="Previous">‹</button>
+		<button id="next" aria-label="Next">›</button>
+	</header>
+	<div id="stage">
+		<figure id="original"><div class="fill"><canvas id="sprite"></canvas></div><figcaption><span>Original</span> <select id="place" aria-label="Place in the game"></select></figcaption></figure>
+		<figure id="ours"><div class="fill"><canvas id="view"></canvas><p id="view-says"></p></div><figcaption><span>Ours</span> <select id="variant" aria-label="Model"></select></figcaption></figure>
+	</div>
+	<div id="controls">
+		<div id="angles" role="group" aria-label="View from"></div>
+		<div id="moves" role="group" aria-label="Movement"></div>
+		<label><input id="spin" type="checkbox"> Turn</label>
+		<label><input id="tiles" type="checkbox" checked> Tile lines</label>
+	</div>
+	<div id="sides"></div>
+	<div id="talk">
+		<form id="write">
+			<label for="comment">Comment</label>
+			<textarea id="comment" rows="3" placeholder="What should be fixed?"></textarea>
+			<button type="submit">Add comment</button> <small id="seen-from"></small>
+		</form>
+		<ol id="said"></ol>
+	</div>
+	<dl id="facts"></dl>
+</section>
+
+<dialog id="export">
+	<h2>Comments</h2>
+	<p id="export-says"></p>
+	<textarea id="export-text" readonly rows="16"></textarea>
+	<div class="row">
+		<button id="copy">Copy for an agent</button>
+		<button id="download">Download</button>
+		<button id="clear">Delete all</button>
+		<button id="close">Close</button>
+	</div>
+</dialog>
+</body>
+</html>
