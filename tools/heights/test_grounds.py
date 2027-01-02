@@ -129,6 +129,15 @@ class TileQuartersTests(unittest.TestCase):
                 self.assertEqual(GR.tile_quarters(t, maps, m, roles)[2 * y * 2 * m.width + 2 * x], ground)
 
 
+class UnderTreesTests(unittest.TestCase):
+    def test_a_tree_keeps_the_kind_of_grass_around_it_but_not_the_street(self):
+        names = ("grass", "grass.long", "grass.pale", "path", "covered", "none")
+        t = table({"classes": dict.fromkeys(names, "#000000"), "grows_on": {"tree": ["grass", "grass.pale"]}})
+        around = ["path", "none", "grass.long", "grass.pale", "path"]
+        shown = ["grass", "grass", "grass", "grass", None]
+        self.assertEqual(GR.under_trees(t, around, shown), ["grass", "grass", "grass.long", "grass", None])
+
+
 class ResolveTests(unittest.TestCase):
     def test_only_connected_ground_at_the_same_level_can_fill(self):
         cells, w, h = grid(["w???g"])

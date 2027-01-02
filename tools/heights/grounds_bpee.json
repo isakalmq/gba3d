@@ -185,6 +185,10 @@
   "seabed"
  ],
  "see_through": ["fence"],
+ "grows_on": {
+  "tree": ["grass", "grass.path", "ash"],
+  "evergreen": ["grass", "grass.path"]
+ },
  "examples": {
   "sand.path": ["gTileset_General 0x121"],
   "paving.herringbone": ["gTileset_Rustboro 0x2bb"],
@@ -1772,6 +1776,8 @@
    "0x210": "rock",
    "0x216": null,
    "0x217": null,
+   "0x218": "rock",
+   "0x21a": "rock",
    "0x21e": null,
    "0x21f": null,
    "0x220": "rock",
@@ -1911,7 +1917,8 @@
    "0x301": "rock",
    "0x302": "rock",
    "0x303": "rock",
-   "0x31d": null
+   "0x31d": null,
+   "0x3b8": "rock"
   },
   "gTileset_Lilycove": {
    "0x20a": null,

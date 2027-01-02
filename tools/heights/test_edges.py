@@ -96,9 +96,9 @@ class OutlineTests(unittest.TestCase):
 
 
 class BehindTests(unittest.TestCase):
-    """What a fence stands on, from the lower layer of its own metatile."""
+    """What a fence or a tree stands on, from its own metatile."""
 
-    LAWN, PATH, FENCE, WALL, TREE, ODD = 1, 2, 3, 4, 5, 6
+    LAWN, PATH, FENCE, WALL, ROCK, ODD, TREE, CROWN, LISTED = range(1, 10)
 
     def outlines(self):
         lawn, path, half = [G] * 256, [S] * 256, ([G] * 8 + [S] * 8) * 16
@@ -108,7 +108,10 @@ class BehindTests(unittest.TestCase):
             self.PATH: (path, [None] * 256),
             self.FENCE: (half, bars),
             self.WALL: (half, ["bar"] * 256),
-            self.TREE: (half, bars),
+            self.ROCK: (half, bars),
+            self.TREE: ((["leaf"] * 12 + [G] * 4) * 8 + ["leaf"] * 128, [None] * 256),
+            self.CROWN: ([G] * 2 + ["leaf"] * 252 + [S] * 2, [None] * 256),
+            self.LISTED: ([G] * 256, [None] * 256),
             self.ODD: ([RIM] * 256, bars),
         }
 
@@ -124,15 +127,19 @@ class BehindTests(unittest.TestCase):
             def _attributes(self, tileset):
                 return []
 
+        walked = {self.LAWN: "grass", self.PATH: "sand", self.LISTED: "rock"}
         out = ED.Outlines.__new__(ED.Outlines)
-        out.maps, out.gfx, out._drawings, out._behind = Maps(), Graphics(), {}, {}
+        out.maps, out.gfx, out._drawings, out._behind, out._trees = Maps(), Graphics(), {}, {}, {}
+        out._colours = {"grass": {G}, "sand": {S}}
         out.table = SimpleNamespace(
             see_through={"fence"},
+            grows_on={"tree": ["grass", "sand"]},
             maps={},
             tilesets={"A": {self.LAWN: None, self.PATH: None}},
-            of_metatile=lambda ts, mid, name: [{self.LAWN: "grass", self.PATH: "sand"}[mid]] * 4,
+            of_metatile=lambda ts, mid, name: [walked[mid]] * 4 if mid in walked else None,
         )
-        kinds = {self.FENCE: "fence.iron", self.WALL: "fence", self.ODD: "fence", self.TREE: "tree"}
+        kinds = {self.FENCE: "fence.iron", self.WALL: "fence", self.ODD: "fence", self.ROCK: "rock"}
+        kinds |= dict.fromkeys((self.TREE, self.CROWN, self.LISTED), "tree.big")
         out.objects = SimpleNamespace(of_metatile=lambda ts, mid: kinds.get(mid))
         return out
 
@@ -140,9 +147,17 @@ class BehindTests(unittest.TestCase):
         m = SimpleNamespace(name="TOWN", primary="A", secondary="B")
         out = self.outlines()
         self.assertEqual(out.behind(m, self.FENCE), ["grass", "sand", "grass", "sand"])
-        for why, mid in (("hidden", self.WALL), ("no fence", self.TREE), ("no known ground", self.ODD)):
+        for why, mid in (("hidden", self.WALL), ("no fence", self.ROCK), ("no known ground", self.ODD)):
             with self.subTest(why):
                 self.assertEqual(out.behind(m, mid), [None] * 4)
+
+    def test_a_tree_stands_on_the_ground_that_shows_round_it(self):
+        m = SimpleNamespace(name="TOWN", primary="A", secondary="B")
+        out = self.outlines()
+        # lawn beside the crown only, which the quarters the tree fills take too
+        self.assertEqual(out.around(m, self.TREE), ["grass"] * 4)
+        self.assertEqual(out.around(m, self.CROWN), [None] * 4)  # specks
+        self.assertEqual(out.around(m, self.LISTED), ["rock"] * 4)  # the table knows better
 
 
 if __name__ == "__main__":

@@ -65,7 +65,7 @@ native/src/tile_info.cpp emerald::describe_tile 51 27 6
 tools/heights/export.py export 119 53 7
 tools/heights/export.py ground_colours 32 21 5
 tools/heights/grounds.py __init__ 35 19 2
-tools/heights/grounds.py layered_grounds 28 17 7
+tools/heights/grounds.py layered_grounds 28 17 6
 tools/heights/grounds.py seed 56 19 3
 tools/heights/heights.py __init__ 39 20 2
 tools/heights/heights.py _grid 56 30 4

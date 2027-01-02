@@ -324,8 +324,8 @@ the game draws it. How a 3D view draws the meeting of two classes is up to the v
   one (a tree's crown or a roof's eaves drawn over people aren't ground). A quarter too
   unlike every example stays unknown (`null`). Edit the guesses by hand; seeding keeps
   what's there.
-- `covered` means something stands on the ground. Covered quarters, blocked tiles (trees,
-  buildings, rock), cliffs (tiles with a face's or a corner's role; a lip keeps the
+- `covered` means something stands on the ground. Covered quarters, blocked tiles (buildings,
+  rock), cliffs (tiles with a face's or a corner's role; a lip keeps the
   class of its metatile, the ground on top) and unknown quarters take
   the ground around them (`grounds.resolve`): in rings outward from the known quarters,
   each the commonest class among its neighbours at the same solved elevation.
@@ -341,7 +341,15 @@ the game draws it. How a 3D view draws the meeting of two classes is up to the v
   layer, over the ground on the lower one. So blocked tiles whose object is of a family in
   `see_through` take the class of the walkable ground with the same 8x8 drawing, quarter by
   quarter, and the ground's outline where two meet under the fence (`edges.Outlines.behind`).
-  An entry in `blocked` still wins. The map viewer fills them from their surroundings.
+- A tree is painted over the ground it stands on, which shows round its foot and crown. So a tree
+  takes the ground of `grows_on` (lawn, pale grass, ash) whose colour shows most in each quarter of
+  its metatile, or in the whole of it where leaves fill the quarter, not the street beside it
+  (`edges.Outlines.around`). A few pixels can't tell one kind of grass from another, so a tree in
+  thick, long or tall grass keeps the kind around it (`grounds.under_trees`). Where the artwork
+  misleads, list the tree's metatile in `tilesets`: the evergreens on Mt. Chimney's slope keep a few
+  pixels of lawn.
+- An entry in `blocked` wins over both. The map viewer fills fences and trees
+  from their surroundings.
 
 The export writes each map's resolved classes in `ground_class_rows` (a digit per
 quarter, twice the map's size each way) and the classes in `ground_classes`;

@@ -17,6 +17,10 @@ The file holds:
                (water: a tree by a pond stands on the grass, not in the pond).
   "see_through": [family, ...], the objects (object_types.json) whose own metatiles show the
                ground they stand on: a fence, between its bars (edges.Outlines.behind).
+  "grows_on":  {family: [class, ...]}: the objects painted over the ground they stand on, which
+               shows round them, and the grounds to look for there by the colour of their
+               `examples`: a tree by a street stands on lawn (edges.Outlines.around). Where the
+               artwork misleads, list the object's metatile under "tilesets".
   "edges":     {class: [class, ...]}: the grounds a class's metatiles can show along their
                sides, with a line between them that edges.py takes from the artwork.
   "fades":     {class: ["#rrggbb", ...]}: the colours its edge fades into those grounds with.
@@ -48,6 +52,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 import roles as RO
 
@@ -82,7 +87,7 @@ class GroundTable:
                 raise ValueError(f'{self.path.name}: the classes must include "{c}"')
         self.behaviors: dict[str, str] = d.get("behaviors", {})
         self.examples: dict[str, list[str]] = d.get("examples", {})
-        self.edges: dict[str, list[str]] = d.get("edges", {})
+        self.edges, self.grows_on = d.get("edges", {}), d.get("grows_on", {})
         self.fades = {
             c: {tuple(bytes.fromhex(v.removeprefix("#"))) for v in colours} for c, colours in d.get("fades", {}).items()
         }
@@ -111,7 +116,7 @@ class GroundTable:
         self.maps = metatiles("maps")
         self.blocked = metatiles("blocked")
         used = list(self.behaviors.values()) + list(self.examples) + list(self.edges) + list(self.fades)
-        used += [other for others in self.edges.values() for other in others]
+        used += [c for others in [*self.edges.values(), *self.grows_on.values()] for c in others]
         for entries in (self.tilesets, self.maps, self.blocked):
             for name, tiles in entries.items():
                 for mid, qs in tiles.items():
@@ -215,29 +220,53 @@ def beside_edges(quarters: list[str | None], w: int, sides, levels=None) -> list
     return out
 
 
+class Artwork(NamedTuple):
+    """What the pixels of a map's metatiles say of its ground (edges.Outlines.artwork())."""
+
+    sides: list  # each tile's outer sides (beside_edges)
+    drawn: list[str | None]  # by quarter: what its outline, or the ground behind a fence, mostly is
+    trees: list[str | None]  # by quarter: the ground that shows round a tree
+
+
+def under_trees(table: GroundTable, filled: list[str], trees: list[str | None]) -> list[str | None]:
+    """The ground under each quarter with a tree: what shows round it (`trees`), but where the
+    ground around (`filled`) is another kind of the same (thick or long grass), that one: the few
+    pixels round a tree can't tell those apart."""
+    told_apart = {c for grounds in table.grows_on.values() for c in grounds}
+    return [
+        f if t and family(f) == family(t) and f not in told_apart else t  # None without a tree
+        for f, t in zip(filled, trees)
+    ]
+
+
 def map_grounds(
-    table: GroundTable, maps, m, roles: list[str | None] | None = None, heights=None, sides=None, drawn=None
+    table: GroundTable, maps, m, roles: list[str | None] | None = None, heights=None, art: Artwork | None = None
 ) -> tuple[list[str | None], list[str]]:
     """A map's ground classes per quarter (2w x 2h, row-major): as the table knows them
-    (None: unknown), and resolved. With each tile's outer sides (beside_edges), what stands
-    beside a path stands on the ground the path ends in. `drawn`: what their outlines say of the
-    quarters the table leaves out (edges.Outlines.drawn), a path's edge mostly."""
+    (None: unknown), and resolved. With its artwork, a path's edge and a fence's ground are known
+    too, what stands beside a path stands on the ground the path ends in, and a tree on the ground
+    round it."""
     known = tile_quarters(table, maps, m, roles)
-    if drawn is not None:
-        known = [c or d for c, d in zip(known, drawn)]
+    w, h = 2 * m.width, 2 * m.height
     levels = None
     if heights is not None:
-        levels = [heights[y // 2 * m.width + x // 2] for y in range(2 * m.height) for x in range(2 * m.width)]
-    seeds = known if sides is None else beside_edges(known, m.width, sides, levels)
-    return known, resolve(seeds, 2 * m.width, 2 * m.height, table.fill_last, levels)
+        levels = [heights[y // 2 * m.width + x // 2] for y in range(h) for x in range(w)]
+    if art is None:
+        return known, resolve(known, w, h, table.fill_last, levels)
+    known = [c or d for c, d in zip(known, art.drawn)]
+    seeds = beside_edges(known, m.width, art.sides, levels)
+    trees = under_trees(table, resolve(seeds, w, h, table.fill_last, levels), art.trees)
+    known = [c or t for c, t in zip(known, trees)]
+    seeds = [c or s for c, s in zip(known, seeds)]
+    return known, resolve(seeds, w, h, table.fill_last, levels)
 
 
-def layered_grounds(table, maps, m, result, tops, sides=None, drawn=None):
+def layered_grounds(table, maps, m, result, tops, art: Artwork | None = None):
     """Use the same solved layers for the map viewer and the game data."""
     import patterns as P
 
     grid = result.grid
-    known, classes = map_grounds(table, maps, m, grid.roles, result.heights, sides, drawn)
+    known, classes = map_grounds(table, maps, m, grid.roles, result.heights, art)
     tileset = P.tileset_of(maps, m)
 
     def on_top(mid):
