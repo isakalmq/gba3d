@@ -62,7 +62,6 @@ native/src/terrain_plan.cpp emerald::Classifier::surface 27 18 2
 native/src/text.cpp emerald::decode_text 32 19 4
 native/src/tile_info.cpp emerald::TileInfo::lines 32 21 0
 native/src/tile_info.cpp emerald::describe_tile 51 27 6
-tools/heights/edges.py of_metatile 31 24 4
 tools/heights/export.py export 119 53 7
 tools/heights/export.py ground_colours 32 21 5
 tools/heights/grounds.py __init__ 35 19 2
