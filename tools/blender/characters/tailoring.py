@@ -395,17 +395,41 @@ def kerchief_parts():
 
 
 def necklace_parts(cloth):
-    """A chain of beads that hangs over the shirt, with a bigger one at the lowest point."""
-    parts = []
-    for i in range(-6, 7):
-        q = i / 6
-        x, z = 0.27 * math.sin(q * math.pi / 2), 1.86 - 0.31 * math.cos(q * math.pi / 2) ** 0.8
-        p, _ = cloth.hit((x, 0.02, z), FRONT)
-        r = 0.058 if i == 0 else 0.036
-        bead = Part(TORSO, "Necklace", "hem")
-        bead.oval(p + FRONT * 0.012, (r, r * 0.8, r), 8, 6)
-        parts.append(bead)
-    return parts
+    """A heavy twisted chain that comes out of the collar and hangs over the shirt, with a medallion."""
+    count, low = 64, 1.60
+    points = []
+    for i in range(count + 1):
+        a = math.radians(-92 + 184 * i / count)
+        points.append(cloth.hit((0.235 * math.sin(a), 0.02, low + 0.31 * (1 - math.cos(a))), FRONT))
+    points = smooth_normals(points)
+    # Both ends dive in under the collar.
+    ends = [[(p + Vector((0, 0.06 * k, -0.015 * k)), n) for k in (1, 2)] for p, n in (points[0], points[-1])]
+    points = ends[0][::-1] + points + ends[1]
+    chain = Part(TORSO, "Necklace", "hem")
+    rows = []
+    for i, (p, n) in enumerate(points):
+        along = points[min(len(points) - 1, i + 1)][0] - points[max(0, i - 1)][0]
+        across = along.cross(n).normalized()
+        row = []
+        for j in range(8):
+            # Two strands, wound round each other.
+            b = math.tau * j / 8
+            r = 0.034 + 0.013 * math.cos(2 * (b - math.tau * i / 16))
+            row.append(p + n * (0.016 + r * math.cos(b)) + across * (r * math.sin(b)))
+        rows.append(row)
+    chain.surface(rows)
+    # A disc with a raised rim.
+    at, n = cloth.hit((0, 0.02, low - 0.10), FRONT)
+    up = (Vector((0, 0, 1)) - n * n.z).normalized()
+    across = up.cross(n)
+    medal = Part(TORSO, "Necklace", "hem")
+    medal.surface(
+        [
+            [at + n * out + across * (r * math.sin(a)) + up * (r * math.cos(a)) for a in angles(20)]
+            for r, out in ((0.09, 0.0), (0.108, 0.02), (0.102, 0.048), (0.082, 0.048), (0.070, 0.030), (0.03, 0.036))
+        ]
+    )
+    return [chain, medal]
 
 
 def vest_pockets(cloth, material="Pocket", rows=2):

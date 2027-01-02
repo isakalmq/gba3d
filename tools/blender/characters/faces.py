@@ -305,16 +305,27 @@ def face_parts(recipe, build, centre):
     if recipe.get("moustache"):
         thin = 0.55 if recipe["moustache"] == "thin" else 1
         # Two fat brushes under where the nose would be, drooping to the sides.
+        brush = (
+            (0.00, 0.02, 0.085, 0.06),
+            (0.10, 0.02, 0.115, 0.10),
+            (0.24, -0.02, 0.11, 0.10),
+            (0.38, -0.09, 0.075, 0.075),
+            (0.48, -0.17, 0.012, 0.015),
+        )
+        if recipe["moustache"] == "large":
+            # As wide as the face, with ends that turn up.
+            brush = (
+                (0.00, 0.00, 0.13, 0.10),
+                (0.14, -0.01, 0.19, 0.17),
+                (0.34, -0.06, 0.20, 0.18),
+                (0.54, -0.10, 0.15, 0.14),
+                (0.70, -0.06, 0.08, 0.09),
+                (0.80, 0.03, 0.012, 0.015),
+            )
         for s in (-1, 1):
             z0 = ez - 0.30
             path = []
-            for x, dz, w, d in (
-                (0.00, 0.02, 0.085, 0.06),
-                (0.10, 0.02, 0.115, 0.10),
-                (0.24, -0.02, 0.11, 0.10),
-                (0.38, -0.09, 0.075, 0.075),
-                (0.48, -0.17, 0.012, 0.015),
-            ):
+            for x, dz, w, d in brush:
                 path.append((*point(s * x, face_y(x, z0 + dz) - 0.045, z0 + dz), w * thin * R, d * R))
             part("Hair").sweep(path, 10)
 

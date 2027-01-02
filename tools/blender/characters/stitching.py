@@ -19,6 +19,8 @@ BESIDE = 0.075
 
 
 class Stitching:
+    material = None  # the piece's own
+
     def __init__(self, thread):
         self.thread = thread
         self.pieces, self.length = [], 0.0
@@ -146,4 +148,45 @@ class Blossoms(Stitching):
                 np.maximum(cover, flower * np.clip((far - 0.16) * 30, 0, 1), out=cover)
         img = np.ones((tall, width, 4), np.float32)
         img[..., :3] = np.array(cloth) + (np.array(self.thread) - np.array(cloth)) * cover[..., None]
+        return img
+
+
+class BandPrint:
+    """Half a Poké Ball on the front of a hat's band, cut off by the band's top edge.
+
+    u runs round the head, as far as REACH to either side, and v from the band's top edge down.
+    The texture covers the band's own faces only, which are one material of a bigger piece.
+    """
+
+    material = "Band"
+    REACH = 1.2  # radians
+    SIZE = (1024, 512)
+    # Half width in radians, and how far down the band it reaches.
+    BALL, BUTTON = (0.60, 0.74), (0.26, 0.34)
+
+    def __init__(self, colour):
+        self.colour = colour
+        self.uv = {}
+
+    def cover(self, face, places):
+        """places are the (longitude, distance down the band) of the face's corners."""
+        self.uv[face] = [
+            (0.5 + 0.5 * max(-1, min(1, a / self.REACH)), 0.02 + 0.96 * max(0, min(1, t))) for a, t in places
+        ]
+
+    def corners(self, face):
+        return self.uv.get(face) or [(0, 0)] * len(face.verts)
+
+    def draw(self, cloth):
+        width, tall = self.SIZE
+        a = (((np.arange(width) + 0.5) / width) * 2 - 1)[None, :] * self.REACH
+        t = (((np.arange(tall) + 0.5) / tall - 0.02) / 0.96)[:, None]
+
+        def inside(half, down):
+            far = np.hypot(a / half, t / down)
+            return np.clip((1 - far) * half * width / (2 * self.REACH) + 0.5, 0, 1)
+
+        cover = inside(*self.BALL) * (1 - inside(*self.BUTTON))
+        img = np.ones((tall, width, 4), np.float32)
+        img[..., :3] = np.array(cloth) + (np.array(self.colour) - np.array(cloth)) * cover[..., None]
         return img

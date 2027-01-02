@@ -4,6 +4,7 @@ import math
 
 
 from carved import CUTS, cut_hair, side_locks, tonsure
+from fuse import fuse
 from headgear import HEADGEAR
 from headwear import HATS, TIPPED, tip_back
 from shapes import Part, angles, signed_pow, step
@@ -213,7 +214,7 @@ def hair_parts(recipe, build, centre):
             )
 
     for s in (-1, 1):
-        if style == "twintails":
+        if style in ("twintails", "sweptails"):
             # Keep the inside of the bend smaller than its radius of curvature.
             lock(
                 [
@@ -297,7 +298,10 @@ def hair_parts(recipe, build, centre):
                 ]
             )
     if hair.get("points"):
-        side_points(part, height)
+        side_points(part, height, low=hair["points"] == "low")
+    if hair.get("fused"):
+        loose = [p for p in parts if p.material == "Hair"]
+        parts[:] = [p for p in parts if p.material != "Hair"] + [fuse(loose)]
     if hat in HATS or hat in HEADGEAR:
         under = len(parts)
         (HATS.get(hat) or HEADGEAR[hat])(part, recipe["hat"], height)

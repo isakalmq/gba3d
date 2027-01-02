@@ -70,7 +70,7 @@
     },
     "GIRL_3": {
       "build": "teen", "skin": "#F7C59D",
-      "hair": {"style": "bigbun", "colour": "#70332E"},
+      "hair": {"style": "ponytail", "colour": "#70332E"},
       "eyes": {"style": "lashes", "colour": "#40211D"},
       "top": {"style": "dress", "colour": "#FFBF32", "hem": ["#CF4144"]},
       "belt": "#CF4144", "accent": "#FFCB3E", "trim": "#FFC13E", "shoes": "#AD383B"
@@ -87,14 +87,13 @@
       "build": "slim", "skin": "#F2C2A0",
       "hair": {"style": "lank", "colour": "#303043"},
       "eyes": {"style": "round", "colour": "#272639"}, "glasses": "#3A3A48", "lenses": "#F8F8FC", "round_lenses": true,
-      "top": {"style": "tshirt", "colour": "#F6F6FA"},
-      "jacket": {"colour": "#BDBDC9"},
+      "top": {"style": "tshirt", "colour": "#F6F6FA", "collar": "points", "collar_colour": "#F6F6FA"},
       "bottom": {"style": "pants", "colour": "#353548"},
       "belt": "#23232E", "shoes": "#292939"
     },
     "SCIENTIST_1": {
       "build": "slim", "skin": "#F6C395",
-      "hair": {"style": "combed", "colour": "#8E4A30"}, "glasses": "#B7A288",
+      "hair": {"style": "combed", "colour": "#8E4A30"}, "glasses": "#B7A288", "lenses": "#F8F8FC", "round_lenses": true,
       "eyes": {"style": "round", "colour": "#412617"},
       "top": {"style": "longsleeve", "colour": "#609047", "collar": "points", "collar_colour": "#F4F4FA"}, "bottom": {"style": "pants", "colour": "#5A3A24"},
       "coat": {"colour": "#D7D1E2"}, "shoes": "#6A4028"
@@ -110,7 +109,7 @@
     },
     "LASS": {
       "build": "teen", "skin": "#F7C59D",
-      "hair": {"style": "twintails", "colour": "#2A3456", "ties": true}, "accent": "#E04A4A",
+      "hair": {"style": "sweptails", "colour": "#2A3456", "ties": true, "fused": true}, "accent": "#E04A4A",
       "eyes": {"style": "lashes", "colour": "#2a3a7a"},
       "top": {"style": "tshirt", "colour": "#F6F6F6"}, "bottom": {"style": "skirt", "colour": "#3A4A7A"},
       "shoes": "#2E2E3A"
@@ -196,9 +195,9 @@
     },
     "GENTLEMAN": {
       "build": "adult", "skin": "#F2BE98",
-      "hair": {"style": "cropped", "colour": "#DDDDE8"},
+      "hair": {"style": "cropped", "colour": "#F4F4F8"},
       "hat": {"style": "felt", "colour": "#B4563C", "band": "#62A832"},
-      "eyes": {"style": "round", "colour": "#4A2A1C"}, "moustache": true, "beard": true,
+      "eyes": {"style": "round", "colour": "#4A2A1C"}, "moustache": "large",
       "top": {"style": "longsleeve", "colour": "#F4EFE8", "collar": "points", "collar_colour": "#F4EFE8"},
       "neckwear": {"style": "cravat", "colour": "#62A832"},
       "jacket": {"colour": "#A9492F", "style": "suit", "hem": 0.8},
@@ -249,7 +248,7 @@
     },
     "MAN_3": {
       "build": "adult", "skin": "#F6C8A4",
-      "hair": {"style": "shaggy", "colour": "#EDB22E", "points": true},
+      "hair": {"style": "shaggy", "colour": "#EDB22E", "points": "low", "fused": true},
       "eyes": {"style": "round", "colour": "#5A3A1C"},
       "top": {"style": "tshirt", "colour": "#F8F4F2"},
       "jacket": {"colour": "#D8364A"},
@@ -275,7 +274,7 @@
     },
     "NINJA_BOY": {
       "build": "child", "skin": "#F6C8A4",
-      "hair": {"style": "tuft", "colour": "#E07A8A"},
+      "hair": {"style": "choppy", "colour": "#E07A8A", "fused": true},
       "eyes": {"style": "round", "colour": "#5A2A34"},
       "top": {"style": "longsleeve", "colour": "#A89C58", "crossed": true, "collar_colour": "#7C7038"},
       "bottom": {"style": "pants", "colour": "#857A40"},
@@ -430,7 +429,7 @@
     },
     "MAN_5": {
       "build": "broad", "skin": "#F6C8A4",
-      "hair": {"style": "spiked", "colour": "#FFCB2E"},
+      "hair": {"style": "spiked", "colour": "#FFCB2E", "fused": true},
       "eyes": {"style": "round", "colour": "#4A2A1C"},
       "top": {"style": "longsleeve", "colour": "#7A3038", "yoke": "#93424A", "hem_colour": "#5E2229", "necklace": "#FFCB2E"},
       "bottom": {"style": "pants", "colour": "#D8263C"},
@@ -478,7 +477,7 @@
     },
     "SWIMMER_F": {
       "build": "woman", "swims": true, "arms": "swim", "skin": "#F7C59D",
-      "hair": {"style": "flicked", "colour": "#D02A40"},
+      "hair": {"style": "flicked", "colour": "#D02A40", "fused": true},
       "eyes": {"style": "lashes", "colour": "#7A2A34"},
       "top": {"style": "swimsuit", "colour": "#7EB0EA"}
     },

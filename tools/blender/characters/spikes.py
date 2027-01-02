@@ -79,22 +79,31 @@ def upright(new, height):
 
 
 def spiked(new, height):
-    """Tall points, the longest at the corners of the head, all combed up and a little back."""
+    """Big points that the fringe runs up into, the longest at the corners. Those behind lie down."""
     for foot, reach, rise, width in (
-        ((-44, 0.74), (-0.36, 0.06), 0.80, 0.36),
-        ((46, 0.74), (0.40, 0.06), 0.84, 0.36),
-        ((-8, 0.72), (-0.12, 0.02), 0.62, 0.34),
-        ((20, 0.70), (0.12, 0.06), 0.72, 0.32),
-        ((-90, 0.86), (-0.44, 0.10), 0.52, 0.36),
-        ((92, 0.86), (0.46, 0.12), 0.48, 0.36),
-        ((-34, 0.30), (-0.16, 0.26), 0.66, 0.40),
-        ((60, 0.30), (0.20, 0.28), 0.60, 0.40),
-        ((-134, 0.78), (-0.38, 0.44), 0.38, 0.42),
-        ((136, 0.78), (0.36, 0.46), 0.34, 0.42),
-        ((180, 0.72), (-0.04, 0.54), 0.36, 0.44),
+        ((-40, 0.86), (-0.44, -0.04), 0.96, 0.46),
+        ((42, 0.86), (0.48, -0.04), 1.00, 0.46),
+        ((-12, 0.84), (-0.14, -0.04), 0.84, 0.44),
+        ((16, 0.84), (0.14, 0.00), 0.94, 0.42),
+        ((-76, 0.94), (-0.62, 0.06), 0.66, 0.44),
+        ((78, 0.94), (0.62, 0.08), 0.60, 0.44),
+        ((-50, 0.42), (-0.26, 0.20), 0.78, 0.52),
+        ((54, 0.42), (0.28, 0.22), 0.72, 0.52),
+        ((0, 0.20), (0.02, 0.30), 0.80, 0.54),
+        ((-112, 0.90), (-0.66, 0.34), 0.30, 0.50),
+        ((114, 0.90), (0.64, 0.36), 0.26, 0.50),
+        # Behind, one row lies over the next.
+        ((-132, 0.64), (-0.56, 0.54), 0.46, 0.46),
+        ((134, 0.64), (0.54, 0.56), 0.42, 0.46),
+        ((-178, 0.52), (0.00, 0.86), 0.54, 0.48),
+        ((-155, 0.92), (-0.34, 0.70), -0.06, 0.46),
+        ((157, 0.92), (0.32, 0.72), -0.10, 0.46),
+        ((-128, 0.97), (-0.50, 0.40), -0.36, 0.42),
+        ((130, 0.97), (0.48, 0.42), -0.40, 0.42),
+        ((180, 0.985), (0.00, 0.50), -0.62, 0.46),
     ):
-        root = on_head(*foot, height)
-        spike(new, root, root + Vector((*reach, rise)), width, swell=0.08)
+        root = on_head(*foot, height, sink=0.24)
+        spike(new, root, root + Vector((*reach, rise)), width, swell=0.04, flat=0.72)
 
 
 def mane(new, height):
@@ -138,6 +147,25 @@ def tousled(new, height):
     ):
         root = on_head(*foot, height)
         spike(new, root, root + Vector((*reach, rise)), width, swell=0.12)
+
+
+def choppy(new, height):
+    """Rough locks that lie round the head from the whorl at the crown, and end in points."""
+    for start, turn, low, out, width in (
+        (-20, 16, 0.44, 0.16, 0.44),
+        (28, 18, 0.40, 0.18, 0.44),
+        (72, 18, 0.16, 0.20, 0.46),
+        (118, 16, -0.08, 0.18, 0.48),
+        (164, 14, -0.24, 0.18, 0.50),
+        (208, 14, -0.20, 0.18, 0.50),
+        (252, 16, -0.04, 0.20, 0.48),
+        (300, 16, 0.18, 0.20, 0.46),
+    ):
+        a = math.radians(start + turn)
+        r = (1 - abs(low / height) ** 2.4) ** (1 / 2.4) + out
+        tip = Vector((r * math.sin(a), -r * math.cos(a), low))
+        spike(new, on_head(start, 0.12, height, sink=-0.06) + Vector((0, 0.10, 0)), tip, width, swell=0.28, flat=0.55)
+    new().oval((0, 0.10, height - 0.02), (0.44, 0.44, 0.22), 14, 8)
 
 
 def windswept(new, height):
@@ -282,9 +310,13 @@ def frizz(new, height):
             spike(new, away * 1.02 + Vector((0, 0, z)), tip, width, swell=0.06, flat=0.8)
 
 
-def side_points(new, height):
-    """Two points that stand out over each ear, for any haircut."""
+def side_points(new, height, low=False):
+    """Two points that stand out over each ear, for any haircut. Low ones hang down with the hair."""
     for s in (-1, 1):
+        if low:
+            spike(new, (s * 0.90, -0.10, 0.34), (s * 1.42, -0.02, -0.06), 0.30, swell=0.06)
+            spike(new, (s * 0.88, 0.26, 0.10), (s * 1.36, 0.36, -0.40), 0.32, swell=0.06)
+            continue
         spike(new, (s * 0.96, -0.02, 0.22), (s * 1.50, 0.06, 0.16), 0.26, swell=-0.05)
         spike(new, (s * 0.96, 0.24, -0.04), (s * 1.42, 0.38, -0.22), 0.28, swell=-0.04)
 
@@ -294,6 +326,7 @@ SPIKES = {
     "spiked": spiked,
     "upright": upright,
     "tousled": tousled,
+    "choppy": choppy,
     "windswept": windswept,
     "crested": crested,
 }

@@ -259,6 +259,15 @@ CUTS = {
     "pigtails": dict(
         fringe=[(-74, -4, 0.06, 0.02, 0.40, 0.20), (-4, 74, 0.40, 0.02, 0.06, 0.82)], side=GATHERED_SIDE, bulge=0.07
     ),
+    # Swept over from a parting and tied in two tails (hair.hair_parts).
+    "sweptails": dict(
+        fringe=[(-74, -30, 0.04, 0.02, 0.60, 0.24), (-30, 36, 0.60, 0.18, 0.28, 0.66), (36, 74, 0.28, 0.00, 0.04, 0.6)],
+        side=GATHERED_SIDE,
+        lift=0.10,
+        bulge=0.11,
+        sweep=12,
+        crown={"line": (-0.24, -0.50, 0.10), "dip": 0.05, "behind": 0.0},
+    ),
     "loops": dict(fringe=STRAIGHT_FRINGE, side=GATHERED_SIDE, lift=0.11, bulge=0.08),
     "lowtail": dict(fringe=PARTED_FRINGE, side=GATHERED_SIDE, lift=0.11, bulge=0.07),
     "bows": dict(fringe=JAGGED_FRINGE, side=GATHERED_SIDE, bulge=0.07),
@@ -310,14 +319,6 @@ CUTS = {
         lift=0.07,
         bulge=0.07,
         tied=True,
-    ),
-    # Gathered up into a big bun, with a soft fringe.
-    "bigbun": dict(
-        fringe=[(-72, -30, 0.02, -0.04, 0.44, 0.3), (-30, 8, 0.44, 0.26, 0.48, 0.5), (8, 72, 0.48, -0.04, 0.02, 0.8)],
-        side=GATHERED_SIDE,
-        lift=0.09,
-        bulge=0.09,
-        crown={"line": (0.0, 0.40, 0.44)},
     ),
     # Short and neat: two broad locks from a parting on one side.
     "neat": dict(
@@ -554,6 +555,26 @@ def full_tail(new, path):
     new().surface(rows)
 
 
+def high_tail(new, height):
+    """Tied high at the back with a ribbon. It springs up from the knot and falls to the shoulders."""
+    path = (
+        (0.66, 0.80, 0.16, 0.16),
+        (0.84, 0.98, 0.20, 0.20),
+        (1.04, 1.14, 0.34, 0.30),
+        (1.32, 1.14, 0.46, 0.38),
+        (1.56, 0.90, 0.52, 0.40),
+        (1.66, 0.52, 0.52, 0.38),
+        (1.64, 0.10, 0.44, 0.32),
+        (1.56, -0.28, 0.30, 0.22),
+        (1.52, -0.56, 0.12, 0.10),
+        (1.52, -0.66, 0.02, 0.02),
+    )
+    full_tail(new, path)
+    tie = ((0.72, 0.86, 0.20), (0.77, 0.91, 0.31), (0.85, 0.99, 0.33), (0.91, 1.05, 0.30), (0.95, 1.09, 0.20))
+    new("Accent").taper([(Vector((0, y, z)), r) for y, z, r in tie], 16, facing=(0, -1, 1))
+    bow(new, (0.0, 0.72, height + 0.16), 0.50, "Accent", facing=(0, -1, 0))
+
+
 def low_tail(new, height):
     """One full tail, tied low behind the head. It stands out far enough to show from above."""
     path = (
@@ -625,28 +646,28 @@ def top_bun(new, height):
     )
 
 
-def big_bun(new, height):
-    """Everything gathered on the crown, in a bun that is tied with a bright ribbon and bow."""
-    y = 0.44
-    ribbon = [(height + z, r, r) for z, r in ((-0.10, 0.36), (-0.06, 0.52), (0.04, 0.56), (0.14, 0.52), (0.18, 0.36))]
-    new("Accent").loft(ribbon, 20, y=y)
-    rows = []
-    for z, r in ((0.10, 0.36), (0.20, 0.54), (0.36, 0.62), (0.54, 0.58), (0.70, 0.40), (0.78, 0.16)):
-        row = []
-        for i in range(36):
-            a = math.tau * i / 36
-            # Wound round itself, in four strands.
-            k = r * (1 + 0.07 * (abs(math.cos(2 * a + 3.0 * z)) ** 0.6 - 0.6))
-            row.append((k * math.sin(a), y - k * math.cos(a), height + z))
-        rows.append(row)
-    new().surface(rows)
-    bow(new, (0.0, y - 0.50, height + 0.10), 0.40, "Accent")
-
-
 def flicked(new, height):
+    """The side locks themselves turn out at their ends."""
     for s in (-1, 1):
-        tuft(new, (s * 0.96, 0.02, -0.16), (s * 1.52, -0.04, -0.12), 0.20, bend=(0, 0, -0.07))
-        tuft(new, (s * 0.94, 0.16, -0.42), (s * 1.50, 0.16, -0.44), 0.21, bend=(0, 0, -0.08))
+        for lock in (
+            (
+                (0.92, -0.06, 0.40, 0.16),
+                (1.00, -0.04, 0.10, 0.28),
+                (1.08, -0.04, -0.14, 0.26),
+                (1.24, -0.06, -0.28, 0.18),
+                (1.42, -0.08, -0.30, 0.09),
+                (1.54, -0.10, -0.24, 0.012),
+            ),
+            (
+                (0.90, 0.28, 0.20, 0.16),
+                (0.98, 0.26, -0.18, 0.30),
+                (1.06, 0.26, -0.44, 0.28),
+                (1.22, 0.26, -0.60, 0.19),
+                (1.38, 0.28, -0.63, 0.10),
+                (1.50, 0.30, -0.58, 0.012),
+            ),
+        ):
+            new().taper([(Vector((s * x, y, z)), r) for x, y, z, r in lock], 12, flat=0.75, facing=(s, 0, 0.6))
 
 
 def parted(new, height):
@@ -799,13 +820,13 @@ EXTRAS = {
     "sidewave": sidewave,
     "halfup": half_up,
     "topbun": top_bun,
-    "bigbun": big_bun,
     "flicked": flicked,
     "quiff": quiff,
     "pigtails": pigtails,
     "bows": side_bows,
     "loops": loops,
     "lowtail": low_tail,
+    "ponytail": high_tail,
     "buntails": bun_tails,
 }
 CUTS["buntails"] = dict(fringe=PARTED_FRINGE, side=GATHERED_SIDE, bulge=0.07)

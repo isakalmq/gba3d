@@ -106,6 +106,14 @@ MORE_CUTS = {
         sweep=8,
         ears=False,
     ),
+    # Gathered on the crown in a high tail, with a soft fringe (carved.high_tail).
+    "ponytail": dict(
+        fringe=[(-72, -30, 0.02, -0.04, 0.44, 0.3), (-30, 8, 0.44, 0.26, 0.48, 0.5), (8, 72, 0.48, -0.04, 0.02, 0.8)],
+        side=GATHERED_SIDE,
+        lift=0.09,
+        bulge=0.09,
+        crown={"line": (0.0, 0.40, 0.44)},
+    ),
     "sidetail": dict(fringe=SWEPT_FRINGE, side=GATHERED_SIDE, lift=0.11, bulge=0.08),
     # A thick bowl cut that is wider than the head.
     "mop": dict(

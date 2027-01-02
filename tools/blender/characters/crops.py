@@ -21,6 +21,20 @@ CROPS = {
         bulge=0.09,
         sweep=10,
     ),
+    # The same cut with a knife, in rough locks (spikes.choppy).
+    "choppy": dict(
+        fringe=RAGGED_FRINGE,
+        side=[
+            (72, 104, 0.12, -0.10, 0.00, 0.5),
+            (104, 130, 0.00, -0.46, -0.30, 0.55),
+            (130, 156, -0.30, -0.60, -0.40, 0.5),
+            (156, 180, -0.40, -0.62, -0.50, 0.6),
+        ],
+        lift=0.06,
+        bulge=0.08,
+        flare=(0.05, 0.06),
+        sweep=10,
+    ),
     # Soft and thick, from the crown down to the ears and the nape.
     "mushroom": dict(
         fringe=[

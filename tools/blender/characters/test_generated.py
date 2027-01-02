@@ -130,6 +130,8 @@ class CharacterAssets(unittest.TestCase):
         self.assertLessEqual(required, materials.keys())
         if (recipe.get("hat") or {}).get("seams"):
             self.assertIn("baseColorTexture", materials["Hat"])
+        if (recipe.get("hat") or {}).get("style") == "knit" and recipe["hat"].get("emblem"):
+            self.assertIn("baseColorTexture", materials["Band"])
         if recipe.get("bottom", {}).get("print"):
             self.assertIn("baseColorTexture", materials["Pants"])
         # The textured face must receive the same exposure as the skin around it.

@@ -7,7 +7,7 @@ from mathutils import Matrix, Vector
 from emblems import magma_mark
 from locks import tuft
 from shapes import angles, hexc, step
-from stitching import Stitching, Weave
+from stitching import BandPrint, Stitching, Weave
 
 
 class Cap:
@@ -42,8 +42,8 @@ class Cap:
             q += pull * max(0.0, 1 - (p - foot).length / r) ** 1.5
         return q
 
-    def surface(self, part, crown_material, band_material, rim=1.035, band_end=math.tau):
-        """band_end is how far round from the front (in longitude) the band shows."""
+    def surface(self, part, crown_material, band_material, rim=1.035, band_end=math.tau, printed=None):
+        """band_end is how far round from the front (in longitude) the band shows, and printed what is on it."""
         rows, mats = [], []
         longitudes, crown_rows = angles(40), 8
         if self.pulls:
@@ -62,6 +62,18 @@ class Cap:
             rows.append([self.drawn(self.on_band(a, t, puff)) for a in longitudes])
             mats.append(band_material)
         faces = part.surface(rows, mats[:-1])
+        if printed:
+            part.stitching = printed
+            down = [None] * (crown_rows - 1) + [0.0, 0.02, 0.35, 0.7, 0.97, 1.0, 1.0]
+            part.bm.verts.ensure_lookup_table()
+            place = {
+                part.bm.verts[i * len(longitudes) + j]: (math.remainder(a, math.tau), t)
+                for i, t in enumerate(down)
+                for j, a in enumerate(longitudes)
+            }
+            for f in faces:
+                if part.face_mat.get(f) == band_material and all(v in place for v in f.verts):
+                    printed.cover(f, [place[v] for v in f.verts])
         for f in faces:
             c = f.calc_center_median()
             if abs(math.atan2(c.x, -c.y)) > band_end:
@@ -111,11 +123,8 @@ def knit_cap(part, hat, height):
         slouch=0.06,
         points=KNIT_POINTS if hat.get("points") else (),
     )
-    cap.surface(part("Hat"), "Hat", "Band", band_end=1.95)
-    if hat.get("emblem"):
-        # Half a Poké Ball, cut off by the top of the band.
-        cap.decal(part("Emblem"), half_disc(0.60, 0.70))
-        cap.decal(part("Band"), half_disc(0.27, 0.32), lift=0.022)
+    printed = BandPrint(hexc(hat["emblem"])) if hat.get("emblem") else None
+    cap.surface(part("Hat"), "Hat", "Band", band_end=1.95, printed=printed)
 
 
 def bandana(part, hat, height):

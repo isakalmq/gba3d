@@ -350,6 +350,41 @@ def share_materials(parts, trim):
         p.face_mat = {f: shared.get(m, m) for f, m in p.face_mat.items()}
 
 
+def joined(parts, order, which):
+    """These parts as one bmesh. Each face knows its part, its material and its place in the texture."""
+    big = bmesh.new()
+    part_layer = big.faces.layers.int.new("part")
+    paint_layer = big.loops.layers.uv.new("paint")
+    for pi in which:
+        p = parts[pi]
+        vmap = {v: big.verts.new(v.co) for v in p.bm.verts}
+        for f in p.bm.faces:
+            nf = big.faces.new([vmap[v] for v in f.verts])
+            nf.material_index = order.index(p.face_mat.get(f, p.material))
+            nf[part_layer] = pi
+            nf.smooth = True
+            if p.stitching:
+                for loop, uv in zip(nf.loops, p.stitching.corners(f)):
+                    loop[paint_layer].uv = uv
+        p.bm.free()
+    return big
+
+
+def subdivided(big):
+    """Softened with Catmull-Clark."""
+    cage = bpy.data.meshes.new("cage")
+    big.to_mesh(cage)
+    big.free()
+    tmp = bpy.data.objects.new("cage", cage)
+    bpy.context.scene.collection.objects.link(tmp)
+    if SUBDIV:
+        mod = tmp.modifiers.new("Subsurf", "SUBSURF")
+        mod.levels = mod.render_levels = SUBDIV
+    me = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bpy.data.objects.remove(tmp)
+    return me
+
+
 def assemble(recipe, name, arm, parts, hc, R):
     colours = {
         "Skin": recipe.get("skin", "#F2C8A8"),
@@ -372,7 +407,7 @@ def assemble(recipe, name, arm, parts, hc, R):
         colours[f"Hem{i}"] = col
     share_materials(parts, trim_colours(recipe))
     # Stitched seams and prints are painted on their piece's own colour (stitching.py).
-    stitched = {p.material: p.stitching for p in parts if p.stitching}
+    stitched = {p.stitching.material or p.material: p.stitching for p in parts if p.stitching}
     mats = {}
     for k, v in colours.items():
         stitches = packed_image("stitches", stitched[k].draw(hexc(v))) if k in stitched else None
@@ -386,36 +421,15 @@ def assemble(recipe, name, arm, parts, hc, R):
     order = [key for key in mats if key in used]
 
     # one cage mesh; each face remembers its part
-    big = bmesh.new()
-    part_layer = big.faces.layers.int.new("part")
-    paint_layer = big.loops.layers.uv.new("paint") if stitched else None
-    for pi, p in enumerate(parts):
-        vmap = {v: big.verts.new(v.co) for v in p.bm.verts}
-        for f in p.bm.faces:
-            nf = big.faces.new([vmap[v] for v in f.verts])
-            nf.material_index = order.index(p.face_mat.get(f, p.material))
-            nf[part_layer] = pi
-            nf.smooth = True
-            if p.stitching:
-                for loop, uv in zip(nf.loops, p.stitching.corners(f)):
-                    loop[paint_layer].uv = uv
-        p.bm.free()
-    cage = bpy.data.meshes.new(name + "_cage")
-    big.to_mesh(cage)
-    big.free()
+    me = subdivided(joined(parts, order, [pi for pi, p in enumerate(parts) if not p.fine]))
+    if any(p.fine for p in parts):
+        whole = joined(parts, order, [pi for pi, p in enumerate(parts) if p.fine])
+        whole.from_mesh(me)
+        whole.to_mesh(me)
+        whole.free()
     for k in order:
-        cage.materials.append(mats[k])
-    tmp = bpy.data.objects.new("cage", cage)
-    bpy.context.scene.collection.objects.link(tmp)
-
-    # soften: Catmull-Clark, applied
-    if SUBDIV:
-        mod = tmp.modifiers.new("Subsurf", "SUBSURF")
-        mod.levels = mod.render_levels = SUBDIV
-    dg = bpy.context.evaluated_depsgraph_get()
-    me = bpy.data.meshes.new_from_object(tmp.evaluated_get(dg))
+        me.materials.append(mats[k])
     me.name = name
-    bpy.data.objects.remove(tmp)
     obj = bpy.data.objects.new("Body", me)
     bpy.context.scene.collection.objects.link(obj)
     for poly in me.polygons:
@@ -423,10 +437,8 @@ def assemble(recipe, name, arm, parts, hc, R):
 
     # UVs: the face is planar-mapped from the front across the first atlas cell; everything
     # else points at a plain skin corner of it (only Face and stitched pieces have a texture)
-    paint = None
-    if stitched:
-        paint = [tuple(corner.uv) for corner in me.uv_layers["paint"].data]
-        me.uv_layers.remove(me.uv_layers["paint"])
+    paint = [tuple(corner.uv) for corner in me.uv_layers["paint"].data]
+    me.uv_layers.remove(me.uv_layers["paint"])
     painted = {order.index(k) for k in stitched}
     uv = me.uv_layers.new(name="UVMap")
     face_i = order.index("Face") if "Face" in order else -1
