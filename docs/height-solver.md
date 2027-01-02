@@ -527,8 +527,8 @@ The mesh is then shaped like this:
   inlet even when all four of its sides touch rock. Broad
   variations in world space shift the crest between tiers. Exposed shelves
   taper across a full tile with the underwater drop confined to the foot. A closed
-  two-by-two outcrop uses one offset summit, with height, steepness and corner
-  shape seeded from its world coordinates. Ordinary outcrops, land boulders and cliff faces
+  two-by-two outcrop uses an inclined cap, unequal shoulders and sloping flanks
+  cut to the original footprint. World coordinates seed its shape and height. Ordinary outcrops, land boulders and cliff faces
   share one palette, grain and lighting calculation. Ground coverage blends
   the foot into the supporting floor. Water meets the same stone at the
   waterline. The same water material
@@ -565,6 +565,17 @@ per quarter tile and shares the terrain's mottle (`ground.gdshaderinc`). `godot/
 broad facets to stone on land and at sea. Where all four quarters have the
 `stone` look, a continuous grain in world coordinates crosses walkable ground,
 blocked tiles and boulders.
+
+The client requests ten subdivisions along shaped tiles. Creased and jagged
+walls follow leaning columns in connected coordinates (`terrain_fracture.hpp`).
+The difference between the two closest squared distances controls how deeply
+a joint cuts the wall. The shader blends three projections of stone grain
+according to the surface normal, keeping the detail continuous over a lip.
+
+Before splitting the mesh into draw chunks, `TerrainHorizon` records the
+highest shaped vertex in each fifth of a tile. Eight directions around each
+vertex estimate how much nearby terrain blocks the sky above the tangent
+plane. The mesh stores this value in CUSTOM1.x, independently of cave darkness.
 
 Each layered cliff tile has
 three horizontal dark bands between four light ones. The mesh supplies the
