@@ -155,10 +155,11 @@ class Outlines:
         self._metatiles: dict[tuple, tuple] = {}
         self._drawings: dict[str, dict[tuple, str]] = {}
         self._behind: dict[tuple[str, int], list] = {}
-        meet = sorted(set(table.edges) | {o for others in table.edges.values() for o in others})
-        for o in meet:
+        self._trees: dict[tuple[str, int], list] = {}
+        meet = set(table.edges).union(*table.edges.values(), *table.grows_on.values())
+        for o in sorted(meet):
             if not table.examples.get(o):
-                raise ValueError(f'edges: "{o}" has no examples to take its colour from')
+                raise ValueError(f'edges, grows_on: "{o}" has no examples to take its colour from')
         self._colours = {o: self._colours_of(o) for o in meet}
 
     def _ground(self, pri: str, sec: str, mid: int) -> list:
@@ -261,26 +262,64 @@ class Outlines:
     def behind(self, m, mid: int) -> list[str | None]:
         """What a blocked metatile of a see-through object (the table's "see_through") stands on, by
         quarter: a fence is drawn on the upper layer, and the lower one shows the ground between its
-        bars, in the drawings of the ground people walk on. None for any other metatile, and where
-        it shows no such ground or the upper layer hides it."""
+        bars. None for any other metatile, and where no known ground shows."""
         import grounds as GR
-        import rom as R
 
         key = (m.name, mid)
         if key not in self._behind:
             pri, sec = self._tilesets(m)
-            kind = self.objects.of_metatile(pri if mid < R.METATILES_IN_PRIMARY else sec, mid)
-            if kind is None or GR.family(kind) not in self.table.see_through:
-                self._behind[key] = [None] * GR.QUARTERS
-                return self._behind[key]
-            lower, both = (self.gfx.metatile(pri, sec, mid, layers=n) for n in (1, 2))
-            out = []
-            for q in range(GR.QUARTERS):
-                ground, seen = GR.quarter_pixels(lower, q), GR.quarter_pixels(both, q)
-                shows = any(a == b for a, b in zip(ground, seen))
-                out.append(self._walked(m).get(tuple(ground)) if shows else None)
-            self._behind[key] = out
+            self._behind[key] = [None] * GR.QUARTERS
+            if self._family(m, mid) in self.table.see_through:
+                lower, both = (self.gfx.metatile(pri, sec, mid, layers=n) for n in (1, 2))
+                self._behind[key] = self._between(lower, both, self._walked(m))
         return self._behind[key]
+
+    def _family(self, m, mid: int) -> str:
+        """The family of the object a metatile draws, "" for none."""
+        import grounds as GR
+        import rom as R
+
+        return GR.family(self.objects.of_metatile(self._tilesets(m)[mid >= R.METATILES_IN_PRIMARY], mid) or "")
+
+    def around(self, m, mid: int) -> list[str | None]:
+        """What a tree (the table's "grows_on") stands on, by quarter: the ground its metatile shows
+        round its foot and crown (_around()), unless the table lists the metatile. None for any
+        other, and where no ground shows."""
+        import grounds as GR
+        import rom as R
+
+        key = (m.name, mid)
+        if key not in self._trees:
+            pri, sec = self._tilesets(m)
+            self._trees[key] = [None] * GR.QUARTERS
+            if grounds := self.table.grows_on.get(self._family(m, mid)):
+                listed = self.table.of_metatile(pri if mid < R.METATILES_IN_PRIMARY else sec, mid, m.name)
+                self._trees[key] = listed or self._around(self.gfx.metatile(pri, sec, mid), grounds)
+        return self._trees[key]
+
+    def _between(self, lower: list, both: list, walked: dict[tuple, str]) -> list[str | None]:
+        """The ground of a metatile with an object on its upper layer and the ground on the lower
+        one, in the drawings of the ground people walk on."""
+        import grounds as GR
+
+        out = []
+        for q in range(GR.QUARTERS):
+            ground, seen = GR.quarter_pixels(lower, q), GR.quarter_pixels(both, q)
+            out.append(walked.get(tuple(ground)) if any(a == b for a, b in zip(ground, seen)) else None)
+        return out
+
+    def _around(self, pixels: list, grounds) -> list[str | None]:
+        """The ground of a metatile with an object painted over it: the one of `grounds` whose
+        colour shows most in each quarter, or in the whole metatile where the object fills one."""
+        import grounds as GR
+
+        def shown(part: list) -> str | None:
+            count = {g: sum(c in self._colours[g] for c in part) for g in grounds}
+            best = max(grounds, key=count.get, default=None)
+            return best if best and count[best] >= MIN_PATCH else None
+
+        whole = shown(pixels)
+        return [shown(GR.quarter_pixels(pixels, q)) or whole for q in range(GR.QUARTERS)]
 
     def of_blocked(self, m, mid: int, feet: frozenset[int] = frozenset()) -> tuple[int | None, list | None]:
         """of_metatile() for what a blocked metatile stands on (behind()), where the table's
@@ -291,27 +330,28 @@ class Outlines:
         pri, sec = self._tilesets(m)
         return self._of_ground(quarters, self.gfx.metatile(pri, sec, mid, layers=1), feet)
 
-    def drawn(self, m, tiles: list[int | None], roles) -> list[str | None]:
-        """What each quarter of a map's tiles mostly is by their outlines (of_map's), or by the
-        ground a blocked tile shows (behind()), None for tiles without either: a grid as
-        grounds.tile_quarters()'s."""
+    def artwork(self, m, roles, tiles: list[int | None], sides: list):
+        """What the artwork says of a map's ground (grounds.Artwork), given its outlines and outer
+        sides (of_map())."""
+        import grounds as GR
         import roles as RO
         import rom as R
 
-        half, out = SIZE // 2, [None] * (4 * len(tiles))
+        drawn, trees = [None] * (4 * len(tiles)), [None] * (4 * len(tiles))
+
+        def put(out: list, i: int, quarters: list[str | None]) -> None:
+            for q, cls in enumerate(quarters):
+                out[(2 * (i // m.width) + q // 2) * 2 * m.width + 2 * (i % m.width) + q % 2] = cls
+
         for i, index in enumerate(tiles):
-            if index is None:
-                x, y = i % m.width, i // m.width
-                if self.maps.classify(m, x, y) == R.BLOCKED and not RO.is_cliff(roles[i]):
-                    for q, cls in enumerate(self.behind(m, m.metatile(x, y))):
-                        out[(2 * y + q // 2) * 2 * m.width + 2 * x + q % 2] = cls
-                continue
-            for q in range(4):
-                left, top = q % 2 * half, q // 2 * half
-                cells = [self.found[index][(top + b) * SIZE + left + a] for b in range(half) for a in range(half)]
-                x, y = 2 * (i % m.width) + q % 2, 2 * (i // m.width) + q // 2
-                out[y * 2 * m.width + x] = Counter(cells).most_common(1)[0][0]
-        return out
+            x, y = i % m.width, i // m.width
+            if index is not None:
+                cells = self.found[index]
+                put(drawn, i, [Counter(GR.quarter_pixels(cells, q)).most_common(1)[0][0] for q in range(GR.QUARTERS)])
+            elif self.maps.classify(m, x, y) == R.BLOCKED and not RO.is_cliff(roles[i]):
+                put(drawn, i, self.behind(m, m.metatile(x, y)))
+                put(trees, i, self.around(m, m.metatile(x, y)))
+        return GR.Artwork(sides, drawn, trees)
 
     def of_map(self, m, roles, heights) -> tuple[list[int | None], list]:
         """Each tile's outline and outer sides, row-major. Cliffs have none: their ground is the
