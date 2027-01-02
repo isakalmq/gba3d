@@ -183,8 +183,7 @@ void fragment() {
 	// A pixel on the edge of a triangle can lie outside it, where the share runs past its ends.
 	daylight = clamp(COLOR.a, 0.0, 1.0);
 	ALBEDO = to_linear(clamp(base * k, 0.0, 1.0) * daylight) * contact(world_pos);
-	// Less direct sky reaches a recess. Leave a cool bounce in the shade.
-	ALBEDO *= 1.0 - min(0.68, obstruction) * vec3(0.83, 0.74, 0.60);
+	ALBEDO *= skylight(obstruction);
 	EMISSION = vec3(0.22, 0.17, 0.23) * (1.0 - daylight);
 	ROUGHNESS = 1.0;
 }

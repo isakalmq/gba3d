@@ -38,6 +38,8 @@ public:
     const Grounds& grounds() const { return grounds_; }
 
 private:
+    /// Adds the terrain's node, and gives models the shade its rock throws on their ground.
+    void add_mesh(const WorldPlan& plan, godot::Node3D* parent);
     /// Every material that shows the ground: the terrain's, `water` if there is any, and grounds().
     std::vector<godot::Ref<godot::ShaderMaterial>> land(const godot::Ref<godot::ShaderMaterial>& water) const;
 

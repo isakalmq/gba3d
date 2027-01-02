@@ -65,6 +65,18 @@ class CornerTiles {
         return std::nullopt;
     }
 
+    /// Whether the ground a step drops to runs on here, past the tile beside the step, open or as the
+    /// foot of a cliff: a cliff that the step carries on stands on that ground too.
+    bool at_step_foot(int i) const {
+        const auto& t = *tiles_[i];
+        auto foot = [&](int across) {
+            const auto& n = *tiles_[i ^ across];
+            const bool ground = n.surface == Surface::Floor || n.role == SurfaceRole::Face;
+            return ground && !n.step && n.height == t.foot;
+        };
+        return t.step && foot(3) && (foot(1) || foot(2));
+    }
+
     void add(int i) {
         const auto& t = *tiles_[i];
         const bool level = t.surface == Surface::Floor, bank = t.surface == Surface::Bank;
@@ -76,7 +88,7 @@ class CornerTiles {
         else if (t.surface != Surface::None) {
             // An offshore peak is shaped separately. Its outline meets
             // the next bank at the waterline.
-            const float edge = t.sea_rock() && !t.walkable() ? t.foot : t.height;
+            const float edge = (t.sea_rock() && !t.walkable()) || at_step_foot(i) ? t.foot : t.height;
             high_ = std::max(high_.value_or(edge), edge);
             dry_coast_ |= bank;
             if (level) path_ = i;

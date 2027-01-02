@@ -45,6 +45,11 @@ vec2 sand_uv(vec2 point) {
 	return (uv * 0.94 + 0.03) * 0.5;
 }
 
+// Less direct sky reaches a recess. Leave a cool bounce in the shade.
+vec3 skylight(float blocked) {
+	return 1.0 - min(0.68, blocked) * vec3(0.83, 0.74, 0.60);
+}
+
 uniform float grass_normal_strength : hint_range(0.0, 2.0, 0.05) = 0.55;
 
 // Keep the derivatives continuous at the atlas join. The gutter holds

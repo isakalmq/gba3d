@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <limits>
 #include <vector>
 
@@ -71,5 +72,30 @@ public:
         return total / 8;
     }
 };
+
+/// Samples along each side of a tile in model_shade, from edge to edge: as far apart as the
+/// corners of the terrain's level ground, so that the two fade alike where they meet.
+constexpr int ModelShadeSamples = 5;
+
+/// The sky obstruction on the level ground that models bring to the tiles they stand on (the grass of
+/// a ledge), a byte per sample (0.68, the most the shaders use, is 255): every tile has its own, as the
+/// tiles beside it can lie lower. Zero on all other tiles: the terrain's vertices carry theirs.
+inline std::vector<uint8_t> model_shade(const emerald::TerrainInput& in, const TerrainHorizon& horizon) {
+    constexpr int N = ModelShadeSamples;
+    constexpr float up[] = {0, 1, 0};
+    std::vector<uint8_t> out(size_t(in.width) * in.height * N * N);
+    for (int y = 0; y < in.height; ++y)
+        for (int x = 0; x < in.width; ++x) {
+            const auto& tile = in.at(x, y);
+            if (!tile.pinned) continue;
+            for (int j = 0; j < N; ++j)
+                for (int i = 0; i < N; ++i) {
+                    const float p[] = {in.x0 + x + float(i) / (N - 1), tile.height, in.y0 + y + float(j) / (N - 1)};
+                    out[size_t(y * N + j) * in.width * N + x * N + i] =
+                        uint8_t(std::lround(255 * std::min(1.f, horizon.obstruction(p, up) / 0.68f)));
+                }
+        }
+    return out;
+}
 
 }  // namespace gba3d

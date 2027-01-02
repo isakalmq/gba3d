@@ -133,6 +133,10 @@ cost per half-step outside it.
     and the two tiles prefer to be level (`ridge`, soft).
 
   No pair of roles clashes on its own any more (`test_heights.py` checks every pair).
+- Otherwise, if one is a ledge and the other a cliff face beside it that looks the way the ledge
+  drops (a ledge carrying a cliff on), the ledge stands 0 to 2 half-steps above the face (hard,
+  `ledge.beside`): a face tile stands at the foot of its rise, a ledge tile at its lip. Two ledges
+  with a terrace between them so share a cliff's step, half each (Lilycove, the Safari Zone).
 - Otherwise, if both tiles have roles, they're equal (hard, `flat`).
 - Otherwise one is unknown: `smooth` (equal, cheap), `smooth.hidden` (two unknowns
   more than half a step apart) and `smooth.max` (never more than a step, hard).

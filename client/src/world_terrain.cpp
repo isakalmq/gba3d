@@ -9,6 +9,7 @@
 
 #include "shoreline.hpp"
 #include "terrain.hpp"
+#include "terrain_horizon.hpp"
 #include "world_meshes.hpp"
 
 using namespace godot;
@@ -84,6 +85,23 @@ void WorldTerrain::landscape(const MapGrid& grid, const std::string& map, Node3D
     }
 }
 
+void WorldTerrain::add_mesh(const WorldPlan& plan, Node3D* parent) {
+    const TerrainInput& tin = plan.terrain_input;
+    node_ = memnew(Node3D);
+    node_->set_name("terrain");
+    const TerrainHorizon horizon(*plan.terrain_mesh);
+    const auto shade = ImageTexture::create_from_image(image(model_shade(tin, horizon), ModelShadeSamples * tin.width,
+                                                             ModelShadeSamples * tin.height, Image::FORMAT_R8));
+    for (const auto& [_, ground] : grounds_) ground->set_shader_parameter("model_shade", shade);
+    for (const auto& mesh : terrain_meshes(*plan.terrain_mesh, horizon)) {
+        auto* mi = memnew(MeshInstance3D);
+        mi->set_mesh(mesh);
+        mi->set_material_override(terrain_);
+        node_->add_child(mi);
+    }
+    parent->add_child(node_);
+}
+
 void WorldTerrain::build(const WorldPlan& plan, const MapGrid& grid, Vector3 world_offset,
                          const Ref<Texture2D>& reflection, Node3D* parent) {
     const TerrainInput& tin = plan.terrain_input;
@@ -157,17 +175,7 @@ void WorldTerrain::build(const WorldPlan& plan, const MapGrid& grid, Vector3 wor
                                                Vector2(static_cast<float>(tin.width), static_cast<float>(tin.height)));
             }
         }
-        if (!node_) {
-            node_ = memnew(Node3D);
-            node_->set_name("terrain");
-            for (const auto& mesh : terrain_meshes(*plan.terrain_mesh)) {
-                auto* mi = memnew(MeshInstance3D);
-                mi->set_mesh(mesh);
-                mi->set_material_override(terrain_);
-                node_->add_child(mi);
-            }
-            parent->add_child(node_);
-        }
+        if (!node_) add_mesh(plan, parent);
     }
 
     if (plan.shaded) {

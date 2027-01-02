@@ -38,8 +38,7 @@ static auto cave_daylight(const TerrainMesh& t) {
     return daylight;
 }
 
-std::vector<Ref<ArrayMesh>> terrain_meshes(const TerrainMesh& t) {
-    const TerrainHorizon horizon(t);
+std::vector<Ref<ArrayMesh>> terrain_meshes(const TerrainMesh& t, const TerrainHorizon& horizon) {
     constexpr uint32_t None = UINT32_MAX;
     // what only some vertices have, by vertex
     std::vector<uint32_t> crisp_of(t.crisp.empty() ? 0 : t.vertex_count(), None);
